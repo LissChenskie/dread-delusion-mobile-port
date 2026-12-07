@@ -1,0 +1,50 @@
+# --- Извлечённые ассеты игры (не коммитить) ---
+extracted/
+*.assets
+*.assets.resS
+*.resource
+*.resS
+level[0-9]*
+
+# --- Unity ---
+/Library/
+/Temp/
+/Obj/
+/Build/
+/Builds/
+/Logs/
+*.csproj
+*.sln
+UserSettings/
+MemoryCaptures/
+
+# --- Артефакты сборки ---
+*.apk
+*.aab
+*.keystore
+*.jks
+*.keystore.meta
+
+# --- Python / venv ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# --- Инструменты и дамп (лежат в ROOT, не в репо) ---
+tools/
+il2cpp-dump/
+tmp/
+cache/
+config/
+data/
+/env.ps1
+/FACTS.md
+/STATE.md
+
+# --- ОС / редакторы ---
+Thumbs.db
+Desktop.ini
+.vs/
+.idea/
+.vscode/
