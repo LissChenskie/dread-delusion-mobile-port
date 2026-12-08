@@ -5,8 +5,8 @@
 
 ## current
 
-- **next:** `S05` — `DelusionInput` + `DelusionInputAsset` → все action maps/bindings таблицей (основа тач-управления)
-- **done:** `S01`, `S02`, `S03`, `S04`
+- **next:** `S08` — Сейвы: `ISaveable`, `SaveSlot`, `UserData`, `Profiles` → формат и пути (`persistentDataPath`)
+- **done:** `S01`, `S02`, `S03`, `S04`, `S05`, `S06`, `S07`
 - **blocked:** *(нет)*
 
 ## artifacts
@@ -62,6 +62,26 @@
 | Полный вывод DelusionManager | `F:\slopai\test 1\tmp\S04-delusionmanager-full.md` (284 строки) |
 | Скрипт извлечения | `F:\slopai\test 1\tmp\extract_dm_full.py` |
 
+### Создано в S05
+
+| Что | Путь |
+|---|---|
+| Анализ DelusionInput + DelusionInputAsset | `dread-delusion-mobile-port\docs\analysis\S05-delusion-input-actions.md` |
+
+### Создано в S06
+
+| Что | Путь |
+|---|---|
+| Анализ Steam & Android hooks | `dread-delusion-mobile-port/docs/analysis/S06-steam-android-hooks.md` |
+
+### Создано в S07
+
+| Что | Путь | Размер |
+|---|---|---|
+| Анализ GameSettings + URP/quality | `dread-delusion-mobile-port/docs/analysis/S07-gamesettings-urp-quality.md` | — |
+| Временный файл извлечения | `F:\slopai\test 1\tmp\S07-gamesettings.txt` | 190 строк |
+| Скрипт извлечения | `F:\slopai\test 1\tmp\extract_gamesettings.py` | — |
+
 ## notes
 
 - `gh` **не авторизован**. `gh auth login` **не запускать** — висит и падает.
@@ -75,6 +95,29 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S07 — GameSettings + URP/quality (завершена).**
+- Извлечён класс `GameSettings` (234451): 18 полей конфигурации (язык, разрешение, FPS, яркость, громкость, ретро-режимы).
+- Проанализирован `QualitySettings` Unity: shadowmask, vSync, antiAliasing, ColorSpace.
+- Извлечён `UniversalRenderPipelineAsset`: 50+ параметров URP (render scale, shadows, lights, HDR, MSAA).
+- Созданы рекомендации для Samsung A51: render scale 0.6–0.75, HDR off, shadows off/low, SRP Batcher on.
+- Записано в `docs/analysis/S07-gamesettings-urp-quality.md`.
+
+**S06 — Steam & Android hooks analysis (завершена).**
+- Изучен `DelusionSteam` (TypeDefIndex 3597): `Init()`, `CheckSteamAchievement`, `OnDestroy`. Требуется стаб на Android.
+- Подтверждена поддержка Android в `Kittehface.Framework20` (`SupportedPlatform.Android = 12`).
+- Обнаружен класс `AndroidSKUInfo` (TypeDefIndex 9759) в `Kittehface.Build`, содержащий `apkName`.
+- `AchievementData` содержит поле `androidID`, что позволяет маппить ачивки нативно.
+- Записано в `docs/analysis/S06-steam-android-hooks.md`.
+
+**S05 — DelusionInput + DelusionInputAsset (завершена).**
+- Извлечены все 4 action maps из `DelusionInputAsset`: Player (21 действие), UI (12), Airship (17), Debug (15).
+- Поля `DelusionInput`: `controls`, `defaultNavControls`, `playerInput`, `actionMapState`, `ControlOverridesKey`, `ps4ActionOverrides`/`ps4SubmitButtonOverrides`.
+- Enum `ActionMapState`: `Player=0`, `UI=1`, `Airship=2`.
+- ~60 событий add/remove (бой, магия, дирижабль, UI, отладка), ключевые методы: `SwitchActionMap`, `OnMove`/`OnLook`, `OnShip*`, `OnZoom`, `CheckGamepadInput`, `CheckCurrentControlType`, `ApplyBindingOverrides`.
+- Схемы: `m_KeyboardMouseSchemeIndex`, `m_ControllerSchemeIndex`.
+- Заметки для тач-управления: 8 пунктов (виртуальные стики, TouchControl-поле, оверрайды, DelayedInteract).
+- Записано в `docs/analysis/S05-delusion-input-actions.md`, закоммичено и запушено.
 
 **S04 — DelusionManager (завершена).**
 - Извлечён полный класс `DelusionManager` (строки 230349–230632, 284 строки): 30+ полей, 50+ методов, свойство `CurrentGameState`.
@@ -106,6 +149,8 @@
 
 | Дата | Сессия | Результат |
 |---|---|---|
+| 2026-12-08 | S07 | GameSettings (18 полей) + URP Pipeline Asset (50+ параметров) + рекомендации A51 (render scale 0.6–0.75, shadows off, SRP Batcher) — `docs/analysis/S07-gamesettings-urp-quality.md` |
+| 2026-12-08 | S05 | DelusionInput/DelusionInputAsset: 4 action maps (Player 21 / UI 12 / Airship 17 / Debug 15), поля, события, методы, тач-заметки — `docs/analysis/S05-delusion-input-actions.md` |
 | 2026-12-08 | S04 | DelusionManager: состояния (GameState 13, CharWorldState 8), методы, точки входа — `docs/analysis/S04-delusion-manager-states.md`, push (commit `5b94826`) |
 | 2026-12-08 | S03 | Анализ порядка загрузки: `docs/analysis/S03-boot-order.md` в репо, push (commit `0b57a28`) |
 | 2026-12-08 | S02 | Индекс дампа: `classes.tsv` (10662 типа), `assemblies.md` (63 сборки), `build_index.py`, push в main |
