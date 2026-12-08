@@ -40,7 +40,7 @@ config/
 data/
 /env.ps1
 /FACTS.md
-/STATE.md
+
 
 # --- ОС / редакторы ---
 Thumbs.db
