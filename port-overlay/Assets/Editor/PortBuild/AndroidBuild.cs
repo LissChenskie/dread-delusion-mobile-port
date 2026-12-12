@@ -23,8 +23,10 @@ namespace PortBuild
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, AndroidIdentifier);
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+            // Smoke build on Mono: IL2CPP conversion fails on Cpp2IL dummy assemblies
+            // ("entry assembly name ''", run 49010414735). Mono bypasses IL2CPP entirely.
+            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.Mono2x);
             PlayerSettings.SetGraphicsAPIs(
                 BuildTarget.Android,
                 new[] { GraphicsDeviceType.OpenGLES3 });
