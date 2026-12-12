@@ -63,6 +63,7 @@ jobs:
           buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
           versioning: None
           allowDirtyBuild: true
+          cacheKey: ddmp-smoke-v1
 
       - name: Upload APK artifact
         if: always()
