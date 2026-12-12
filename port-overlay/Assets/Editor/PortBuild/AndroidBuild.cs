@@ -6,6 +6,7 @@ using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -38,9 +39,35 @@ namespace PortBuild
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
 
             // --- Сцены smoke-сборки: только точка входа ---
+            // В batchmode на свежем проекте AssetDatabase может ещё не видеть сцены
+            // (run 48996706684: "is an incorrect path for a scene file") — форсим импорт и поиск.
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            var scenePath = "Assets/__Scenes/DelusionPreBoot.unity";
+            var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath);
+            Debug.Log($"[PortBuild] scene '{scenePath}' asset = {(sceneAsset != null ? "FOUND" : "MISSING")}");
+            if (sceneAsset == null)
+            {
+                var found = AssetDatabase.FindAssets("t:SceneAsset");
+                Debug.Log($"[PortBuild] SceneAssets in project: {found.Length}");
+                foreach (var guid in found)
+                {
+                    var p = AssetDatabase.GUIDToAssetPath(guid);
+                    Debug.Log($"[PortBuild]   scene asset: {p}");
+                    if (sceneAsset == null && p.EndsWith("DelusionPreBoot.unity"))
+                    {
+                        scenePath = p;
+                        sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(p);
+                    }
+                }
+            }
+            if (sceneAsset == null)
+            {
+                throw new Exception($"[PortBuild] DelusionPreBoot scene not found in AssetDatabase (tried '{scenePath}')");
+            }
+            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             EditorBuildSettings.scenes = new[]
             {
-                new EditorBuildSettingsScene("Assets/__Scenes/DelusionPreBoot.unity", true),
+                new EditorBuildSettingsScene(scenePath, true),
             };
 
             // --- Сборка ---
@@ -51,7 +78,7 @@ namespace PortBuild
 
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { "Assets/__Scenes/DelusionPreBoot.unity" },
+                scenes = new[] { scenePath },
                 locationPathName = outPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
