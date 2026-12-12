@@ -41,8 +41,34 @@ namespace PortBuild
             // --- Сцены smoke-сборки: только точка входа ---
             // В batchmode на свежем проекте AssetDatabase может ещё не видеть сцены
             // (run 48996706684: "is an incorrect path for a scene file") — форсим импорт и поиск.
+            // --- Диагностика контейнера: файлы на диске vs AssetDatabase ---
+            Debug.Log($"[PortBuild] dataPath={Application.dataPath}");
+            try
+            {
+                var topDirs = Directory.GetDirectories(Application.dataPath);
+                Debug.Log($"[PortBuild] Assets subdirs ({topDirs.Length}): " +
+                    string.Join(", ", Array.ConvertAll(topDirs, d => Path.GetFileName(d))));
+                var scenesDir = Path.Combine(Application.dataPath, "__Scenes");
+                Debug.Log($"[PortBuild] __Scenes dir exists: {Directory.Exists(scenesDir)}");
+                if (Directory.Exists(scenesDir))
+                {
+                    var sceneFiles = Directory.GetFiles(scenesDir, "*.unity");
+                    Debug.Log($"[PortBuild] .unity files on disk: {sceneFiles.Length} (first: {(sceneFiles.Length > 0 ? Path.GetFileName(sceneFiles[0]) : "none")})");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[PortBuild] FS diagnostics failed: {ex.Message}");
+            }
+
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             var scenePath = "Assets/__Scenes/DelusionPreBoot.unity";
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath) == null
+                && File.Exists(Path.Combine(Application.dataPath, "__Scenes/DelusionPreBoot.unity")))
+            {
+                Debug.Log("[PortBuild] scene file on disk but not in AssetDatabase — ForceUpdate import");
+                AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
+            }
             var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath);
             Debug.Log($"[PortBuild] scene '{scenePath}' asset = {(sceneAsset != null ? "FOUND" : "MISSING")}");
             if (sceneAsset == null)
