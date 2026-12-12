@@ -21,6 +21,7 @@ namespace PortBuild
         {
             // --- PlayerSettings под Android/A51 ---
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, AndroidIdentifier);
+            PlayerSettings.Android.bundleVersionCode = 1;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
