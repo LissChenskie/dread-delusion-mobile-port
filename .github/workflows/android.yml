@@ -81,13 +81,12 @@ jobs:
             -v "$PWD/game-project:/project" \
             unityci/editor:ubuntu-2022.3.60f1-android-3 -c '
               set -e
-              mkdir -p /usr/share/unity3d
-              printf "%s" "$UNITY_LICENSE" > /usr/share/unity3d/Unity_lic.ulf
-              UNITY_BIN="$(command -v Unity || true)"
-              if [ -z "$UNITY_BIN" ]; then UNITY_BIN="$(find /opt/unity -maxdepth 4 -name Unity -type f | head -1)"; fi
-              echo "Unity binary: $UNITY_BIN"
-              ls -l "$UNITY_BIN"
-              exec "$UNITY_BIN" -batchmode -nographics -quit -projectPath /project -executeMethod PortBuild.AndroidBuild.BuildSmokeApk -logFile -
+              for d in /usr/share/unity3d /usr/share/unity3d/Unity "$HOME/.local/share/unity3d" "$HOME/.local/share/unity3d/Unity"; do
+                mkdir -p "$d"
+                printf "%s" "$UNITY_LICENSE" > "$d/Unity_lic.ulf"
+              done
+              echo "license placed:"; ls -l /usr/share/unity3d/Unity_lic.ulf "$HOME/.local/share/unity3d/Unity/Unity_lic.ulf" 2>&1 | head -5
+              exec unity-editor -nographics -quit -projectPath /project -executeMethod PortBuild.AndroidBuild.BuildSmokeApk -logFile -
             '
           code=$?
           set -e
