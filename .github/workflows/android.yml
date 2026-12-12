@@ -64,6 +64,14 @@ jobs:
           if [ -d port-overlay/ProjectSettings ]; then cp -r port-overlay/ProjectSettings/. game-project/ProjectSettings/; fi
           echo "overlay applied"
 
+      - name: Restore Unity Library cache
+        uses: actions/cache@v4
+        with:
+          path: game-project/Library
+          key: unity-library-v1
+          restore-keys: |
+            unity-library-v1-
+
       # game-ci/unity-builder v4 (активация CLI работает).
       # Корень прошлых падений был НЕ в builder: zip базы был создан .NET на Windows
       # с обратными слэшами в именах — Python на Linux распаковал всё плоско,
