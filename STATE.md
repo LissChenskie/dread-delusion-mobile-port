@@ -5,7 +5,7 @@
 
 ## current
 
-- **next:** ручная настройка CI владельцем по `docs/CI-SETUP.md` (приватный репо → Release `port-assets-v1` с `release-parts\port-project.zip` 738 MB → secrets `UNITY_LICENSE/EMAIL/PASSWORD` бесплатной Personal) → Run workflow «Android APK (smoke)» → по логам чинить компиляцию smoke-APK правками в `port-overlay/`
+- **next:** владелец ставит smoke-APK на A51 (`release-parts\apk-smoke\build-output\DreadDelusionPort-smoke.apk`, 70 MB) и сообщает, что открывается/падает; агент далее: Library-кэш в CI, замена dummy-плагинов на UPM-пакеты (IL2CPP), переписывание логики vertical slice (boot→menu→Starting)
 - **done:** `S01`–`S46`, `S50`, `S51`, `S52` (AssetRipper 2.0.0 полный экспорт — см. ниже)
 - **blocked:** CI-сборка ждёт ручных шагов владельца (приватность репо + Release + Unity-секреты); агент доступу к аккаунту GitHub/Unity не имеет
 - **last_session:** S52 (2026-12-12) — AssetRipper-спайк: экспорт всего проекта (49 960 файлов / 2.85 GB, сцены настоящие, скрипты — сигнатуры без тел), CI-зип 738 MB, workflow + overlay → `dread-delusion-mobile-port/docs/analysis/S52-assetripper-spike.md`; аудит — `docs/AUDIT-AND-PLAN-2026-12-12.md`
@@ -421,7 +421,9 @@
 ## notes
 
 - `gh` авторизован через PAT: токен лежит в `F:\slopai\tokenddmp.txt` (fine-grained, только этот репо, Actions+Contents RW). В шелле: `. env.ps1; $env:GH_TOKEN=(Get-Content 'F:\slopai\tokenddmp.txt' -Raw).Trim()`. Токен **никогда не печатать в чат и не коммитить**. `gh auth login` интерактивно по-прежнему не запускать.
-- CI-уроки: раннер ubuntu-latest без очистки диска падает `No space left on device` (docker-образ Unity + проект 2.85 ГБ + Library) → в workflow стоит `jlumbroso/free-disk-space` (после неё API-лог полный, 4.19 MB). Builder печатает листинг 49k файлов проекта. Лицензия builder v4: одного `UNITY_LICENSE` мало — ошибка `No valid license activation strategy... provide UNITY_EMAIL, UNITY_PASSWORD, and either UNITY_SERIAL or UNITY_LICENSE`; нужны все три секрета. Для Google-входа в Unity ID пароль задаётся через forgot-password на id.unity.com.
+- CI-уроки: раннер ubuntu-latest без очистки диска падает `No space left on device` → `jlumbroso/free-disk-space` в workflow. Лицензия builder v4: нужны все три секрета `UNITY_LICENSE+UNITY_EMAIL+UNITY_PASSWORD` (CLI достаёт serial из .ulf и активирует; прямой docker с одним .ulf НЕ работает — клиент требует access token; serial-активация без ULF тоже падает `serial invalid`). Для Google-входа пароль задаётся через forgot-password на id.unity.com.
+- **ZIP-грабли (корень ~10 падений):** zip, созданный .NET ZipFile на Windows, пишет имена с `\` — Python `extractall` на Linux распаковывает плоско в корень, Unity не видит ассеты. Лечится пересборкой zip Python'ом (`arcname` с `/`, проверка raw-байтов на `Assets\\` = 0). Текущий `release-parts\port-project.zip` (773 MB) — правильный.
+- **Первый зелёный APK:** run `49015172697` (2026-12-12), артефакт `dread-delusion-android-smoke` = `DreadDelusionPort-smoke.apk` 70.2 MB → локально `release-parts\apk-smoke\build-output\`. Smoke-сборка на **Mono** (IL2CPP падает на Cpp2IL dummy-сборках: `--entry-assembly-name ''`), сцена только DelusionPreBoot, логика скриптов пустая (dummy). Дальше: Library-кэш в CI, замена dummy-плагинов на UPM → IL2CPP, переписывание логики слоями (vertical slice).
 - `git push` работает через сохранённый Windows-credential (remote `origin` = `https://github.com/LissChenskie/dread-delusion-mobile-port.git`).
 - Для GitHub API — PAT / `GH_TOKEN` через `Invoke-RestMethod`, не через `gh api`.
 - `websearch` не работает (пустой ответ). Только `webfetch` к `api.github.com` / `raw.githubusercontent.com`.
@@ -432,6 +434,12 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S52-продолжение — CI доведён до зелёного smoke-APK (2026-12-12, новый агент).**
+- Владелец: репо приватное, Release `port-assets-v1`, секреты UNITY_* (пароль задан через id.unity.com forgot-password), токен PAT в `F:\slopai\tokenddmp.txt` (агент авторизован через GH_TOKEN).
+- По пути исправлено: пустой Release-ассет (агент залил zip сам) → disk full на раннере (free-disk-space) → builder v4 API (`buildMethod`, `versioning: None`, `allowDirtyBuild`, `unityVersion`, `androidVersionCode: 1`) → CS0103 в AndroidBuild (BuildTargetGroup API) → overlay-фикс RetroRenderFeature CS0570 → **корень: zip с `\` от .NET → пересборка Python'ом + перезаливка в Release** → IL2CPP entry-assembly на dummy-сборках → smoke на Mono.
+- Итог: run **49015172697 success**, APK 70.2 MB в артефакте и `release-parts\apk-smoke\build-output\DreadDelusionPort-smoke.apk`.
+- Далее: тест APK на A51 владельцем; Library-кэш CI; UPM-миграция плагинов→IL2CPP; логика vertical slice.
 
 **S52 — AssetRipper-спайк P0 + CI-упаковка (завершена новым агентом).**
 - Аудит: сцены-стабы 129B, игрового C# нет, уровни не экспортировались, URP не подключён, CI нет → `docs/AUDIT-AND-PLAN-2026-12-12.md`.
