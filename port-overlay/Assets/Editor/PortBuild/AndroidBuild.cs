@@ -7,6 +7,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace PortBuild
 {
@@ -18,16 +19,16 @@ namespace PortBuild
         public static void BuildSmokeApk()
         {
             // --- PlayerSettings под Android/A51 ---
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidIdentifier);
+            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, AndroidIdentifier);
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevel34;
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetGraphicsAPIs(
-                NamedBuildTarget.Android,
+                BuildTarget.Android,
                 new[] { GraphicsDeviceType.OpenGLES3 });
             PlayerSettings.SetManagedStrippingLevel(
-                NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
+                BuildTargetGroup.Android, ManagedStrippingLevel.Medium);
 
             // Landscape-lock (игра горизонтальная, A51 — 2400x1080)
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
