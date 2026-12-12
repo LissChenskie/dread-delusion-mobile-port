@@ -421,7 +421,7 @@
 ## notes
 
 - `gh` авторизован через PAT: токен лежит в `F:\slopai\tokenddmp.txt` (fine-grained, только этот репо, Actions+Contents RW). В шелле: `. env.ps1; $env:GH_TOKEN=(Get-Content 'F:\slopai\tokenddmp.txt' -Raw).Trim()`. Токен **никогда не печатать в чат и не коммитить**. `gh auth login` интерактивно по-прежнему не запускать.
-- CI-уроки: раннер ubuntu-latest без очистки диска падает `No space left on device` (docker-образ Unity + проект 2.85 ГБ + Library) → в workflow стоит `jlumbroso/free-disk-space`. Builder печатает листинг 49k файлов проекта, API-лог job обрезается на ~2.1 MB — хвост ошибки смотреть в веб-UI Actions или после очистки диска.
+- CI-уроки: раннер ubuntu-latest без очистки диска падает `No space left on device` (docker-образ Unity + проект 2.85 ГБ + Library) → в workflow стоит `jlumbroso/free-disk-space` (после неё API-лог полный, 4.19 MB). Builder печатает листинг 49k файлов проекта. Лицензия builder v4: одного `UNITY_LICENSE` мало — ошибка `No valid license activation strategy... provide UNITY_EMAIL, UNITY_PASSWORD, and either UNITY_SERIAL or UNITY_LICENSE`; нужны все три секрета. Для Google-входа в Unity ID пароль задаётся через forgot-password на id.unity.com.
 - `git push` работает через сохранённый Windows-credential (remote `origin` = `https://github.com/LissChenskie/dread-delusion-mobile-port.git`).
 - Для GitHub API — PAT / `GH_TOKEN` через `Invoke-RestMethod`, не через `gh api`.
 - `websearch` не работает (пустой ответ). Только `webfetch` к `api.github.com` / `raw.githubusercontent.com`.
