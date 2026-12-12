@@ -82,10 +82,6 @@ jobs:
             -v "$PWD/game-project:/project" \
             unityci/editor:ubuntu-2022.3.60f1-android-3 -c '
               set -e
-              for d in /usr/share/unity3d /usr/share/unity3d/Unity "$HOME/.local/share/unity3d" "$HOME/.local/share/unity3d/Unity"; do
-                mkdir -p "$d"
-                printf "%s" "$UNITY_LICENSE" > "$d/Unity_lic.ulf"
-              done
               SERIAL=$(printf "%s" "$UNITY_LICENSE" | grep -oE "<SerialNumber>[^<]+</SerialNumber>" | sed "s/<[^>]*>//g" | head -1 || true)
               if [ -z "$SERIAL" ]; then SERIAL=$(printf "%s" "$UNITY_LICENSE" | grep -oE "[A-Z0-9]{2}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}" | head -1 || true); fi
               echo "serial extracted: len=${#SERIAL} first=${SERIAL:0:1}"
@@ -95,9 +91,16 @@ jobs:
                 ln -sf /etc/machine-id /var/lib/dbus/machine-id || true
               fi
               mkdir -p /BlankProject/Assets
+              unity-editor -logFile /dev/stdout -quit -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -projectPath /BlankProject || true
               unity-editor -logFile /dev/stdout -quit -serial "$SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -projectPath /BlankProject
               echo "activation exit=$?"
-              exec unity-editor -nographics -quit -projectPath /project -executeMethod PortBuild.AndroidBuild.BuildSmokeApk -logFile -
+              set +e
+              unity-editor -nographics -quit -projectPath /project -executeMethod PortBuild.AndroidBuild.BuildSmokeApk -logFile -
+              build_status=$?
+              set -e
+              unity-editor -logFile /dev/stdout -quit -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -projectPath /BlankProject || true
+              echo "build exit=$build_status"
+              exit $build_status
             '
           code=$?
           set -e
