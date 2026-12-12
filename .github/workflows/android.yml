@@ -1,0 +1,61 @@
+name: Android APK (smoke)
+
+# Ручной запуск: GitHub -> Actions -> "Android APK (smoke)" -> Run workflow.
+# Перед первым запуском нужно (см. docs/CI-SETUP.md):
+#   1) приватный репозиторий + Release "port-assets-v1" с port-project.zip (base-проект из AssetRipper)
+#   2) secrets UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD (бесплатная Personal лицензия)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo (код, overlay, workflow)
+        uses: actions/checkout@v4
+
+      - name: Download base project zip from Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p .release-assets
+          gh release download port-assets-v1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "port-project.zip" \
+            --dir .release-assets
+          ls -lh .release-assets
+
+      - name: Unzip base project
+        run: |
+          mkdir -p game-project
+          python3 -c "import zipfile; zipfile.ZipFile('.release-assets/port-project.zip').extractall('game-project')"
+          ls game-project
+
+      - name: Apply port overlay (скрипты/настройки поверх базы)
+        run: |
+          if [ -d port-overlay/Assets ]; then cp -r port-overlay/Assets/. game-project/Assets/; fi
+          if [ -d port-overlay/Packages ]; then cp -r port-overlay/Packages/. game-project/Packages/; fi
+          if [ -d port-overlay/ProjectSettings ]; then cp -r port-overlay/ProjectSettings/. game-project/ProjectSettings/; fi
+          echo "overlay applied"
+
+      - name: Build Android APK (Unity 2022.3.60f1)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ./game-project
+          unityVersion: 2022.3.60f1
+          targetPlatform: Android
+          customBuildMethod: PortBuild.AndroidBuild.BuildSmokeApk
+
+      - name: Upload APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dread-delusion-android-smoke
+          path: game-project/build-output/*.apk
+          if-no-files-found: warn

@@ -5,10 +5,10 @@
 
 ## current
 
-- **next:** `S51` — ProjectSettings (Player: ARM64/IL2CPP/stripping High/ASTC) + EditorBuildSettings (26 сцен)
-- **done:** `S01`, `S02`, `S03`, `S04`, `S05`, `S06`, `S07`, `S08`, `S09`, `S10`, `S11`, `S12`, `S13`, `S14`, `S15`, `S16`, `S17`, `S18`, `S19`, `S20`, `S21`, `S22`, `S23`, `S24`, `S25`, `S26`, `S27`, `S28`, `S29`, `S30`, `S31`, `S32`, `S33`, `S34`, `S35`, `S36`, `S37`, `S38`, `S39`, `S40`, `S41`, `S42`, `S43`, `S44`, `S45`, `S46`, `S50`
-- **blocked:** *(нет)*
-- **last_session:** S50 (2026-12-12) — Unity-скелет: `unity-project/` (Packages/manifest.json: URP 14.0.13, InputSystem 1.8.2, TMP 3.2.9-pre.2, Cinemachine 2.9.7, Timeline 1.8.2, Burst 1.8.12, Mathematics 1.2.6, PostProcessing 3.4.0, PixelPerfect 1.0.1, XNode git#1.8.0 + модули; ProjectVersion.txt 2022.3.60f1; Assets/.gitkeep) → `docs/analysis/S50-unity-skeleton.md`
+- **next:** ручная настройка CI владельцем по `docs/CI-SETUP.md` (приватный репо → Release `port-assets-v1` с `release-parts\port-project.zip` 738 MB → secrets `UNITY_LICENSE/EMAIL/PASSWORD` бесплатной Personal) → Run workflow «Android APK (smoke)» → по логам чинить компиляцию smoke-APK правками в `port-overlay/`
+- **done:** `S01`–`S46`, `S50`, `S51`, `S52` (AssetRipper 2.0.0 полный экспорт — см. ниже)
+- **blocked:** CI-сборка ждёт ручных шагов владельца (приватность репо + Release + Unity-секреты); агент доступу к аккаунту GitHub/Unity не имеет
+- **last_session:** S52 (2026-12-12) — AssetRipper-спайк: экспорт всего проекта (49 960 файлов / 2.85 GB, сцены настоящие, скрипты — сигнатуры без тел), CI-зип 738 MB, workflow + overlay → `dread-delusion-mobile-port/docs/analysis/S52-assetripper-spike.md`; аудит — `docs/AUDIT-AND-PLAN-2026-12-12.md`
 
 ## artifacts
 
@@ -398,6 +398,26 @@
 | Assets-заглушка | `dread-delusion-mobile-port\unity-project\Assets\.gitkeep` |
 | Анализ задачи | `dread-delusion-mobile-port\docs\analysis\S50-unity-skeleton.md` |
 
+### Создано в S51
+
+| Что | Путь |
+|---|---|
+| ProjectSettings (12 файлов: ProjectSettings/QualitySettings/GraphicsSettings/EditorBuildSettings+26 сцен/InputManager/TimeManager/PhysicsManager/Physics2DSettings/NavMeshSettings/AudioManager/TagManager) | `dread-delusion-mobile-port\unity-project\ProjectSettings\` |
+| Анализ задачи | `dread-delusion-mobile-port\docs\analysis\S51-project-settings.md` |
+
+### Создано в S52 (новый агент, 2026-12-12)
+
+| Что | Путь |
+|---|---|
+| Аудит + план порта | `docs\AUDIT-AND-PLAN-2026-12-12.md` (корень) |
+| AssetRipper 2.0.0 (win-x64, SHA256 9A7EF0…BAF7 сверен) | `tools\AssetRipper\AssetRipper.GUI.Free.exe` |
+| Полный экспорт игры (49 960 файлов, 2.85 GB) | `exported-project\ExportedProject\` |
+| Рабочая CI-копия (без Facepunch.dll) | `port-project\` |
+| Zip базы для Release (738 MB, один файл) | `release-parts\port-project.zip` |
+| Workflow CI + overlay (AndroidBuild.cs, link.xml) | `dread-delusion-mobile-port\.github\workflows\android.yml`, `port-overlay\` |
+| Инструкция ручной настройки владельцем | `dread-delusion-mobile-port\docs\CI-SETUP.md` |
+| Анализ спайка | `dread-delusion-mobile-port\docs\analysis\S52-assetripper-spike.md` |
+
 ## notes
 
 - `gh` **не авторизован**. `gh auth login` **не запускать** — висит и падает.
@@ -411,6 +431,21 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S52 — AssetRipper-спайк P0 + CI-упаковка (завершена новым агентом).**
+- Аудит: сцены-стабы 129B, игрового C# нет, уровни не экспортировались, URP не подключён, CI нет → `docs/AUDIT-AND-PLAN-2026-12-12.md`.
+- AssetRipper 2.0.0 headless (:17777): LoadFolder 1.3 мин (Cpp2IL metadata 31.1, 87916 методов) → Export UnityProject 3 мин: **49 960 файлов / 2.85 GB**, 26 настоящих сцен, ProjectVersion 2022.3.60f1 совпал. ScriptContentLevel=3 в free = только сигнатуры (тела пустые — логику переписываем вручную).
+- Facepunch.dll удалён из CI-копии (0 использований в скриптах). База упакована: `release-parts\port-project.zip` 738 MB.
+- В репо: `.github/workflows/android.yml` (ручной запуск; download Release → unzip → overlay → unity-builder 2022.3.60f1 Android → artifact), `port-overlay/Assets/Editor/PortBuild/AndroidBuild.cs` (A51: ARM64/IL2CPP/GLES3/min24/target34/landscape, smoke=PreBoot, stripping Medium), `port-overlay/Assets/link.xml`, `docs/CI-SETUP.md`, `docs/analysis/S52-assetripper-spike.md`.
+- Владелец подтвердил: A51 его телефон; Unity Personal бесплатная (пиратить не надо), шаги в CI-SETUP.md.
+- Далее: владелец делает CI-SETUP (приватный репо, Release port-assets-v1, UNITY_* secrets) → Run workflow → чиним ошибки сборки правками overlay.
+
+**S51 — ProjectSettings + EditorBuildSettings (завершена).**
+- Создан `unity-project/ProjectSettings/`: 11 файлов настроек + `ProjectVersion.txt` (из S50). Ключевое: PlayerSettings — target Android, **ARM64-only**, **IL2CPP**, **managed stripping High**, **ASTC 6x6** (ETC2 off), landscape-lock, HDR/MSAA/AA off; QualitySettings — 4 уровня с Android-ветками (тени off→High, AA=1, vSync on); GraphicsSettings — URP default pipeline; InputManager/TimeManager/PhysicsManager/Physics2DSettings/NavMeshSettings/AudioManager/TagManager — дефолты, адаптированные под Android.
+- `EditorBuildSettings.asset`: **26/26 сцен** (`Assets/__Scenes/*.unity`, GUID из `globalgamemanagers` оригинала через UnityPy-дампы S15/S17). Проверка: 26 совпадений `path: Assets`.
+- Отклонения от оригинала задокументированы: stripping High (вместо нет), ASTC-only, URP-ассет и `link.xml` — в S52; VFXManager/TimelineSettings не создавались (Unity сгенерит при открытии).
+- Записано в `docs/analysis/S51-project-settings.md`.
+- Далее: S52 — Steam-слой: no-op заглушки, `#if UNITY_ANDROID`, Facepunch/GDK/Xbox off; URP-ассет + link.xml.
 
 **S50 — Unity-скелет проекта (завершена).**
 - Создан `unity-project/` (корень Unity-проекта): `Packages/manifest.json` + `ProjectSettings/ProjectVersion.txt` (m_EditorVersion: 2022.3.60f1) + `Assets/.gitkeep`.
@@ -739,6 +774,7 @@
 
 | Дата | Сессия | Результат |
 |---|---|---|
+| 2026-12-12 | S51 | ProjectSettings (12 файлов): Player ARM64/IL2CPP/stripping High/ASTC 6x6, landscape, HDR/MSAA off; QualitySettings 4 уровня под A51; EditorBuildSettings 26/26 сцен с GUID — `docs/analysis/S51-project-settings.md` |
 | 2026-12-12 | S50 | Unity-скелет: `unity-project/` — Packages/manifest.json (URP 14.0.13, InputSystem 1.8.2, TMP 3.2.9-pre.2, Cinemachine 2.9.7, Timeline 1.8.2, Burst 1.8.12, Mathematics 1.2.6, PostProcessing 3.4.0, PixelPerfect 1.0.1, XNode git#1.8.0, 28 модулей), ProjectVersion.txt 2022.3.60f1, Assets/.gitkeep — `docs/analysis/S50-unity-skeleton.md` |
 | 2026-12-12 | S46 | Шейдеры/URP: инвентарь UnityPy (ggm 36 Shader, resources 4 TMP + 12 Material, sa4/sa7/sa15 кастомные) → план: Bloom/DoF/MotionBlur/SSAO/TAA вырезать, URP Forward, HDR/MSAA off, тени off (Low), render scale 0.6–0.75, stripping High — `docs/analysis/S46-shaders-urp-plan.md` |
 | 2026-12-10 | S34 | `sharedassets0` MANIFEST_ONLY: 62/62 объектов (MonoBehaviour 59 — quest/state-сущности `MQ_*`/`SQ_*`/системы/экипировка, PreloadData 1, Material `Default-Skybox` 1, Shader 1; `.resS`/`.resource` нет) → `docs/analysis/S34-sharedassets0-manifest.md` |
