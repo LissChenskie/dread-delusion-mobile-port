@@ -64,23 +64,45 @@ jobs:
           if [ -d port-overlay/ProjectSettings ]; then cp -r port-overlay/ProjectSettings/. game-project/ProjectSettings/; fi
           echo "overlay applied"
 
-      # game-ci/unity-builder v4: активация через CLI работает (run 48995871759),
-      # прямой docker с одним .ulf — нет (licensing client требует access token).
-      # Проблема v4 "scene path incorrect" чинится в AndroidBuild.cs (AssetDatabase.Refresh + поиск сцены).
-      - name: Build Android APK (Unity 2022.3.60f1, game-ci builder v4)
-        uses: game-ci/unity-builder@v4
+      # Прямой Docker + активация как у game-ci v4 CLI: серийник из .ulf +
+      # -serial/-username/-password на BlankProject, затем сборка в той же сессии.
+      # (builder v4 на хосте калечит пути ассетов при синхронизации в контейнер —
+      #  run 49002265834: Unity в контейнере видит только Assets/Editor.)
+      - name: Build Android APK (Unity Docker, serial activation)
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          projectPath: ./game-project
-          unityVersion: 2022.3.60f1
-          targetPlatform: Android
-          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
-          versioning: None
-          allowDirtyBuild: true
-          cacheKey: ddmp-smoke-v1
+        run: |
+          echo "host FS check:"; find game-project/Assets -maxdepth 1 -type d | sort
+          docker pull unityci/editor:ubuntu-2022.3.60f1-android-3
+          set +e
+          docker run --rm --entrypoint /bin/bash \
+            -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$PWD/game-project:/project" \
+            unityci/editor:ubuntu-2022.3.60f1-android-3 -c '
+              set -e
+              for d in /usr/share/unity3d /usr/share/unity3d/Unity "$HOME/.local/share/unity3d" "$HOME/.local/share/unity3d/Unity"; do
+                mkdir -p "$d"
+                printf "%s" "$UNITY_LICENSE" > "$d/Unity_lic.ulf"
+              done
+              SERIAL=$(printf "%s" "$UNITY_LICENSE" | grep -oE "[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}" | head -1 || true)
+              echo "serial extracted: len=${#SERIAL} first=${SERIAL:0:1}"
+              if [ "${SERIAL:0:1}" = "F" ]; then
+                dbus-uuidgen > /etc/machine-id || true
+                mkdir -p /var/lib/dbus
+                ln -sf /etc/machine-id /var/lib/dbus/machine-id || true
+              fi
+              mkdir -p /BlankProject/Assets
+              unity-editor -logFile /dev/stdout -quit -serial "$SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" -projectPath /BlankProject
+              echo "activation exit=$?"
+              exec unity-editor -nographics -quit -projectPath /project -executeMethod PortBuild.AndroidBuild.BuildSmokeApk -logFile -
+            '
+          code=$?
+          set -e
+          echo "docker exit=$code"
+          ls -la game-project/build-output/ || true
+          test -f game-project/build-output/DreadDelusionPort-smoke.apk
 
       - name: Upload APK artifact
         if: always()
