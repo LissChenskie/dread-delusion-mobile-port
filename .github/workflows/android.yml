@@ -75,6 +75,7 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           projectPath: ./game-project
+          unityVersion: 2022.3.60f1
           targetPlatform: Android
           buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
           versioning: None
