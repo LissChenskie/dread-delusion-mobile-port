@@ -21,6 +21,11 @@ jobs:
       - name: Checkout repo (код, overlay, workflow)
         uses: actions/checkout@v4
 
+      - name: Ignore generated project in git status (builder dirty-check)
+        run: |
+          printf "game-project/\n.release-assets/\n" >> .git/info/exclude
+          git status --short | head -3
+
       - name: Download base project zip from Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -57,6 +62,7 @@ jobs:
           targetPlatform: Android
           buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
           versioning: None
+          allowDirtyBuild: true
 
       - name: Upload APK artifact
         if: always()
