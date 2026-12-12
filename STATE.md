@@ -5,10 +5,10 @@
 
 ## current
 
-- **next:** `S18` — следующий `sharedassetsN` (по одному файлу; крупные — только манифест типов, обобщить скрипт S17)
-- **done:** `S01`, `S02`, `S03`, `S04`, `S05`, `S06`, `S07`, `S08`, `S09`, `S10`, `S11`, `S12`, `S13`, `S14`, `S15`, `S16`, `S17`
+- **next:** `S51` — ProjectSettings (Player: ARM64/IL2CPP/stripping High/ASTC) + EditorBuildSettings (26 сцен)
+- **done:** `S01`, `S02`, `S03`, `S04`, `S05`, `S06`, `S07`, `S08`, `S09`, `S10`, `S11`, `S12`, `S13`, `S14`, `S15`, `S16`, `S17`, `S18`, `S19`, `S20`, `S21`, `S22`, `S23`, `S24`, `S25`, `S26`, `S27`, `S28`, `S29`, `S30`, `S31`, `S32`, `S33`, `S34`, `S35`, `S36`, `S37`, `S38`, `S39`, `S40`, `S41`, `S42`, `S43`, `S44`, `S45`, `S46`, `S50`
 - **blocked:** *(нет)*
-- **last_session:** S17 (2026-12-10) — пилотный экспорт `sharedassets0/2/5` через UnityPy: 238/238 объектов в `extracted/` + `manifest.json`; найдён баг typetree у 64 MonoBehaviour → fallback `peek_name()`+head+raw → `docs/analysis/S17-sharedassets-pilot-export.md`
+- **last_session:** S50 (2026-12-12) — Unity-скелет: `unity-project/` (Packages/manifest.json: URP 14.0.13, InputSystem 1.8.2, TMP 3.2.9-pre.2, Cinemachine 2.9.7, Timeline 1.8.2, Burst 1.8.12, Mathematics 1.2.6, PostProcessing 3.4.0, PixelPerfect 1.0.1, XNode git#1.8.0 + модули; ProjectVersion.txt 2022.3.60f1; Assets/.gitkeep) → `docs/analysis/S50-unity-skeleton.md`
 
 ## artifacts
 
@@ -154,6 +154,250 @@
 | Манифест экспорта | `extracted\manifest.json` | — |
 | Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S17-sharedassets-pilot-export.md` | ~3 KB |
 
+### Создано в S18
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки (обобщение S17) | `tmp\S18_summarize_sa1.py` | — |
+| Сводка типов sa1 | `tmp\S18-sharedassets1-summary.txt` | ~40 строк |
+| Манифест sa1 (MANIFEST_ONLY) | `extracted\sharedassets1\manifest_only.json` | 433 KB / 5994 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S18-sharedassets1-manifest.md` | ~3 KB |
+
+### Создано в S19
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa3 | `tmp\S19_summarize_sa3.py` | — |
+| Список sharedassets* | `tmp\S19-sa-list.txt` | — |
+| Сводка типов sa3 | `tmp\S19-sharedassets3-summary.txt` | ~58 строк |
+| Манифест sa3 (MANIFEST_ONLY) | `extracted\sharedassets3\manifest_only.json` | 7784 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S19-sharedassets3-manifest.md` | ~3 KB |
+
+### Создано в S21
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa6 | `tmp\S21_summarize_sa6.py` | — |
+| Манифест sa6 (MANIFEST_ONLY) | `extracted\sharedassets6\manifest_only.json` | 8241 запись (в git не коммитится) |
+| Сводка типов sa6 | `tmp\S21-sharedassets6-summary.txt` | ~50 строк |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S21-sharedassets6-manifest.md` | ~3 KB |
+
+### Создано в S22
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa7 | `tmp\S22_summarize_sa7.py` | — |
+| Манифест sa7 (MANIFEST_ONLY) | `extracted\sharedassets7\manifest_only.json` | 2200 записей (в git не коммитится) |
+| Сводка типов sa7 | `tmp\S22-sharedassets7-summary.txt` | ~50 строк |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S22-sharedassets7-manifest.md` | ~3 KB |
+
+### Создано в S23
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa8 | `tmp\S23_summarize_sa8.py` | — |
+| Манифест sa8 (MANIFEST_ONLY) | `extracted\sharedassets8\manifest_only.json` | 1906 записей (в git не коммитится) |
+| Сводка типов sa8 | `tmp\S23-sharedassets8-summary.txt` | ~58 строк |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S23-sharedassets8-manifest.md` | ~3 KB |
+
+### Создано в S24
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa9 | `tmp\S24_summarize_sa9.py` | — |
+| Манифест sa9 (MANIFEST_ONLY) | `extracted\sharedassets9\manifest_only.json` | 149 записей (в git не коммитится) |
+| Сводка типов sa9 | `tmp\S24-sharedassets9-summary.txt` | ~45 строк |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S24-sharedassets9-manifest.md` | ~2 KB |
+
+### Создано в S25
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa10 | `tmp\S25_summarize_sa10.py` | — |
+| Манифест sa10 (MANIFEST_ONLY) | `extracted\sharedassets10\manifest_only.json` | 1247 записей (в git не коммитится) |
+| Сводка типов sa10 | `tmp\S25-sharedassets10-summary.txt` | ~50 строк |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S25-sharedassets10-manifest.md` | ~2 KB |
+
+### Создано в S26
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa11 | `tmp\S26_summarize_sa11.py` | — |
+| Манифест sa11 (MANIFEST_ONLY) | `extracted\sharedassets11\manifest_only.json` | 34 записи (в git не коммитится) |
+| Сводка типов sa11 | `tmp\S26-sharedassets11-summary.txt` | ~30 строк |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S26-sharedassets11-manifest.md` | ~2 KB |
+
+### Создано в S27
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa13 | `tmp\S27_summarize_sa13.py` | — |
+| Скрипт деталей материала | `tmp\S27_sa13_material_detail.py` | — |
+| Манифест sa13 (MANIFEST_ONLY) | `extracted\sharedassets13\manifest_only.json` | 2 записи (в git не коммитится) |
+| Сводка sa13 | `tmp\S27-sharedassets13-summary.txt` | ~25 строк |
+| Детали PSX_smallSoul | `tmp\S27-sa13-material-details.txt` | — |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S27-sharedassets13-manifest.md` | ~2 KB |
+
+### Создано в S28
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa23 | `tmp\S28_summarize_sa23.py` | — |
+| Сводка sa23 | `tmp\S28-sharedassets23-summary.txt` | ~20 строк |
+| Манифест sa23 (MANIFEST_ONLY) | `extracted\sharedassets23\manifest_only.json` | 19 записей (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S28-sharedassets23-manifest.md` | ~2 KB |
+
+### Создано в S29
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa25 | `tmp\S29_summarize_sa25.py` | — |
+| Сводка sa25 | `tmp\S29-sharedassets25-summary.txt` | ~10 строк |
+| Манифест sa25 (MANIFEST_ONLY) | `extracted\sharedassets25\manifest_only.json` | 1 запись (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S29-sharedassets25-manifest.md` | ~1 KB |
+
+### Создано в S30
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa5 | `tmp\S30_summarize_sa5.py` | — |
+| Сводка sa5 | `tmp\S30-sharedassets5-summary.txt` | ~45 строк |
+| Манифест sa5 (MANIFEST_ONLY) | `extracted\sharedassets5\manifest_only.json` | 39 записей (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S30-sharedassets5-manifest.md` | ~2 KB |
+
+### Создано в S31
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa4 | `tmp\S31_summarize_sa4.py` | — |
+| Сводка sa4 | `tmp\S31-sharedassets4-summary.txt` | ~220 строк |
+| Манифест sa4 (MANIFEST_ONLY) | `extracted\sharedassets4\manifest_only.json` | 197 записей (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S31-sharedassets4-manifest.md` | ~2 KB |
+
+### Создано в S32
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa14 | `tmp\S32_summarize_sa14.py` | — |
+| Сводка sa14 | `tmp\S32-sharedassets14-summary.txt` | ~30 строк |
+| Манифест sa14 (MANIFEST_ONLY) | `extracted\sharedassets14\manifest_only.json` | 22 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S32-sharedassets14-manifest.md` | ~2 KB |
+
+### Создано в S33
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa17 | `tmp\S33_summarize_sa17.py` | — |
+| Сводка sa17 | `tmp\S33-sharedassets17-summary.txt` | ~45 строк |
+| Манифест sa17 (MANIFEST_ONLY) | `extracted\sharedassets17\manifest_only.json` | 53 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S33-sharedassets17-manifest.md` | ~2 KB |
+| Библиотека UnityPy | `tools\pylibs\` (pip --target, PYTHONPATH) | — |
+
+### Создано в S34
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa0 | `tmp\S34_summarize_sa0.py` | — |
+| Сводка sa0 | `tmp\S34-sharedassets0-summary.txt` | 87 строк |
+| Манифест sa0 (MANIFEST_ONLY) | `extracted\sharedassets0\manifest_only.json` | 62 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S34-sharedassets0-manifest.md` | ~3 KB |
+
+### Создано в S35
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa2 | `tmp\S35_summarize_sa2.py` | — |
+| Сводка sa2 | `tmp\S35-sharedassets2-summary.txt` | ~30 строк |
+| Манифест sa2 (MANIFEST_ONLY) | `extracted\sharedassets2\manifest_only.json` | 137 записей (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S35-sharedassets2-manifest.md` | ~2 KB |
+
+### Создано в S38
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa16 | `tmp\S38_summarize_sa16.py` | — |
+| Скрипт имён sa16 | `tmp\S38_names.py` | — |
+| Сводка sa16 | `tmp\S38-sharedassets16-summary.txt` | ~20 строк |
+| Имена sa16 | `tmp\S38-sa16-names.txt` | ~55 строк |
+| Манифест sa16 (MANIFEST_ONLY) | `extracted\sharedassets16\manifest_only.json` | 184 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S38-sharedassets16-manifest.md` | ~3 KB |
+
+### Создано в S39
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa18 | `tmp\S39_summarize_sa18.py` | — |
+| Скрипт имён sa18 | `tmp\S39_names.py` | — |
+| Сводка sa18 | `tmp\S39-sharedassets18-summary.txt` | ~12 строк |
+| Имена sa18 | `tmp\S39-sa18-names.txt` | 104 строки |
+| Манифест sa18 (MANIFEST_ONLY) | `extracted\sharedassets18\manifest_only.json` | 104 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S39-sharedassets18-manifest.md` | ~2 KB |
+
+### Создано в S40
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa19 | `tmp\S40_summarize_sa19.py` | — |
+| Сводка sa19 | `tmp\S40-sharedassets19-summary.txt` | ~52 строки |
+| Манифест sa19 (MANIFEST_ONLY) | `extracted\sharedassets19\manifest_only.json` | 924 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S40-sharedassets19-manifest.md` | ~2 KB |
+
+### Создано в S41
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa20 | `tmp\S41_summarize_sa20.py` | — |
+| Сводка sa20 | `tmp\S41-sharedassets20-summary.txt` | ~47 строк |
+| Манифест sa20 (MANIFEST_ONLY) | `extracted\sharedassets20\manifest_only.json` | 418 записей (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S41-sharedassets20-manifest.md` | ~2 KB |
+
+### Создано в S42
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa21 | `tmp\S42_summarize_sa21.py` | — |
+| Сводка sa21 | `tmp\S42-sharedassets21-summary.txt` | ~37 строк |
+| Манифест sa21 (MANIFEST_ONLY) | `extracted\sharedassets21\manifest_only.json` | 152 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S42-sharedassets21-manifest.md` | ~2 KB |
+
+### Создано в S43
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa22 | `tmp\S43_summarize_sa22.py` | — |
+| Скрипты имён sa22 | `tmp\S43_names.py`, `tmp\S43_detail.py` | — |
+| Сводка sa22 | `tmp\S43-sharedassets22-summary.txt` | — |
+| Имена sa22 | `tmp\S43-sa22-names.txt` | — |
+| Манифест sa22 (MANIFEST_ONLY) | `extracted\sharedassets22\manifest_only.json` | 894 записи (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S43-sharedassets22-manifest.md` | ~3 KB |
+
+### Создано в S44
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт сводки sa24 | `tmp\S44_summarize_sa24.py` | — |
+| Сводка sa24 | `tmp\S44-sharedassets24-summary.txt` | 84 строки |
+| Манифест sa24 (MANIFEST_ONLY) | `extracted\sharedassets24\manifest_only.json` | 870 записей (в git не коммитится) |
+| Анализ в репо | `dread-delusion-mobile-port\docs\analysis\S44-sharedassets24-manifest.md` | ~4 KB |
+
+### Создано в S46
+
+| Что | Путь | Размер |
+|---|---|---|
+| Скрипт инвентаризации шейдеров | `tmp\S46_shaders.py` | — (рабочий, переиспользуемый) |
+| Инвентаризация шейдеров/материалов | `tmp\S46-shader-inventory.txt` | 74 строки (ggm 36 Shader; resources 4 TMP Shader + 12 Material; sa4/sa7/sa15 по 1 кастомному Shader) |
+| Проба имён шейдеров (ограничение) | `tmp\S46_names.py` | имена недоступны через UnityPy typetree/obj.name — риск задокументирован |
+| План мобильных шейдеров/URP | `dread-delusion-mobile-port\docs\analysis\S46-shaders-urp-plan.md` | инвентарь + таблица вырезаемого (Bloom/DoF/MotionBlur/SSAO/TAA), URP Forward, HDR/MSAA off, тени off (Low), render scale 0.6–0.75, stripping High |
+
+### Создано в S50
+
+| Что | Путь |
+|---|---|
+| Manifest пакетов | `dread-delusion-mobile-port\unity-project\Packages\manifest.json` |
+| Версия проекта (2022.3.60f1) | `dread-delusion-mobile-port\unity-project\ProjectSettings\ProjectVersion.txt` |
+| Assets-заглушка | `dread-delusion-mobile-port\unity-project\Assets\.gitkeep` |
+| Анализ задачи | `dread-delusion-mobile-port\docs\analysis\S50-unity-skeleton.md` |
+
 ## notes
 
 - `gh` **не авторизован**. `gh auth login` **не запускать** — висит и падает.
@@ -167,6 +411,186 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S50 — Unity-скелет проекта (завершена).**
+- Создан `unity-project/` (корень Unity-проекта): `Packages/manifest.json` + `ProjectSettings/ProjectVersion.txt` (m_EditorVersion: 2022.3.60f1) + `Assets/.gitkeep`.
+- Manifest (версии под 2022.3 LTS): URP 14.0.13, InputSystem 1.8.2 (+forui), TMP 3.2.9-pre.2, Cinemachine 2.9.7 (2.x — последняя ветка для 2022.3), Timeline 1.8.2, Burst 1.8.12, Mathematics 1.2.6, PostProcessing 3.4.0, PixelPerfect 1.0.1, XNode `com.github.siccity.xnode` git `https://github.com/Siccity/XNode.git#1.8.0` (тег проверен через GitHub API) + 28 модулей com.unity.modules.*.
+- Обоснование пакетов привязано к assemblies.md (image #3,6,7,11,12,13,14,18) и dump-строкам XNode (574976+). Steam/GDK/xbay сборки исключены (FACTS.md).
+- Исправлена ошибка в списке модулей: `com.unity.modules.xmldocument` → `com.unity.modules.xml`.
+- Unity releases API (services.unity3d.com) недоступен (ECONNRESET) — версии выбраны из совместимого набора 2022.3.x и задокументированы в анализе.
+- Записано в `docs/analysis/S50-unity-skeleton.md`.
+- Далее: S51 — ProjectSettings + EditorBuildSettings (26 сцен).
+
+**S46 — шейдеры/URP → план мобильных вариантов (завершена).**
+- Инвентаризация UnityPy: `globalgamemanagers.assets` — 36 Shader (URP + builtin + game); `resources.assets` — 4 TMP Shader + 12 TMP Material; бандлы sa4/sa7/sa15 — по 1 кастомному Shader (PSX-стек).
+- Имена Shader в ggm извлечь НЕ удалось (typetree Shader без m_Name, SerializedFile не отдаёт name_list) — риск задокументирован; при необходимости — AssetStudio/инспекция сборки.
+- План для A51 (Mali-G72, GLES 3.2/Vulkan 1.1): вырезать Bloom, DoF, MotionBlur, SSAO, TAA; URP **Forward** (не deferred — tile-based GPU); HDR off, MSAA off; тени off (Low); render scale 0.6–0.75; managed stripping High; оставить TMP + UI + базовый URP + ≤4 кастомных шейдера игры.
+- Записано в `docs/analysis/S46-shaders-urp-plan.md`. Скрипты в `tmp/`.
+- Далее: S50 — Unity-скелет проекта.
+
+**S44 — `sharedassets24` MANIFEST_ONLY (завершена, последний бандл).**
+- `sharedassets24.assets` (4 755 928 B): **870 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: MonoBehaviour 268 (из них **196 DialogueNode**), GameObject/Transform 189+189, SkinnedMeshRenderer 44, Mesh 35, AnimationClip 27, Material 5, Texture2D 4. **0 AudioClip, 0 Shader**.
+- Суть — **финальная сцена Cradle (битва с ангелами)**: 18 именованных не-диалоговых MonoBehaviour — `Angel`, `CaerAngel`, `CradleAvatar(_Charm)`, `BasaltCradleB/C/D`, `DuchessCradleB/C/D`, `EmberianCradleB/C`, `FrostCradleB/C/D`, `VelaCradleA/B/Defeated/Hostile`; диалоги `TURN VELA HOSTILE` ×3, `PLAYER DIED ALREADY?` ×3, `ACHIEVEMENT` ×2, `ISABET FACT CHECK`, `TASK LOGIC IF NEEDED`, `ROOT HUB`, `TRIGGER TASK?`.
+- Анимация: 27 клипов — фазы босса `angelSpawn` (S1/S2, a1/a2, b1/b2, Shield*, Heal_1/2/3, Taunt, dmg, Die, deathIdle) + смерти `Vela_Kneel`, `caxtonMech_Dying`, `duchess_dead`, `DeathIdle_UnionFem`.
+- Материалы/текстуры: `char_CaxtonBody/Head_Bloody`, `char_angelSpawn(_Weapons/_depth)`; `.resource` **нет** (FMOD-банков не несёт), `.resS` 144 864 B.
+- Полный экспорт отклонён: 96% — скелетная анимация + диалоги (Mesh 35 + AnimationClip 27 → LOD/имплей S74); 4 Texture2D → ASTC в S72.
+- Записано в `docs/analysis/S44-sharedassets24-manifest.md`. Скрипт в `tmp/`.
+- **Все 26 бандлов `sharedassets*` манифестированы (S17–S44) — фаза анализа ресурсов завершена; далее S45 — фаза реэкспорта/сборки.**
+
+**S43 — `sharedassets22` MANIFEST_ONLY (завершена).**
+- `sharedassets22.assets`: **894 объекта**, manifest_only.json сверен с файлом (match=True).
+- Типы: SkinnedMeshRenderer 125, Mesh 79, MonoBehaviour 63 (из них 30 DialogueNode + Creature Isle Kaea + cephalokAgent), Material 17, Texture2D 9. `.resource` нет, `.resS` 2.9 MB.
+- Суть — cephalopod-твари + скелетные humanoиды (остров Creature Isle). Полный экспорт отклонён (Mesh-тяжёлый).
+- Записано в `docs/analysis/S43-sharedassets22-manifest.md`. Скрипты в `tmp/`.
+
+**S42 — `sharedassets21` MANIFEST_ONLY (завершена).**
+- `sharedassets21.assets` (2 289 172 B): **152 объекта**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 85, MonoBehaviour 54 (из них **42 DialogueNode**, вкл. 1 `trade`), Material 6, Texture2D 3, AnimationClip 2, PreloadData 1, AnimatorController 1. **0 AudioClip, 0 Shader**.
+- MonoBehaviour-имена: 41 `DialogueNode` + `DialogueNode: trade` + 11 `CasMem_*` (Union A–F, Wikkan A–E, `CasMem_Shared`) + `Pulmona`. Имена `CasMem`/`Pulmona`/`snailShop` **не классы** в dump.cs — это имена инстансов/анимаций (как `SecretAdventurer` в S28).
+- Суть — **регионы Union + Wikkan и торговый снайл-шоп**: материалы `char_unionAtlas_Ghostly`(+Depth) (призрачные враги), `char_goblin_Black`, `PSX_ropeRepeat`, `PSX_unionMilitaryWood_Darker`, `PSX_pwyllFence`; текстуры `goblin_baked_alt3`, `pwyllFence`, `ropeRepeat`.
+- Анимация: 2 клипа (`snailShop_idle`, `snailShop_look`) + контроллер `a_snailShop` — анимированный NPC-торговец (улитка-шоп).
+- `.resource` **нет** (FMOD-банков не несёт), `.resS` 1 097 504 B ≈ только меши; полный экспорт отклонён (56% Mesh → LOD/имплей S74).
+- Записано в `docs/analysis/S42-sharedassets21-manifest.md`. Скрипты в `tmp/`.
+- Оставшиеся бандлы (S43–S44): sa22, sa24.
+
+**S41 — `sharedassets20` MANIFEST_ONLY (завершена).**
+- `sharedassets20.assets` (1 430 472 B): **418 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: MonoBehaviour 118 (из них **111 DialogueNode**), Mesh 103, GameObject/Transform 53, MeshRenderer/Filter 28, SkinnedMeshRenderer 12, Material 7, Texture2D 4, BoxCollider 3, ParticleSystem×2, LODGroup 2, AnimationClip 1, AnimatorController 1. **0 AudioClip, 0 Shader**.
+- Суть — **пустыня (Desert) + лавка торговца**: материалы `PSX_desertWood`/`PSX_desertWoodMessy`, `DesertSwitchA/B`; враги-NPC `lightningDude` (3 материала), `desertSpider`, `moths_alt` (скелетные, 12 SkinnedMeshRenderer); анимация `a_rasmussen` + клип `rasmussen_idle` (анимированный NPC/босс).
+- Витрина товаров: 53 GameObject — `Potion_*` (6 цветов + бутылки), `Elixir_Red/Purple`, `potion_Luck_NoSave`, `wine_bottle`, `beerBeer`, `Coin`/`coin_3`/`coinValueHigh`, `Purse`×2, `Ammo`, `Bottle`, `Cork`; служебные `GraphicsToTurnOff`, `ModelRotator`/`CoinModelRotator`.
+- `.resource` **нет** (FMOD-банков не несёт), `.resS` 1 355 696 B ≈ только меши/анимация; полный экспорт отклонён (25% Mesh → LOD/имплей S74).
+- Записано в `docs/analysis/S41-sharedassets20-manifest.md`. Скрипты в `tmp/`.
+- Оставшиеся бандлы (S42–S44): sa21, sa22, sa24.
+
+**S39 — `sharedassets18` MANIFEST_ONLY (завершена).**
+- `sharedassets18.assets` (1 966 240 B): **104 объекта**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 99, AnimationClip 2, AnimatorOverrideController 2, PreloadData 1. **0 MonoBehaviour, 0 DialogueNode, 0 AudioClip, 0 Texture2D** — чисто геометрический/anim-бандл.
+- Суть — **обсерватория/академия + башни/поселение**: `armillary_*`/`scope_*` (обсерватория), `Tower_WallsOuter`+`TowerHouse_*` ×15, `tr_*` ×14 (поселение), `PSX_*` ×28 (bake-меши), `cage_*`, `Shrine_*`, `shroom_*`, `wires_*`, `cryst_*`, `RightArm/LeftArm`, `sails_*`, `gear_*`.
+- Анимация: 2 клипа (`observatory_Scope`, `academyGod_anim`) + 2 оверрайда (`ov_observatoryScope`, `ov_academyGod`) — наводка телескопа + идола академии.
+- `.resource` **нет** (FMOD-банков не несёт), `.resS` 505 248 B; полный экспорт отклонён (95% Mesh → LOD/имплей S74).
+- Записано в `docs/analysis/S39-sharedassets18-manifest.md`. Скрипты в `tmp/`.
+- Оставшиеся бандлы (S40–S44): sa19, sa20, sa21, sa22, sa24.
+
+**S38 — `sharedassets16` MANIFEST_ONLY (завершена).**
+- `sharedassets16.assets` (4 641 504 B): **184 объекта**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 171, AnimationClip 6, Material 3, AnimatorController 2, Texture2D 1, PreloadData 1. **0 MonoBehaviour, 0 DialogueNode, 0 AudioClip** — чисто геометрический/anim-бандл.
+- Суть — **крепость/замок Cadaver + горки**: башни/турели (`Turret_*`, `Wall_Turret_*`), стены (`Walls_Multi`, `Wall_Gatebridge`), подъёмный мост (`Door_Gatebridge_1`, `Court_Bridge`), кран (`Crane_*`), шестерни (`Gears_*`), `Dungeon_Inner`, `SideHouse_*` (секретные проходы), баннеры фракций (`Banner_*`), горки (`MeatCorpse_*`, `gore_*`, `SkelProp_Ribs`, `bottomSpike_Single`).
+- Анимация: 6 клипов (`hand_idle`, `hand_jump`, `longDrawBridge_*`) + 2 контроллера (`a_duchessHand1`, `a_drawBridgeTall`) — интерактив «рука герцогини качает подъёмный мост».
+- Материалы: `PSX_megaCurseGore` (горки), `PSX_waterScrolling_Cadaver` + Texture2D `waterScrolling_Cadaver` (прокручивающаяся «вода» региона); 1 материал без имени.
+- `.resource` **нет** (FMOD-банков не несёт), `.resS` 1 777 552 B; полный экспорт отклонён (93% Mesh → LOD/имплей S74).
+- Записано в `docs/analysis/S38-sharedassets16-manifest.md`. Скрипты в `tmp/`.
+- Оставшиеся бандлы (S39–S44): sa18, sa19, sa20, sa21, sa22, sa24.
+
+**S34 — `sharedassets0` MANIFEST_ONLY (завершена).**
+- `sharedassets0.assets` (17 000 B): **62 объекта**, manifest_only.json сверен (match=True).
+- Типы: MonoBehaviour 59, PreloadData 1, Material 1 (`Default-Skybox`), Shader 1 (без имени).
+- 59 MonoBehaviour — нумерованные сущности состояний: `01–13 MQ_*` (главный квест), `14–30/59–70 SQ_*` (побочные), `31–40` системы (DELUSION/MAP/SCOPE/COMPASS/DAYS/TRUTH/DRUNK/ALCHEMY), `41–47` экипировка/дом, `80–81` IRONMAN/HARDMODE.
+- `.resS`/`.resource` **нет** — бандл чисто логический (карта квестов/состояний игрока), без бинарных блобов; кандидат на единую quest-state DB в порту.
+- Записано в `docs/analysis/S34-sharedassets0-manifest.md`. Скрипт в `tmp/`.
+- Оставшиеся бандлы (S35–S44): sa2 (21 KB), sa12, sa15, sa16, sa18, sa19, sa20, sa21, sa22, sa24.
+
+**S32 — `sharedassets14` MANIFEST_ONLY (завершена).**
+- `sharedassets14.assets` (285 476 B): **22 объекта**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 21, PreloadData 1. **0 MonoBehaviour, 0 DialogueNodes** — чистый геометрический бандл.
+- Суть — **статичные руины**: колонны (`Pillar_Large/Med/Small` + ruined-варианты), стены/рампы (`ruin_wall*`, `ruin_Ramp*`, `ruin_Shrine`) + 9 мешей с GUID-именами из PSX-материалов (`PSX_megaFoilage/rock/union*` — bake-вывод `unionRuins`-стека, S16).
+- `.resource` **нет** (FMOD не несёт), `.resS` всего 41 312 B, heavy_objects=21 → полный экспорт нецелесообразен (бинарные меши, как в S23–S25).
+- Для порта: 21 Mesh → LOD/имплей при пересборке уровней руин (S74); PreloadData на Android не переносится (S29).
+- Записано в `docs/analysis/S32-sharedassets14-manifest.md`. Скрипт в `tmp/`.
+
+**S31 — `sharedassets4` MANIFEST_ONLY (завершена).**
+- `sharedassets4.assets` (284 160 B): **197 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 175, Material 7, MonoBehaviour 5, AnimationClip 4, AudioClip 2, PreloadData 1, Texture2D 1, Shader 1, AnimatorController 1. **0 DialogueNodes.**
+- Суть — **город (town, PSX-стиль)**: крыши, лестницы, мосты/причал, убежище воров, водяная мельница, sewer; материалы `PSX_town*`/`PSX_waterScrolling*` + Shader + Texture2D `waterScrolling`; 2 амбиент-клипа (`ambientOutsidea`, `Paeguth Idol Loop 1a MONO`), `townSigns_idle` + AnimatorController `a_townSigns`, MenuTimeline-треки.
+- `.resource` = 2 343 264 B, магия `FSB5` (FMOD-банк города), `.resS` = 1 017 696 B, heavy_objects=178 → полный экспорт нецелесообразен.
+- Для порта: городские меши → имплементация/LOD при сборке уровней города (S41+); FMOD-банк монтировать при загрузке сцены, не конвертировать.
+- Записано в `docs/analysis/S31-sharedassets4-manifest.md`. Скрипт в `tmp/`.
+
+**S30 — `sharedassets5` MANIFEST_ONLY (завершена).**
+- `sharedassets5.assets` (82 024 B): **39 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 29, MonoBehaviour 5, AnimationClip 4, PreloadData 1. **0 DialogueNodes.**
+- Суть — модель игрового **дирижабля**: пары Merchant/Navy-мешей (`Prow`, `Under`, `Sails`, `Mast`, `Rudder`, каюты, орудия, `Rigging`, `Engine`), 4 клипа `Recorded` + `CreditsTimeline` (Timeline-сцена кредитов).
+- `.resource` нет, `.resS` 322 608 B (сырые данные мешей), heavy_objects=29.
+- Для порта: бандл уже полностью экспортирован в S17 — действий не требует; меши дирижабля → LOD/имплей (статичный корпус); 4 клипа + CreditsTimeline проверить при пересборке кредитной сцены (S41+).
+- Записано в `docs/analysis/S30-sharedassets5-manifest.md`. Скрипт в `tmp/`.
+
+**S29 — `sharedassets25` MANIFEST_ONLY (завершена).**
+- `sharedassets25.assets` (39 169 B): **1 объект** — `PreloadData` (имя пустое), manifest_only.json сверен с файлом (match=True).
+- Типы: PreloadData 1. **0 MonoBehaviours, 0 DialogueNodes** — чистый preload-манифест без игрового контента.
+- PreloadData содержит сотни ссылок `{FileID, PathID}` на FileID=8 (внешний бандл) — служебные данные Unity для быстрого preload.
+- `.resource` нет, `.resS` 0 B, heavy_objects=0 → бандл можно **полностью исключить** из мобильной сборки.
+- Для порта: Unity AssetBundle API сам управляет загрузкой; PreloadData не нужна на Android. Бандл тривиален, полный экспорт не делался.
+- Записано в `docs/analysis/S29-sharedassets25-manifest.md`. Скрипт в `tmp/`.
+
+**S28 — `sharedassets23` MANIFEST_ONLY (завершена).**
+- `sharedassets23.assets` (20 336 B — второй по мелкости, после sa13): **19 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: MonoBehaviour 18, PreloadData 1. Имена: `DialogueNode:` ×16 (89% MonoBehaviour), `SecretAdventurer_1`, `SecretAdventurer_2`.
+- **Класса `SecretAdventurer` в дампе нет** → имена экземпляров (секретные NPC/события-пасхалки), не скриптов.
+- `.resource` нет, `.resS` 0 B, heavy_objects=0 → чистый диалоговый бандл без визуала/звука; пересобирается тривиально (XNode-графы, S10).
+- Для порта: бандл можно удалить/пересобрать без риска; диалоги SecretAdventurer проверить при реэкспорте нод (S41+).
+- Записано в `docs/analysis/S28-sharedassets23-manifest.md`. Скрипт в `tmp/`.
+
+**S27 — `sharedassets13` MANIFEST_ONLY (завершена).**
+- `sharedassets13.assets` (2 160 B — самый мелкий бандл): **2 объекта**, manifest_only.json сверен с файлом (match=True).
+- Типы: PreloadData 1 (пустой, `m_PreloadedAssets=None`), Material 1 (`PSX_smallSoul`).
+- `PSX_smallSoul`: шейдер по **внешней ссылке path_id=644** (в бандле не лежит; compiled blob: `UnityPerDraw`, `_S_Time`, `RotationY`, URP-позиционирование); `tex_envs=0`, `colors=0` — чистый шейдерный материал эффекта «малой души» (souls-дроп).
+- `.resource` нет, `.resS` 0 B → ни FMOD, ни сырых данных; бандл тривиален, полный экспорт не делался (heavy_objects=0).
+- Для порта: материал пересоздаётся из PSX-шейдер-стека (S16); бандл можно удалить из сборки без риска (сверить ссылки в сценах на S51+).
+- Записано в `docs/analysis/S27-sharedassets13-manifest.md`. Скрипты в `tmp/`.
+
+**S25 — `sharedassets10` MANIFEST_ONLY (завершена).**
+- `sharedassets10.assets` (30 061 624 B): **1247 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 1056 (85%), MonoBehaviour 107 (именовано 107/107), AnimationClip 36, Material 24, AnimatorController 10, AudioClip 8, Texture2D 4, PreloadData 1, Avatar 1.
+- **Второй бандл Clockwork / Каэр-Вела** (продолжение темы S23): NPC `cwkKing`, `cwkLibrarianArm`, `a_cwkQuarantineGuardian`, `a_CwkGiantTeapot`, `a_CwkMusicBox`, `a_CwkNoiseBox`, `CadaverArmour_Legs`, `Endless_MaskNoble`; окружение `Library_floor`, `lift_shaft`.
+- Диалоги: `DialogueNode:` ×102 (в т.ч. ×3 `DEBUG`); префиксы AirshipG ×21, CaerVela06/07 ×18, Caer5 ×8.
+- Материалы PSX-стек (`PSX_WaterPolluted`, `pt_snowHeavy32/Small32`) — снег + загрязнённая вода; текстуры лёгкие (`.resS` 3.6 MB, всего 4 Texture2D).
+- `sharedassets10.resource` (175 KB) = **FMOD-банк FSB5** (7-й); 8 клипов `Dd_Sx_Jtp_Clckwrk_*` (Librarian Arms, Landships engine, Phonebox) → дедупликация при сжатии.
+- Полный экспорт отклонён: 85% Mesh (бинарные `.asset`, переносимо только через Unity) → LOD/имплей в S74. 36 AnimationClip + 10 AnimatorController + 1 Avatar → скелетные NPC (сверить с S23).
+- Записано в `docs/analysis/S25-sharedassets10-manifest.md`. Скрипт в `tmp/`.
+
+**S24 — `sharedassets9` MANIFEST_ONLY (завершена).**
+- `sharedassets9.assets` (3 188 984 B): **149 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 140, Material 4, Texture2D 2, PreloadData 1, AnimatorController 1, MonoBehaviour 1.
+- **Бандл коконов мотыльков / шахты**: `Cocoon_Fluff_Small`, `Cocoon_Single_incomplete_B`, `mine_orestone_4A/4B`, `Mine_Scaffolding_Wall_Wide`, `FarmShed_ToolRack_picksB`; PSX-материалы `PSX_unionWood_x2`, `PSX_mothCocoon_inner/outer/webs`; текстуры `MothSilk_Web_Tieable`/`MothSilk_Tileable`.
+- AnimatorController `a_delusionLever_LoreTriggerConfig` — рычаг-лор (интерактив).
+- `.resource` **нет** (FMOD-банков не несёт); `.resS` всего 76 KB.
+- Полный экспорт не делался: 94% — Mesh, UnityPy отдаёт их только бинарным `.asset` (не переносимо без Unity); манифест достаточен. 140 Mesh → LOD/имплей в S74.
+- Записано в `docs/analysis/S24-sharedassets9-manifest.md`. Скрипт в `tmp/`.
+
+**S23 — `sharedassets8` MANIFEST_ONLY (завершена).**
+- `sharedassets8.assets` (13.8 MB): **1906 объектов**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 757, GameObject 284, Transform 284, MonoBehaviour 257, SkinnedMeshRenderer 151, AnimationClip 33, Material 29, MeshFilter 27, MeshRenderer 24, AnimatorController 9.
+- **Диалоговый бандл региона Каэр-Вела / дирижабли**: `DialogueNode:` ×103 + префиксы CaerGodlet 31, AirshipG 27, SkiffHinter 14, CaerVela03 8, Caer3 8, CaerVela02 7; именовано 217/257 (84%).
+- 757 Mesh — статичное окружение (ramp, ruins_stairs, trashPile, stone, sign) → LOD/имплей в S74.
+- Скелетные персонажи: 151 SkinnedMeshRenderer + 33 AnimationClip (`Attack*_Wthing`, `idle_paeguth`, `Death_Idle_Wthing`) + 1 Avatar + 5 AnimatorOverrideController + 3 Animator → бой с врагами Wthing.
+- `sharedassets8.resource` (115 KB) = **FMOD-банк FSB5** (6-й; маленький региональный звук, дедупликация при сжатии). `.resS` 2.4 MB (всего 5 Texture2D — лёгкий по текстуре бандл).
+- Записано в `docs/analysis/S23-sharedassets8-manifest.md`. Скрипт в `tmp/`.
+
+**S22 — `sharedassets7` MANIFEST_ONLY (завершена).**
+- `sharedassets7.assets` (10.2 MB): **2200 объект**, manifest_only.json сверен с файлом (match=True).
+- Типы: Mesh 864, MonoBehaviour 653, GameObject 178, Transform 178, AnimationClip 72, Material 56, SkinnedMeshRenderer 44, Texture2D 35, MeshFilter 27, MeshRenderer 24, AnimatorController 18, AudioClip 8, Rigidbody 6, BoxCollider 5, AudioSource 5, AnimatorOverrideController 4, ParticleSystem 4.
+- **Диалоговый бандл региона Ллуд/Пвайлл**: `DialogueNode:` ×557 (85% MonoBehaviour); именовано 584/653 (89%). Префиксы: Culwych 106, Olwen 78, Dwynn 48, LluddShroom 38, OnionGuard 34, PwyllMechFarmer 32.
+- 864 Mesh — статичное окружение (вывески, castle, tower, ruins) → LOD/имплей в S74.
+- Анимации NPC: 72 клипа + 2 Avatar + 4 AnimatorOverrideController + 3 Animator → скелетные NPC.
+- `sharedassets7.resource` (334 KB) = **FMOD-банк FSB5** (5-й; маленький — региональный/персональный звук, сверить при дедупликации). `.resS` 5.4 MB (персональные текстуры → ASTC).
+- Записано в `docs/analysis/S22-sharedassets7-manifest.md`. Скрипт в `tmp/`.
+
+**S21 — `sharedassets6` MANIFEST_ONLY (завершена).**
+- `sharedassets6.assets` (20.7 MB): **8241 объект**, manifest_only.json сверен с файлом (match=True).
+- Типы: MonoBehaviour 6169, Mesh 638, GameObject 319, Transform 319, AudioClip 230, AnimationClip 178, SkinnedMeshRenderer 137, MeshFilter 58, MeshRenderer 55, Material 41, Texture2D 22, AnimatorController 18, NavMeshData 1.
+- **Главный диалоговый бандл**: `DialogueNode:` ×3140 (sa1 — только ×67); именовано 6031/6169 (98%). Префиксы: DuchessManor ×119, rhydder ×91, queen- ×86, mentor1 ×81, entomb ×69.
+- Аудио: 230 клипов (враги Clockwork `Dd_Sx_*`, музыка-хвосты banished/joinEndQueen) + дубли с FMOD-банком → deduplicate.
+- `sharedassets6.resource` (27.6 MB) = **FMOD-банк FSB5** (4-й после resources.resource, sa3, sa4); `.resS` 6.1 MB.
+- NavMeshData 1 — навигационная сетка региона в этом бандле (не забыть при экспорте S31+).
+- Записано в `docs/analysis/S21-sharedassets6-manifest.md`. Скрипт в `tmp/`.
+
+**S18 — `sharedassets1` MANIFEST_ONLY (завершена).**
+- `sharedassets1.assets` (7.27 MB): **5994 объекта**, manifest_only.json сверен с файлом (match=True).
+- Типы: GameObject 1342, Transform 1312, Sprite 890, MonoBehaviour 469, Texture2D 410, SkinnedMeshRenderer 367, Mesh 159, AnimationClip 69, Material 63, ParticleSystem 36, AudioClip 33, LODGroup 18, Shader 16, AnimatorController 6.
+- Вывод: главный контент-бандл (персонажи + UI + диалоги); MonoBehaviour именованы только 201/469 (`DialogueNode:` ×67, `BottledVision` ×7, `DreadPostProcess` ×2).
+- Спрайты-подсказки контроллера (`dd_prompt_xbox_*`) → тач-замены в S53; .resS 525 MB — главный объём для ASTC.
+- `sharedassets1.resource` (105 MB) — назначение не изучено, проверить до сжатия.
+- Записано в `docs/analysis/S18-sharedassets1-manifest.md`. Скрипт в `tmp/`.
 
 **S17 — пилотный экспорт `sharedassets0/2/5` (завершена).**
 - UnityPy 1.25.4: экспортированы все 238 объектов (62 + 137 + 39) в `extracted/<stem>/` + `extracted/manifest.json`.
@@ -315,6 +739,19 @@
 
 | Дата | Сессия | Результат |
 |---|---|---|
+| 2026-12-12 | S50 | Unity-скелет: `unity-project/` — Packages/manifest.json (URP 14.0.13, InputSystem 1.8.2, TMP 3.2.9-pre.2, Cinemachine 2.9.7, Timeline 1.8.2, Burst 1.8.12, Mathematics 1.2.6, PostProcessing 3.4.0, PixelPerfect 1.0.1, XNode git#1.8.0, 28 модулей), ProjectVersion.txt 2022.3.60f1, Assets/.gitkeep — `docs/analysis/S50-unity-skeleton.md` |
+| 2026-12-12 | S46 | Шейдеры/URP: инвентарь UnityPy (ggm 36 Shader, resources 4 TMP + 12 Material, sa4/sa7/sa15 кастомные) → план: Bloom/DoF/MotionBlur/SSAO/TAA вырезать, URP Forward, HDR/MSAA off, тени off (Low), render scale 0.6–0.75, stripping High — `docs/analysis/S46-shaders-urp-plan.md` |
+| 2026-12-10 | S34 | `sharedassets0` MANIFEST_ONLY: 62/62 объектов (MonoBehaviour 59 — quest/state-сущности `MQ_*`/`SQ_*`/системы/экипировка, PreloadData 1, Material `Default-Skybox` 1, Shader 1; `.resS`/`.resource` нет) → `docs/analysis/S34-sharedassets0-manifest.md` |
+| 2026-12-10 | S33 | `sharedassets17` MANIFEST_ONLY: 53/53 объектов (Mesh 28, MonoBehaviour 22 — все DialogueNode гильдии дирижаблей AirshipG_*, PreloadData/Material/Texture2D по 1); `.resource` нет, `.resS` 238 KB; sa11=424 KB подтверждён как S26 → `docs/analysis/S33-sharedassets17-manifest.md` |
+| 2026-12-10 | S32 | `sharedassets14` MANIFEST_ONLY: 22/22 объектов (Mesh 21, PreloadData 1; 0 MonoBehaviour/DialogueNodes — чистая геометрия руин: Pillar_*/ruin_* + 9 PSX-mesh с GUID); `.resource` нет, `.resS` 41 KB → `docs/analysis/S32-sharedassets14-manifest.md` |
+| 2026-12-10 | S29 | `sharedassets25` MANIFEST_ONLY: 1/1 объект (PreloadData 1, 0 MonoBehaviours, 0 DialogueNodes; `.resource` нет, `.resS` 0 B) — чистый preload-манифест → `docs/analysis/S29-sharedassets25-manifest.md` |
+| 2026-12-10 | S28 | `sharedassets23` MANIFEST_ONLY: 19/19 объектов (MonoBehaviour 18: DialogueNode ×16 + SecretAdventurer_1/2; PreloadData 1; `.resource` нет, `.resS` 0 B) → `docs/analysis/S28-sharedassets23-manifest.md` |
+| 2026-12-10 | S27 | `sharedassets13` MANIFEST_ONLY: 2/2 объекта (PreloadData пустой + Material `PSX_smallSoul` без текстур, шейдер по внешней ссылке path_id=644); `.resource` нет, `.resS` 0 B — самый мелкий бандл → `docs/analysis/S27-sharedassets13-manifest.md` |
+| 2026-12-10 | S25 | `sharedassets10` MANIFEST_ONLY: 1247/1247 объектов; Mesh 1056, DialogueNode ×102 (бандл Clockwork/Каэр-Вела: cwkKing/LibrarianArm/GiantTeapot, диалоги дирижабля AirshipG); `.resource` 175 KB = FMOD FSB5 (7-й) → `docs/analysis/S25-sharedassets10-manifest.md` |
+| 2026-12-10 | S24 | `sharedassets9` MANIFEST_ONLY: 149/149 объектов; Mesh 140 (cocoon/шахта), PSX-материалы MothSilk, `.resource` нет, `.resS` 76 KB; полный экспорт отклонён (бинарные меши) → `docs/analysis/S24-sharedassets9-manifest.md` |
+| 2026-12-10 | S22 | `sharedassets7` MANIFEST_ONLY: 2200/2200 объектов; DialogueNode ×557 (бандл Ллуд/Пвайлл), 864 Mesh, 72 AnimationClip NPC; .resource 334 KB = FMOD FSB5 (5-й) → `docs/analysis/S22-sharedassets7-manifest.md` |
+| 2026-12-10 | S21 | `sharedassets6` MANIFEST_ONLY: 8241/8241 объектов; DialogueNode ×3140 (главный диалоговый бандл), 638 Mesh, 230 AudioClip, NavMeshData 1; .resource 27.6 MB = FMOD FSB5 (4-й) → `docs/analysis/S21-sharedassets6-manifest.md` |
+| 2026-12-10 | S18 | `sharedassets1` MANIFEST_ONLY: 5994/5994 объектов сверены; главный контент-бандл (367 SkinnedMeshRenderer, 890 Sprite, DialogueNode ×67); .resS 525 MB; .resource 105 MB не изучен — `docs/analysis/S18-sharedassets1-manifest.md` |
 | 2026-12-10 | S17 | Пилотный экспорт `sharedassets0/2/5`: 238/238 объектов → `extracted/` + `manifest.json`; баг typetree у 64 MonoBehaviour → fallback peek_name+head+raw — `docs/analysis/S17-sharedassets-pilot-export.md` |
 | 2026-12-10 | S16 | `resources.assets` (1832 объекта: 5 шрифтов SDF, 17 текстур, 12 TMP-материалов, 43 TextAsset) + FMOD FSB5 158 MB в `resources.resource` → чеклист мобильной версии — `docs/analysis/S16-resources-shaders-fonts.md` |
 | 2026-12-10 | S15 | ProjectSettings из `globalgamemanagers`: Quality×3, URP, 19 тегов/32 слоя, Physics/2D/NavMesh, Time, Input, Audio, 26 сцен — `docs/analysis/S15-project-settings.md` |
