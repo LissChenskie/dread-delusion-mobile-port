@@ -64,20 +64,36 @@ jobs:
           if [ -d port-overlay/ProjectSettings ]; then cp -r port-overlay/ProjectSettings/. game-project/ProjectSettings/; fi
           echo "overlay applied"
 
-      - name: Build Android APK (Unity 2022.3.60f1)
-        uses: game-ci/unity-builder@v4
+      # Прямой Docker-запуск Unity вместо game-ci/unity-builder v4:
+      # v4 CLI прибивает лог листингом 49k файлов и открыл не тот проект (run 48996706684:
+      # импортировано 253 файла вместо Assets). Здесь: bind-mount проекта как есть,
+      # активация записью .ulf (стандартный путь Linux), логи Unity напрямую в job log.
+      - name: Build Android APK (Unity Docker, 2022.3.60f1)
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
-        with:
-          projectPath: ./game-project
-          unityVersion: 2022.3.60f1
-          targetPlatform: Android
-          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
-          versioning: None
-          allowDirtyBuild: true
-          cacheKey: ddmp-smoke-v1
+        run: |
+          docker pull unityci/editor:ubuntu-2022.3.60f1-android-3
+          set +e
+          docker run --rm --entrypoint /bin/bash \
+            -e UNITY_LICENSE -e UNITY_EMAIL -e UNITY_PASSWORD \
+            -v "$PWD/game-project:/project" \
+            unityci/editor:ubuntu-2022.3.60f1-android-3 -c '
+              set -e
+              mkdir -p /usr/share/unity3d
+              printf "%s" "$UNITY_LICENSE" > /usr/share/unity3d/Unity_lic.ulf
+              UNITY_BIN="$(command -v Unity || true)"
+              if [ -z "$UNITY_BIN" ]; then UNITY_BIN="$(find /opt/unity -maxdepth 4 -name Unity -type f | head -1)"; fi
+              echo "Unity binary: $UNITY_BIN"
+              ls -l "$UNITY_BIN"
+              exec "$UNITY_BIN" -batchmode -nographics -quit -projectPath /project -executeMethod PortBuild.AndroidBuild.BuildSmokeApk -logFile -
+            '
+          code=$?
+          set -e
+          echo "docker exit=$code"
+          ls -la game-project/build-output/ || true
+          test -f game-project/build-output/DreadDelusionPort-smoke.apk
 
       - name: Upload APK artifact
         if: always()
