@@ -1,0 +1,86 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!104 &2
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/__Scenes/DelusionPreBoot.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/DelusionBoot.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/DelusionAudio.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/DelusionMain.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/DelusionMenu.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/DelusionCredits.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/DelusionCombatTest.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_Starting.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_Hallowshire.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_MinesHallow.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_Clockwork.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_DungeonEmberian.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_Endless.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_MushroomIsle.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_WikkanIsle.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_MinesEndless.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_DungeonEndless.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_PlayerHouse.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_ObservatoryIsle.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_Underlands.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_DesertIsland.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_GodWarIsland.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_CreatureIsland.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_TinyIslands.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_Cradle.unity
+    guid: 00000000000000000000000000000000
+  - enabled: 1
+    path: Assets/__Scenes/REGION_DemoIsle.unity
+    guid: 00000000000000000000000000000000
+  m_configObjects: {}

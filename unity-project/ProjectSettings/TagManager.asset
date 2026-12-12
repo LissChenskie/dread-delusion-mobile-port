@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!78 &1
+TagManager:
+  serializedVersion: 2
+  tags:
+  - EnemyElite
+  - Destructible
+  - Enemy
+  - RayTrig
+  - NPC
+  - PlayerDamage
+  - Smashable
+  - RayTrigLore
+  - RayTrigPick
+  - RayTrigTalk
+  - RayTrigBed
+  - RayTrigParent
+  - RayTrigDoor
+  - RegionTrigger
+  - RayTrigTeleport
+  - BlocksRaycast
+  - Combatant
+  - CombatDummy
+  - AirshipDock
+  layers:
+  - Default
+  - TransparentFX
+  - Ignore Raycast
+  - RegionPlayer
+  - Water
+  - UI
+  - 
+  - 
+  - Invisible
+  - Terrain
+  - PostProcess
+  - RaycastLayer
+  - ItemCamera
+  - NPC
+  - ProximityTrigger
+  - Illusion
+  - DamageDetection
+  - LoreSpecs
+  - Arrow
+  - SkyboxLayer
+  - RegionLayer
+  - EditorOnly
+  - PlayerClipsThrough
+  - Player
+  - Agent
+  - AirshipHull
+  - EditorVisibleOnly
+  - PlayerVisibility
+  - PlayerDamageDetection
+  - IgnoreActors
+  - OnlyAirshipCollides
+  - IgnoreAirship
+  m_SortingLayers:
+  - name: Default
+    uniqueID: 0
+    locked: 0

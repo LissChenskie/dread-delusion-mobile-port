@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!55 &1
+PhysicsManager:
+  m_ObjectHideFlags: 0
+  serializedVersion: 13
+  m_Gravity: {x: 0, y: -9.81, z: 0}
+  m_DefaultMaterial: {fileID: 0}
+  m_BounceThreshold: 2
+  m_DefaultMaxDepenetrationVelocity: 10
+  m_SleepThreshold: 0.005
+  m_SleepAngularThreshold: 0.005
+  m_DefaultSolverIterations: 6
+  m_DefaultSolverVelocityIterations: 1
+  m_QueriesHitBackfaces: 0
+  m_QueriesHitTriggers: 1
+  m_EnableAdaptiveForce: 0
+  m_ClothInterCollisionDistance: 0.1
+  m_ClothInterCollisionStiffness: 0.2
+  m_ContactsGeneration: 1
+  m_LayerCollisionMatrix: 801570815 801308671 801372159 1048775 801570807 801308663 4294967295 4294967295 801570807 801570807 801308663 801570803 264437751 264699895 264437751 801570807 533135556 264503287 352431057 134217920 200 251658432 256114679 2240020471 266862583 1331953655 266862583 258736119 327872 36855 33554624 8388800
+  m_AutoSimulation: 1
+  m_AutoSyncTransforms: 1
+  m_ReuseCollisionCallbacks: 1

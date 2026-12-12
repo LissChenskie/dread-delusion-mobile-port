@@ -1,0 +1,10 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!5 &1
+TimeManager:
+  m_ObjectHideFlags: 0
+  Fixed_Timestep: 0.0166667
+  MaximumAllowedTimestep: 0.3333333
+  TimeScale: 1
+  MaximumMaximumDeltaTime: 0.05
+  SmoothFixedTimestep: 0
