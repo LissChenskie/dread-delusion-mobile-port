@@ -55,7 +55,8 @@ jobs:
           projectPath: ./game-project
           unityVersion: 2022.3.60f1
           targetPlatform: Android
-          customBuildMethod: PortBuild.AndroidBuild.BuildSmokeApk
+          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
+          versioning: None
 
       - name: Upload APK artifact
         if: always()
