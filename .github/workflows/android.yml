@@ -69,13 +69,18 @@ jobs:
           if [ -f port-overlay/ci/debug.keystore ]; then cp port-overlay/ci/debug.keystore game-project/debug.keystore; fi
           ls -la game-project/debug.keystore || true
 
+      - name: Remove dummy plugin DLLs (UPM migration: real packages replace Cpp2IL dummies)
+        run: |
+          rm -f game-project/Assets/Plugins/*.dll game-project/Assets/Plugins/*.dll.meta
+          ls game-project/Assets/Plugins/ | head -20
+
       - name: Restore Unity Library cache
         uses: actions/cache@v4
         with:
           path: game-project/Library
-          key: unity-library-v1
+          key: unity-library-v2
           restore-keys: |
-            unity-library-v1-
+            unity-library-v2-
 
       # game-ci/unity-builder v4 (активация CLI работает).
       # Корень прошлых падений был НЕ в builder: zip базы был создан .NET на Windows
@@ -91,7 +96,7 @@ jobs:
           projectPath: ./game-project
           unityVersion: 2022.3.60f1
           targetPlatform: Android
-          buildMethod: PortBuild.SceneDiagnostics.DumpDllMap
+          buildMethod: PortBuild.SceneDiagnostics.DumpPackageMap
           versioning: None
           androidVersionCode: 1
           androidKeystoreName: debug.keystore
