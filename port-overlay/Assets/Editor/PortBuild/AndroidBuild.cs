@@ -42,7 +42,6 @@ namespace PortBuild
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
-            PlayerSettings.activeInputHandler = ActiveInputHandler.Both;
 
             // --- Сцены smoke-сборки: только точка входа ---
             // В batchmode на свежем проекте AssetDatabase может ещё не видеть сцены
