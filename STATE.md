@@ -5,9 +5,9 @@
 
 ## current
 
-- **next:** владелец ставит Starting-APK на A51 (`release-parts\apk-starting\build-output\DreadDelusionPort-smoke.apk`, 119 MB, run 49022858010) и присылает скриншот; агент далее: замена dummy-плагинов на UPM-пакеты (IL2CPP + настоящий URP), переписывание логики vertical slice (boot→menu→Starting, тач)
+- **next:** IL2CPP+ARM64 билд на UPM-пакетах (тест) → Vulkan по запросу владельца → boot-логика + тач (vertical slice), замена dummy-шейдеров на URP Lit
 - **done:** `S01`–`S46`, `S50`, `S51`, `S52` (AssetRipper 2.0.0 полный экспорт — см. ниже)
-- **blocked:** CI-сборка ждёт ручных шагов владельца (приватность репо + Release + Unity-секреты); агент доступу к аккаунту GitHub/Unity не имеет
+- **blocked:** *(нет; агент авторизован в GitHub через PAT из tokenddmp.txt, телефон — через adb USB)*
 - **last_session:** S52 (2026-12-12) — AssetRipper-спайк: экспорт всего проекта (49 960 файлов / 2.85 GB, сцены настоящие, скрипты — сигнатуры без тел), CI-зип 738 MB, workflow + overlay → `dread-delusion-mobile-port/docs/analysis/S52-assetripper-spike.md`; аудит — `docs/AUDIT-AND-PLAN-2026-12-12.md`
 
 ## artifacts
@@ -434,6 +434,13 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S54 — UPM-миграция (M1-M3) + рендер на устройстве (2026-12-13).**
+- Краш Starting (OOM 1.97GB alloc) починен отключением managed stripping (Disabled) — в Editor битых строк нет (DiagAll 9212 ассетов чисто), в плеере проблема была от stripping-раскладки.
+- M1: DumpDllMap (70→92 записей с SO) → M2: UPM-пакеты вместо dummy-DLL (manifest в overlay, pixel-perfect 5.0.3) → M3: GUID-remap YAML (remap_guids.py, 92 типа покрыты) + сборка на настоящих пакетах.
+- Starting в плеере не рендерит (камер/игрока в сцене нет — они в DelusionMain, рантайм-менеджер dummy). Smoke переключён на DelusionMain: **рендер работает на A51** (run 49104056379, APK 212 MB, скриншот tmp/smoke7.png — мир виден, артефакты dummy-шейдеров). Звук сцены играет.
+- Стабильная debug-подпись через builder-inputs НЕ применилась (сигнатура всё ещё плавает; агент ставит через uninstall+install по adb).
+- Далее: IL2CPP+ARM64 тест, Vulkan, boot/логика/тач.
 
 **S53 — Starting smoke-APK + Library cache (2026-12-13).**
 - PreBoot-APK у владельца запускается (чёрный экран + Development Build — ожидаемо для dummy-логики).
