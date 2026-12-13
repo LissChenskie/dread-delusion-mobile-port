@@ -30,11 +30,10 @@ namespace PortBuild
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetGraphicsAPIs(
                 BuildTarget.Android,
-                new[] { GraphicsDeviceType.Vulkan });
-            // Disabled: Medium stripping suspected in player OOM (serialized layout mismatch
-            // vs editor, garbage string length 1970302538B on Starting load — diag runs clean in Editor).
+                new[] { GraphicsDeviceType.OpenGLES3 });
+            // Medium: повторная проверка после UPM-миграции (OOM был на dummy-сборках).
             PlayerSettings.SetManagedStrippingLevel(
-                BuildTargetGroup.Android, ManagedStrippingLevel.Disabled);
+                BuildTargetGroup.Android, ManagedStrippingLevel.Medium);
 
             // Landscape-lock (игра горизонтальная, A51 — 2400x1080)
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -161,6 +160,8 @@ namespace PortBuild
                         if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
                         Color baseColor = mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white;
                         mat.shader = target;
+                        // Старые ключевые слова dummy-шейдеров ломают компиляцию Lit (маджента) — чистим.
+                        mat.shaderKeywords = System.Array.Empty<string>();
                         if (mainTex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
                         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
                         EditorUtility.SetDirty(mat);
