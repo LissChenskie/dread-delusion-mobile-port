@@ -78,6 +78,27 @@ public class PortBootstrap : MonoBehaviour
 	private IEnumerator MainRoutine()
 	{
 		yield return new WaitForSeconds(1.0f);
+		// В Main активны несколько камер (PlayerCamera + AirshipCamera и др.) —
+		// Unity рисует последнюю по глубине, поверх оказывается обзорная AirshipCamera.
+		// Оставляем только PlayerCamera игрока.
+		foreach (var cam in FindObjectsOfType<Camera>(true))
+		{
+			var path = cam.gameObject.name;
+			var t = cam.transform.parent;
+			while (t != null) { path = t.name + "/" + path; t = t.parent; }
+			bool isPlayerCam = cam.gameObject.name == "PlayerCamera" && path.Contains("DreadPlayer");
+			if (isPlayerCam)
+			{
+				cam.enabled = true;
+				cam.depth = 10;
+				Debug.Log($"[PortBoot] player camera kept: {path} pos={cam.transform.position}");
+			}
+			else if (cam.enabled)
+			{
+				cam.enabled = false;
+				Debug.Log($"[PortBoot] disabled camera: {path}");
+			}
+		}
 		PortTouchUI.Create();
 		var rsm = RegionSceneManager.Instance;
 		if (rsm == null)

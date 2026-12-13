@@ -263,6 +263,10 @@ public class PlayerMove : MonoBehaviour
 		MoveCalculation();
 		bool jumpPressed = SimpleInput.GetButtonDown("Jump")
 			|| (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame);
+		if (jumpPressed)
+		{
+			Debug.Log($"[PlayerMove] Jump pressed, grounded={isGrounded}");
+		}
 		if (jumpPressed && isGrounded)
 		{
 			Jump();
