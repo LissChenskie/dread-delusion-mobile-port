@@ -154,7 +154,8 @@ namespace PortBuild
                             skipped++;
                             continue;
                         }
-                        var target = (unlit != null && shName.IndexOf("Unlit", System.StringComparison.OrdinalIgnoreCase) >= 0) ? unlit : lit;
+                        // Unlit для всех: Lit на Vulkan/Mali в этой сборке уходит в ошибку (маджента, run 49147184229).
+                        var target = unlit != null ? unlit : lit;
                         Texture mainTex = null;
                         if (mat.HasProperty("_MainTex")) mainTex = mat.GetTexture("_MainTex");
                         if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
@@ -172,6 +173,7 @@ namespace PortBuild
                 Debug.Log($"[PortBuild] materials retargeted to URP: {fixedCount}, skipped: {skipped}");
 
                 var pipeAsset = AssetDatabase.LoadMainAssetAtPath("Assets/MonoBehaviour/DreadPipeline.asset");
+                Debug.Log($"[PortBuild] pipeline asset: {(pipeAsset != null ? pipeAsset.GetType().FullName : "NULL")} lit={(lit != null)} unlit={(unlit != null)}");
                 if (pipeAsset != null)
                 {
                     var so = new SerializedObject(pipeAsset);
