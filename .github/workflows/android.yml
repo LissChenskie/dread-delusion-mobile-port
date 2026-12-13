@@ -64,6 +64,11 @@ jobs:
           if [ -d port-overlay/ProjectSettings ]; then cp -r port-overlay/ProjectSettings/. game-project/ProjectSettings/; fi
           echo "overlay applied"
 
+      - name: Install stable debug keystore (same signature every build)
+        run: |
+          if [ -f port-overlay/ci/debug.keystore ]; then cp port-overlay/ci/debug.keystore game-project/debug.keystore; fi
+          ls -la game-project/debug.keystore || true
+
       - name: Restore Unity Library cache
         uses: actions/cache@v4
         with:
@@ -86,9 +91,13 @@ jobs:
           projectPath: ./game-project
           unityVersion: 2022.3.60f1
           targetPlatform: Android
-          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
+          buildMethod: PortBuild.SceneDiagnostics.DumpDllMap
           versioning: None
           androidVersionCode: 1
+          androidKeystoreName: debug.keystore
+          androidKeystorePass: android
+          androidKeyaliasName: androiddebugkey
+          androidKeyaliasPass: android
           allowDirtyBuild: true
           cacheKey: ddmp-smoke-v1
 

@@ -106,5 +106,82 @@ namespace PortBuild
             Debug.Log($"[DiagAll] SUMMARY loaded={loaded} nulls={nulls} hugeStrings={huge}");
             Debug.Log("[DiagAll] done");
         }
+
+        // M1 миграции на UPM: карта (dllGuid:fileID) -> Полное.ИмяТипа для всех MonoBehaviour
+        // из прекомпилированных DLL (Plugins/*.dll). Результат: Logs/dll-map.json (артефакт CI).
+        public static void DumpDllMap()
+        {
+            var map = new Dictionary<string, string>();
+
+            void Record(MonoBehaviour mb)
+            {
+                if (mb == null) return;
+                MonoScript ms;
+                try { ms = MonoScript.FromMonoBehaviour(mb); }
+                catch { return; }
+                if (ms == null) return;
+                string assetPath;
+                try { assetPath = AssetDatabase.GetAssetPath(ms); }
+                catch { return; }
+                if (string.IsNullOrEmpty(assetPath) || !assetPath.EndsWith(".dll")) return;
+                long fid;
+                string guid;
+                if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ms, out guid, out fid)) return;
+                string key = guid + ":" + fid;
+                string tn = mb.GetType().FullName;
+                string prev;
+                if (map.TryGetValue(key, out prev) && prev != tn)
+                    Debug.LogWarning($"[DllMap] CONFLICT {key}: {prev} vs {tn}");
+                map[key] = tn;
+            }
+
+            void ScanGameObject(GameObject go)
+            {
+                foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
+                    Record(mb);
+            }
+
+            // Сцены
+            foreach (var g in AssetDatabase.FindAssets("t:Scene"))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g);
+                try
+                {
+                    var sc = EditorSceneManager.OpenScene(p, OpenSceneMode.Single);
+                    foreach (var root in sc.GetRootGameObjects()) ScanGameObject(root);
+                }
+                catch (Exception ex) { Debug.LogWarning($"[DllMap] scene {p}: {ex.Message}"); }
+            }
+            Debug.Log($"[DllMap] after scenes: {map.Count}");
+
+            // Префабы и ассеты
+            foreach (var g in AssetDatabase.FindAssets("t:GameObject"))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g);
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(p);
+                if (go != null) ScanGameObject(go);
+            }
+            foreach (var g in AssetDatabase.FindAssets("t:MonoBehaviour t:ScriptableObject"))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g);
+                var o = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(p);
+                var mb = o as MonoBehaviour;
+                if (mb != null) Record(mb);
+            }
+
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"entries\":[");
+            bool first = true;
+            foreach (var kv in map)
+            {
+                if (!first) sb.Append(",");
+                first = false;
+                sb.Append("{\"key\":\"").Append(kv.Key).Append("\",\"type\":\"").Append(kv.Value).Append("\"}");
+            }
+            sb.Append("]}");
+            System.IO.Directory.CreateDirectory("Logs");
+            System.IO.File.WriteAllText("Logs/dll-map.json", sb.ToString());
+            Debug.Log($"[DllMap] SUMMARY entries={map.Count} written to Logs/dll-map.json");
+        }
     }
 }
