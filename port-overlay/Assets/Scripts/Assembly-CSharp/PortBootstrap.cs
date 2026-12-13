@@ -184,7 +184,7 @@ public class PortBootstrap : MonoBehaviour
 						bounds.Encapsulate(rends[i].bounds);
 					}
 					float dist = Vector3.Distance(bounds.center, playerPos);
-					if (dist > 600f)
+					if (dist > 250f)
 					{
 						child.gameObject.SetActive(false);
 						disabled++;
@@ -201,6 +201,24 @@ public class PortBootstrap : MonoBehaviour
 		catch (Exception ex)
 		{
 			Debug.LogWarning($"[PortBoot] world cull failed: {ex.Message}");
+		}
+		// Глушим все чужие канвасы (Boot-остатки DDOL + меню Main): панель опций жила
+		// во вложенном канвасе и переживала отключение родителей.
+		foreach (var c in FindObjectsOfType<Canvas>(true))
+		{
+			if (c.gameObject.name != "PortTouchUI")
+			{
+				c.enabled = false;
+				Debug.Log($"[PortBoot] disabled foreign canvas '{c.gameObject.name}' sort={c.sortingOrder}");
+			}
+		}
+		foreach (var tr in FindObjectsOfType<Transform>(true))
+		{
+			if ((tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
+				|| tr.name == "MenuCanvas") && tr.GetComponentInParent<Canvas>() != null)
+			{
+				tr.gameObject.SetActive(false);
+			}
 		}
 		PortTouchUI.Create();
 		var rsm = RegionSceneManager.Instance;
