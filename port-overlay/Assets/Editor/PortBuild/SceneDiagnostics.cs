@@ -177,7 +177,7 @@ namespace PortBuild
                         {
                             var ap = AssetDatabase.GetAssetPath(ms);
                             if (!string.IsNullOrEmpty(ap) && ap.EndsWith(".dll")
-                                && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ms, out var guid2, out var fid2))
+                                && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ms, out string guid2, out long fid2))
                             {
                                 map[guid2 + ":" + fid2] = so.GetType().FullName;
                             }
@@ -216,7 +216,7 @@ namespace PortBuild
                 if (ms == null) continue;
                 var cls = ms.GetClass();
                 if (cls == null) continue;
-                if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ms, out var guid, out var fid)) continue;
+                if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ms, out string guid, out long fid)) continue;
                 if (n++ > 0) sb.Append(",");
                 sb.Append("{\"type\":\"").Append(cls.FullName).Append("\",\"guid\":\"").Append(guid).Append("\",\"fid\":").Append(fid).Append("}");
             }
