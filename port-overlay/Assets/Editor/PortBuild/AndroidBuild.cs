@@ -30,7 +30,7 @@ namespace PortBuild
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetGraphicsAPIs(
                 BuildTarget.Android,
-                new[] { GraphicsDeviceType.OpenGLES3 });
+                new[] { GraphicsDeviceType.Vulkan });
             // Medium: повторная проверка после UPM-миграции (OOM был на dummy-сборках).
             PlayerSettings.SetManagedStrippingLevel(
                 BuildTargetGroup.Android, ManagedStrippingLevel.Medium);
