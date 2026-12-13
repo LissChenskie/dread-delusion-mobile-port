@@ -5,7 +5,7 @@
 
 ## current
 
-- **next:** владелец ставит smoke-APK на A51 (`release-parts\apk-smoke\build-output\DreadDelusionPort-smoke.apk`, 70 MB) и сообщает, что открывается/падает; агент далее: Library-кэш в CI, замена dummy-плагинов на UPM-пакеты (IL2CPP), переписывание логики vertical slice (boot→menu→Starting)
+- **next:** владелец ставит Starting-APK на A51 (`release-parts\apk-starting\build-output\DreadDelusionPort-smoke.apk`, 119 MB, run 49022858010) и присылает скриншот; агент далее: замена dummy-плагинов на UPM-пакеты (IL2CPP + настоящий URP), переписывание логики vertical slice (boot→menu→Starting, тач)
 - **done:** `S01`–`S46`, `S50`, `S51`, `S52` (AssetRipper 2.0.0 полный экспорт — см. ниже)
 - **blocked:** CI-сборка ждёт ручных шагов владельца (приватность репо + Release + Unity-секреты); агент доступу к аккаунту GitHub/Unity не имеет
 - **last_session:** S52 (2026-12-12) — AssetRipper-спайк: экспорт всего проекта (49 960 файлов / 2.85 GB, сцены настоящие, скрипты — сигнатуры без тел), CI-зип 738 MB, workflow + overlay → `dread-delusion-mobile-port/docs/analysis/S52-assetripper-spike.md`; аудит — `docs/AUDIT-AND-PLAN-2026-12-12.md`
@@ -434,6 +434,13 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S53 — Starting smoke-APK + Library cache (2026-12-13).**
+- PreBoot-APK у владельца запускается (чёрный экран + Development Build — ожидаемо для dummy-логики).
+- Workflow: добавлен `actions/cache` для `game-project/Library` (key `unity-library-v1`, сохранён в run 49022858010).
+- AndroidBuild: smoke-сцена заменена на `REGION_Starting.unity` (AssetDatabase FOUND).
+- Итог: run **49022858010 success** (23 мин, первый с кэшем), APK 118.9 MB → `release-parts\apk-starting\build-output\DreadDelusionPort-smoke.apk`.
+- Далее: тест на A51 (скриншот), UPM-миграция плагинов → IL2CPP/URP, boot-логика + тач (vertical slice).
 
 **S52-продолжение — CI доведён до зелёного smoke-APK (2026-12-12, новый агент).**
 - Владелец: репо приватное, Release `port-assets-v1`, секреты UNITY_* (пароль задан через id.unity.com forgot-password), токен PAT в `F:\slopai\tokenddmp.txt` (агент авторизован через GH_TOKEN).
