@@ -69,7 +69,7 @@ jobs:
           if [ -f port-overlay/ci/debug.keystore ]; then cp port-overlay/ci/debug.keystore game-project/debug.keystore; fi
           ls -la game-project/debug.keystore || true
 
-      - name: Remove dummy plugin DLLs (UPM migration: real packages replace Cpp2IL dummies)
+      - name: Remove dummy plugin DLLs (UPM migration M2, real packages replace dummies)
         run: |
           rm -f game-project/Assets/Plugins/*.dll game-project/Assets/Plugins/*.dll.meta
           ls game-project/Assets/Plugins/ | head -20
