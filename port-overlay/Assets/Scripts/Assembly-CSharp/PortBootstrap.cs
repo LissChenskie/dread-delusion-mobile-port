@@ -23,6 +23,8 @@ public class PortBootstrap : MonoBehaviour
 	}
 
 	private float lastAxesLog;
+	private int framesSinceLog;
+	private float fpsTimer;
 
 	private void Awake()
 	{
@@ -37,11 +39,32 @@ public class PortBootstrap : MonoBehaviour
 
 	private void Update()
 	{
+		framesSinceLog++;
+		fpsTimer += Time.unscaledDeltaTime;
 		if (Time.time - lastAxesLog > 2f)
 		{
+			float fps = fpsTimer > 0f ? framesSinceLog / fpsTimer : 0f;
+			var pm = PlayerMove.instance;
+			string pos = pm != null
+				? $"player=({pm.transform.position.x:F1},{pm.transform.position.y:F1},{pm.transform.position.z:F1}) grounded={(pm.controller != null && pm.controller.isGrounded)}"
+				: "player=NULL";
+			Debug.Log($"[PortBoot] axes H={SimpleInput.GetAxis("Horizontal"):F2} V={SimpleInput.GetAxis("Vertical"):F2} LX={SimpleInput.GetAxis("LookX"):F2} LY={SimpleInput.GetAxis("LookY"):F2} FPS={fps:F0} {pos}");
 			lastAxesLog = Time.time;
-			Debug.Log($"[PortBoot] axes H={SimpleInput.GetAxis("Horizontal"):F2} V={SimpleInput.GetAxis("Vertical"):F2} LX={SimpleInput.GetAxis("LookX"):F2} LY={SimpleInput.GetAxis("LookY"):F2}");
+			framesSinceLog = 0;
+			fpsTimer = 0f;
 		}
+	}
+
+	private static string GetPath(Transform t)
+	{
+		var path = t.name;
+		var p = t.parent;
+		while (p != null)
+		{
+			path = p.name + "/" + path;
+			p = p.parent;
+		}
+		return path;
 	}
 
 	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -72,6 +95,19 @@ public class PortBootstrap : MonoBehaviour
 				c.enabled = false;
 				Debug.Log($"[PortBoot] disabled Boot canvas '{c.gameObject.name}'");
 			}
+		}
+		// Вложенные канвасы (Options) отключением родителя не глушатся — вырубаем корень меню целиком.
+		var menu = FindObjectOfType<DelusionMenu>();
+		if (menu != null)
+		{
+			Debug.Log($"[PortBoot] disabling menu root '{menu.gameObject.name}' path={GetPath(menu.transform)}");
+			menu.gameObject.SetActive(false);
+		}
+		var settings = FindObjectOfType<DelusionSettings>();
+		if (settings != null && (menu == null || settings.gameObject != menu.gameObject))
+		{
+			Debug.Log($"[PortBoot] disabling settings root '{settings.gameObject.name}'");
+			settings.gameObject.SetActive(false);
 		}
 		var sc = DelusionSceneControl.Instance;
 		if (sc != null)
