@@ -24,6 +24,7 @@ public class PortBootstrap : MonoBehaviour
 	}
 
 	private float lastAxesLog;
+	private float lastSweep;
 	private int framesSinceLog;
 	private float fpsTimer;
 
@@ -42,6 +43,11 @@ public class PortBootstrap : MonoBehaviour
 	{
 		framesSinceLog++;
 		fpsTimer += Time.unscaledDeltaTime;
+		if (Time.time - lastSweep > 5f)
+		{
+			lastSweep = Time.time;
+			PortTouchUI.SweepForeignCanvases();
+		}
 		if (Time.time - lastAxesLog > 2f)
 		{
 			float fps = fpsTimer > 0f ? framesSinceLog / fpsTimer : 0f;
@@ -204,21 +210,37 @@ public class PortBootstrap : MonoBehaviour
 		}
 		// Глушим все чужие канвасы (Boot-остатки DDOL + меню Main): панель опций жила
 		// во вложенном канвасе и переживала отключение родителей.
-		foreach (var c in FindObjectsOfType<Canvas>(true))
+		PortTouchUI.SweepForeignCanvases();
+		// По-рендерерный калллинг дальних объектов Main (FPS на A51).
+		try
 		{
-			if (c.gameObject.name != "PortTouchUI")
+			var pmCull = PlayerMove.instance;
+			if (pmCull != null)
 			{
-				c.enabled = false;
-				Debug.Log($"[PortBoot] disabled foreign canvas '{c.gameObject.name}' sort={c.sortingOrder}");
+				int rcull = 0, rkeep = 0;
+				foreach (var r in FindObjectsOfType<Renderer>(true))
+				{
+					if (!r.enabled)
+					{
+						continue;
+					}
+					float d = Vector3.Distance(r.bounds.ClosestPoint(pmCull.transform.position), pmCull.transform.position);
+					if (d > 300f)
+					{
+						r.enabled = false;
+						rcull++;
+					}
+					else
+					{
+						rkeep++;
+					}
+				}
+				Debug.Log($"[PortBoot] renderer cull: disabled={rcull} kept={rkeep}");
 			}
 		}
-		foreach (var tr in FindObjectsOfType<Transform>(true))
+		catch (Exception ex)
 		{
-			if ((tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
-				|| tr.name == "MenuCanvas") && tr.GetComponentInParent<Canvas>() != null)
-			{
-				tr.gameObject.SetActive(false);
-			}
+			Debug.LogWarning($"[PortBoot] renderer cull failed: {ex.Message}");
 		}
 		PortTouchUI.Create();
 		var rsm = RegionSceneManager.Instance;
@@ -259,6 +281,32 @@ public class PortBootstrap : MonoBehaviour
 // Тач-UI на SimpleInput: два динамических джойстика + кнопки действий справа.
 public static class PortTouchUI
 {
+	public static Canvas PortCanvas;
+
+	// Отключает все канвасы, кроме нашего тач-UI, и объекты с "Option" в имени под канвасами.
+	// Вызывается в Boot/Main и периодически (аддитивные сцены подгружают свои меню).
+	public static void SweepForeignCanvases()
+	{
+		foreach (var c in UnityEngine.Object.FindObjectsOfType<Canvas>(true))
+		{
+			if (c != PortCanvas && c.enabled)
+			{
+				c.enabled = false;
+				Debug.Log($"[PortBoot] disabled foreign canvas '{c.gameObject.name}' sort={c.sortingOrder}");
+			}
+		}
+		foreach (var tr in UnityEngine.Object.FindObjectsOfType<Transform>(true))
+		{
+			if (tr.gameObject.activeSelf
+				&& tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
+				&& tr.GetComponentInParent<Canvas>() != null)
+			{
+				Debug.Log($"[PortBoot] disabling options object '{tr.name}'");
+				tr.gameObject.SetActive(false);
+			}
+		}
+	}
+
 	public static void Create()
 	{
 		if (GameObject.Find("PortTouchUI") != null)
@@ -279,6 +327,7 @@ public static class PortTouchUI
 		var canvasGo = new GameObject("PortTouchUI", typeof(RectTransform));
 		UnityEngine.Object.DontDestroyOnLoad(canvasGo);
 		var canvas = canvasGo.AddComponent<Canvas>();
+		PortCanvas = canvas;
 		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 		canvas.sortingOrder = 30000;
 		var scaler = canvasGo.AddComponent<CanvasScaler>();
