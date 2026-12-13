@@ -74,6 +74,10 @@ jobs:
           rm -f game-project/Assets/Plugins/*.dll game-project/Assets/Plugins/*.dll.meta
           ls game-project/Assets/Plugins/ | head -20
 
+      - name: Remap dummy DLL script GUIDs to UPM package GUIDs (M3)
+        run: |
+          python3 port-overlay/ci/remap_guids.py game-project port-overlay/ci/dll-map.json port-overlay/ci/package-map.json
+
       - name: Restore Unity Library cache
         uses: actions/cache@v4
         with:
@@ -96,7 +100,7 @@ jobs:
           projectPath: ./game-project
           unityVersion: 2022.3.60f1
           targetPlatform: Android
-          buildMethod: PortBuild.SceneDiagnostics.DumpPackageMap
+          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
           versioning: None
           androidVersionCode: 1
           androidKeystoreName: debug.keystore
