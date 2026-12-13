@@ -19,16 +19,16 @@ repl = {}
 unmatched = []
 for e in dll["entries"]:
     guid, fid_signed = e["key"].split(":")
-    fid_u = str(int(fid_signed) & 0xFFFFFFFF)
+    # В YAML fileID записан со знаком (бывает отрицательным) — сравниваем как есть.
     t = e["type"]
     if t not in pkg_by_type:
         unmatched.append((e["key"], t))
         continue
-    repl[(guid, fid_u)] = (pkg_by_type[t]["guid"], str(pkg_by_type[t]["fid"]))
+    repl[(guid, fid_signed.strip())] = (pkg_by_type[t]["guid"], str(pkg_by_type[t]["fid"]))
 
 print(f"remap entries: {len(repl)}, unmatched types: {unmatched}")
 
-pat = re.compile(r"\{fileID: (\d+), guid: ([0-9a-f]{32})")
+pat = re.compile(r"\{fileID: (-?\d+), guid: ([0-9a-f]{32})")
 counter = [0, 0]  # replacements, files changed
 
 
