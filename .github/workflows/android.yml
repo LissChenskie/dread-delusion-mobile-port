@@ -100,7 +100,7 @@ jobs:
           projectPath: ./game-project
           unityVersion: 2022.3.60f1
           targetPlatform: Android
-          buildMethod: PortBuild.SceneDiagnostics.DumpCameras
+          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
           versioning: None
           androidVersionCode: 1
           androidKeystoreName: debug.keystore

@@ -67,9 +67,9 @@ namespace PortBuild
             }
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            var scenePath = "Assets/__Scenes/REGION_Starting.unity";
+            var scenePath = "Assets/__Scenes/DelusionMain.unity";
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath) == null
-                && File.Exists(Path.Combine(Application.dataPath, "__Scenes/REGION_Starting.unity")))
+                && File.Exists(Path.Combine(Application.dataPath, "__Scenes/DelusionMain.unity")))
             {
                 Debug.Log("[PortBuild] scene file on disk but not in AssetDatabase — ForceUpdate import");
                 AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
@@ -84,7 +84,7 @@ namespace PortBuild
                 {
                     var p = AssetDatabase.GUIDToAssetPath(guid);
                     Debug.Log($"[PortBuild]   scene asset: {p}");
-                    if (sceneAsset == null && p.EndsWith("REGION_Starting.unity"))
+                    if (sceneAsset == null && p.EndsWith("DelusionMain.unity"))
                     {
                         scenePath = p;
                         sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(p);
@@ -93,7 +93,7 @@ namespace PortBuild
             }
             if (sceneAsset == null)
             {
-                throw new Exception($"[PortBuild] REGION_Starting scene not found in AssetDatabase (tried '{scenePath}')");
+                throw new Exception($"[PortBuild] DelusionMain scene not found in AssetDatabase (tried '{scenePath}')");
             }
             EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             EditorBuildSettings.scenes = new[]
