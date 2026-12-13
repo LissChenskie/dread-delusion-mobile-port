@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Reflection;
 using UnityEngine;
@@ -109,6 +110,16 @@ public class PortBootstrap : MonoBehaviour
 			Debug.Log($"[PortBoot] disabling settings root '{settings.gameObject.name}'");
 			settings.gameObject.SetActive(false);
 		}
+		// Вложенный канвас OptionsRoot переживает отключение родительских канвасов — вырубаем по имени.
+		foreach (var tr in FindObjectsOfType<Transform>(true))
+		{
+			if (tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
+				&& tr.GetComponentInParent<Canvas>() != null)
+			{
+				Debug.Log($"[PortBoot] disabling options object '{GetPath(tr)}'");
+				tr.gameObject.SetActive(false);
+			}
+		}
 		var sc = DelusionSceneControl.Instance;
 		if (sc != null)
 		{
@@ -144,6 +155,52 @@ public class PortBootstrap : MonoBehaviour
 				cam.enabled = false;
 				Debug.Log($"[PortBoot] disabled camera: {path}");
 			}
+		}
+		// Main-сцена содержит ВЕСЬ мир ([DELUSION WORLD] со всеми регионами) —
+		// дальние регионы не рендерим (FPS 3-9 на A51), оставляем окрестность спауна.
+		try
+		{
+			var world = GameObject.Find("[DELUSION WORLD]");
+			var pm = PlayerMove.instance;
+			if (world != null && pm != null)
+			{
+				Vector3 playerPos = pm.transform.position;
+				int disabled = 0, kept = 0;
+				foreach (Transform child in world.transform)
+				{
+					if (!child.gameObject.activeSelf)
+					{
+						continue;
+					}
+					var rends = child.GetComponentsInChildren<Renderer>(true);
+					if (rends.Length == 0)
+					{
+						kept++;
+						continue;
+					}
+					var bounds = rends[0].bounds;
+					for (int i = 1; i < rends.Length; i++)
+					{
+						bounds.Encapsulate(rends[i].bounds);
+					}
+					float dist = Vector3.Distance(bounds.center, playerPos);
+					if (dist > 600f)
+					{
+						child.gameObject.SetActive(false);
+						disabled++;
+						Debug.Log($"[PortBoot] world cull OFF '{child.name}' dist={dist:F0} renderers={rends.Length}");
+					}
+					else
+					{
+						kept++;
+					}
+				}
+				Debug.Log($"[PortBoot] world cull done: disabled={disabled} kept={kept}");
+			}
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[PortBoot] world cull failed: {ex.Message}");
 		}
 		PortTouchUI.Create();
 		var rsm = RegionSceneManager.Instance;

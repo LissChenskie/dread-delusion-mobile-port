@@ -184,7 +184,25 @@ namespace PortBuild
                         so.ApplyModifiedProperties();
                         Debug.Log("[PortBuild] URP renderScale set to 0.7 (A51 budget)");
                     }
+                    var msaa = so.FindProperty("m_MSAA");
+                    if (msaa != null && msaa.intValue != 0)
+                    {
+                        Debug.Log($"[PortBuild] URP m_MSAA was {msaa.intValue}, setting 0 (off, Mali bandwidth)");
+                        msaa.intValue = 0;
+                        so.ApplyModifiedProperties();
+                    }
                 }
+
+                // Тени off + mipmaps ×½ на всех уровнях качества (бюджет A51, см. S46).
+                int prevLevel = QualitySettings.GetQualityLevel();
+                for (int i = 0; i < QualitySettings.names.Length; i++)
+                {
+                    QualitySettings.SetQualityLevel(i, false);
+                    QualitySettings.shadows = ShadowQuality.Disable;
+                }
+                QualitySettings.SetQualityLevel(prevLevel, true);
+                QualitySettings.globalTextureMipmapLimit = 1;
+                Debug.Log("[PortBuild] shadows OFF all levels, globalTextureMipmapLimit=1");
             }
             catch (Exception ex)
             {
