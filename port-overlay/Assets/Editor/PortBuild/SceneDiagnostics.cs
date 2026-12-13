@@ -167,6 +167,24 @@ namespace PortBuild
                 var o = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(p);
                 var mb = o as MonoBehaviour;
                 if (mb != null) Record(mb);
+                var so = o as ScriptableObject;
+                if (so != null)
+                {
+                    try
+                    {
+                        var ms = MonoScript.FromScriptableObject(so);
+                        if (ms != null)
+                        {
+                            var ap = AssetDatabase.GetAssetPath(ms);
+                            if (!string.IsNullOrEmpty(ap) && ap.EndsWith(".dll")
+                                && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ms, out var guid2, out var fid2))
+                            {
+                                map[guid2 + ":" + fid2] = so.GetType().FullName;
+                            }
+                        }
+                    }
+                    catch { }
+                }
             }
 
             var sb = new System.Text.StringBuilder();
@@ -182,6 +200,30 @@ namespace PortBuild
             System.IO.Directory.CreateDirectory("Logs");
             System.IO.File.WriteAllText("Logs/dll-map.json", sb.ToString());
             Debug.Log($"[DllMap] SUMMARY entries={map.Count} written to Logs/dll-map.json");
+        }
+
+        // M2 миграции: карта Полное.ИмяТипа -> guid пакетного MonoScript (для remap'а YAML).
+        public static void DumpPackageMap()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("{\"entries\":[");
+            int n = 0;
+            foreach (var g in AssetDatabase.FindAssets("t:MonoScript"))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g);
+                if (!p.StartsWith("Packages/") && !p.Contains("/Library/PackageCache/") && !p.Contains("PackageCache")) continue;
+                var ms = AssetDatabase.LoadAssetAtPath<MonoScript>(p);
+                if (ms == null) continue;
+                var cls = ms.GetClass();
+                if (cls == null) continue;
+                if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ms, out var guid, out var fid)) continue;
+                if (n++ > 0) sb.Append(",");
+                sb.Append("{\"type\":\"").Append(cls.FullName).Append("\",\"guid\":\"").Append(guid).Append("\",\"fid\":").Append(fid).Append("}");
+            }
+            sb.Append("]}");
+            System.IO.Directory.CreateDirectory("Logs");
+            System.IO.File.WriteAllText("Logs/package-map.json", sb.ToString());
+            Debug.Log($"[PkgMap] SUMMARY entries={n} written to Logs/package-map.json");
         }
     }
 }
