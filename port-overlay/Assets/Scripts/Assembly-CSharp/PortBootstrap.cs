@@ -9,7 +9,8 @@ using SimpleInputNamespace;
 // Порт: загрузка приложения без оригинального меню.
 // PreBoot грузит Boot; здесь дожидаемся Boot, запускаем BootGame (-> Main),
 // в Main поднимаем тач-UI и аддитивно грузим REGION_Starting.
-// Тач — вендорная SimpleInput (MIT, yasirkula/UnitySimpleInput, embedded package).
+// Тач — вендорная SimpleInput (MIT, yasirkula/UnitySimpleInput, embedded package):
+// два динамических джойстика (слева движение, справа обзор) + кнопки действий.
 public class PortBootstrap : MonoBehaviour
 {
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -21,6 +22,8 @@ public class PortBootstrap : MonoBehaviour
 		Debug.Log("[PortBoot] initialized");
 	}
 
+	private float lastAxesLog;
+
 	private void Awake()
 	{
 		SceneManager.sceneLoaded += OnSceneLoaded;
@@ -29,6 +32,15 @@ public class PortBootstrap : MonoBehaviour
 		if (GetComponent<SimpleInput>() == null)
 		{
 			gameObject.AddComponent<SimpleInput>();
+		}
+	}
+
+	private void Update()
+	{
+		if (Time.time - lastAxesLog > 2f)
+		{
+			lastAxesLog = Time.time;
+			Debug.Log($"[PortBoot] axes H={SimpleInput.GetAxis("Horizontal"):F2} V={SimpleInput.GetAxis("Vertical"):F2} LX={SimpleInput.GetAxis("LookX"):F2} LY={SimpleInput.GetAxis("LookY"):F2}");
 		}
 	}
 
@@ -102,103 +114,114 @@ public class PortBootstrap : MonoBehaviour
 	}
 }
 
-// Тач-UI на SimpleInput: джойстик слева, Touchpad справа (обзор), кнопки действий.
+// Тач-UI на SimpleInput: два динамических джойстика + кнопки действий справа.
 public static class PortTouchUI
 {
-	private static Sprite circleSprite;
-
 	public static void Create()
 	{
 		if (GameObject.Find("PortTouchUI") != null)
 		{
 			return;
 		}
-		if (Object.FindObjectOfType<EventSystem>() == null)
+		// Форсим свой EventSystem+StandaloneInputModule: сценный EventSystem игры
+		// касания до джойстика не доводил.
+		foreach (var es in Object.FindObjectsOfType<EventSystem>())
 		{
-			var es = new GameObject("PortEventSystem");
-			Object.DontDestroyOnLoad(es);
-			es.AddComponent<EventSystem>();
-			es.AddComponent<StandaloneInputModule>();
+			es.enabled = false;
 		}
+		var esGo = new GameObject("PortEventSystem");
+		Object.DontDestroyOnLoad(esGo);
+		esGo.AddComponent<EventSystem>();
+		esGo.AddComponent<StandaloneInputModule>();
 
 		var canvasGo = new GameObject("PortTouchUI", typeof(RectTransform));
 		Object.DontDestroyOnLoad(canvasGo);
 		var canvas = canvasGo.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-		canvas.sortingOrder = 1000;
+		canvas.sortingOrder = 30000;
 		var scaler = canvasGo.AddComponent<CanvasScaler>();
 		scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
 		scaler.referenceResolution = new Vector2(2400f, 1080f);
 		scaler.matchWidthOrHeight = 1f;
 		canvasGo.AddComponent<GraphicRaycaster>();
 
-		// Область обзора (правая часть экрана) — Touchpad поверх фона, под кнопками.
-		var lookGo = MakeUiObject("LookPad", canvasGo.transform, false);
-		var lookRt = (RectTransform)lookGo.transform;
-		lookRt.anchorMin = new Vector2(0.35f, 0f);
-		lookRt.anchorMax = Vector2.one;
-		lookRt.offsetMin = Vector2.zero;
-		lookRt.offsetMax = Vector2.zero;
-		var lookImg = lookGo.AddComponent<Image>();
-		lookImg.color = new Color(1f, 1f, 1f, 0f);
-		lookImg.raycastTarget = true;
-		var touchpad = lookGo.AddComponent<Touchpad>();
-		touchpad.xAxis = new SimpleInput.AxisInput("LookX");
-		touchpad.yAxis = new SimpleInput.AxisInput("LookY");
-		touchpad.sensitivity = 0.2f;
-		lookGo.SetActive(true);
+		// Динамические джойстики: появляются под пальцем в своей половине экрана.
+		MakeDynamicJoystick(canvasGo.transform, "MoveStick",
+			new Vector2(0f, 0f), new Vector2(0.45f, 1f),
+			"Horizontal", "Vertical", new Color(1f, 1f, 1f, 0.55f));
+		MakeDynamicJoystick(canvasGo.transform, "LookStick",
+			new Vector2(0.55f, 0f), new Vector2(1f, 1f),
+			"LookX", "LookY", new Color(0.6f, 0.85f, 1f, 0.55f));
 
-		// Джойстик слева внизу.
-		var joyGo = MakeUiObject("MoveStick", canvasGo.transform, false);
+		// Кнопки действий справа внизу.
+		MakeButton(canvasGo.transform, "Jump", new Vector2(-170f, 190f), 150f, new Color(0.3f, 0.9f, 0.4f, 0.9f), "Jump");
+		MakeButton(canvasGo.transform, "Attack", new Vector2(-400f, 360f), 120f, new Color(0.95f, 0.35f, 0.3f, 0.9f), "Attack");
+		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 420f), 120f, new Color(0.3f, 0.6f, 0.95f, 0.9f), "Interact");
+		MakeButton(canvasGo.transform, "Crouch", new Vector2(-440f, 170f), 110f, new Color(0.95f, 0.85f, 0.3f, 0.9f), "Crouch");
+
+		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
+	}
+
+	private static void MakeDynamicJoystick(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax,
+		string axisXName, string axisYName, Color tint)
+	{
+		// Невидимая область приёма касаний.
+		var areaGo = MakeUiObject(name + "Area", parent, false);
+		var areaRt = (RectTransform)areaGo.transform;
+		areaRt.anchorMin = anchorMin;
+		areaRt.anchorMax = anchorMax;
+		areaRt.offsetMin = Vector2.zero;
+		areaRt.offsetMax = Vector2.zero;
+		var areaImg = areaGo.AddComponent<Image>();
+		areaImg.color = new Color(1f, 1f, 1f, 0f);
+		areaImg.raycastTarget = true;
+
+		// Визуальный джойстик в центре области (dynamic: уползает под палец, прозрачность по удержанию).
+		var joyGo = MakeUiObject(name, parent, false);
 		var joyRt = (RectTransform)joyGo.transform;
-		joyRt.anchorMin = new Vector2(0f, 0f);
-		joyRt.anchorMax = new Vector2(0f, 0f);
+		var center = (anchorMin + anchorMax) * 0.5f;
+		joyRt.anchorMin = center;
+		joyRt.anchorMax = center;
 		joyRt.pivot = new Vector2(0.5f, 0.5f);
-		joyRt.anchoredPosition = new Vector2(220f, 200f);
-		joyRt.sizeDelta = new Vector2(240f, 240f);
+		joyRt.anchoredPosition = Vector2.zero;
+		joyRt.sizeDelta = new Vector2(300f, 300f);
 		var joyBg = joyGo.AddComponent<Image>();
-		joyBg.color = new Color(1f, 1f, 1f, 0.55f);
+		joyBg.color = tint;
+		joyBg.raycastTarget = false;
 
 		var thumbGo = MakeUiObject("Thumb", joyGo.transform, true);
 		var thumbRt = (RectTransform)thumbGo.transform;
 		thumbRt.anchorMin = new Vector2(0.5f, 0.5f);
 		thumbRt.anchorMax = new Vector2(0.5f, 0.5f);
-		thumbRt.sizeDelta = new Vector2(100f, 100f);
+		thumbRt.sizeDelta = new Vector2(130f, 130f);
 		thumbRt.anchoredPosition = Vector2.zero;
 		var thumbImg = thumbGo.AddComponent<Image>();
-		thumbImg.color = new Color(1f, 1f, 1f, 1f);
+		thumbImg.color = new Color(1f, 1f, 1f, 0.95f);
+		thumbImg.raycastTarget = false;
 
 		var joystick = joyGo.AddComponent<Joystick>();
-		var thumbField = typeof(Joystick).GetField("thumb", BindingFlags.NonPublic | BindingFlags.Instance);
-		if (thumbField != null)
-		{
-			thumbField.SetValue(joystick, thumbImg);
-		}
-		var radiusField = typeof(Joystick).GetField("movementAreaRadius", BindingFlags.NonPublic | BindingFlags.Instance);
-		if (radiusField != null)
-		{
-			radiusField.SetValue(joystick, 85f);
-		}
-		joystick.xAxis = new SimpleInput.AxisInput("Horizontal");
-		joystick.yAxis = new SimpleInput.AxisInput("Vertical");
+		SetPrivateField(joystick, "thumb", thumbImg);
+		SetPrivateField(joystick, "movementAreaRadius", 95f);
+		SetPrivateField(joystick, "isDynamicJoystick", true);
+		SetPrivateField(joystick, "dynamicJoystickMovementArea", areaRt);
+		joystick.xAxis = new SimpleInput.AxisInput(axisXName);
+		joystick.yAxis = new SimpleInput.AxisInput(axisYName);
+
+		areaGo.SetActive(true);
 		joyGo.SetActive(true);
-		// БЕЗ спрайта: runtime-Texture2D Sprite в этой сборке не рендерится (diag slice3/slice4).
-		// Спрайт-less Image (белый квад × color) рендерится — проверено тест-квадратом.
+	}
 
-		// Кнопки действий справа внизу.
-		MakeButton(canvasGo.transform, "Jump", new Vector2(-170f, 190f), 130f, new Color(0.3f, 0.9f, 0.4f, 0.85f), "Jump");
-		MakeButton(canvasGo.transform, "Attack", new Vector2(-360f, 330f), 100f, new Color(0.95f, 0.35f, 0.3f, 0.85f), "Attack");
-		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 380f), 100f, new Color(0.3f, 0.6f, 0.95f, 0.85f), "Interact");
-		MakeButton(canvasGo.transform, "Crouch", new Vector2(-400f, 150f), 90f, new Color(0.95f, 0.85f, 0.3f, 0.85f), "Crouch");
-
-		// Диагностика 2x2 вверху экрана: red=active+sprite, green=active+nosprite,
-		// blue=inactive+sprite, yellow=inactive+nosprite.
-		MakeDiagSquare(canvasGo.transform, "DiagActiveSprite", new Vector2(-330f, -120f), new Color(1f, 0f, 0f, 1f), true, true);
-		MakeDiagSquare(canvasGo.transform, "DiagActiveNoSprite", new Vector2(-110f, -120f), new Color(0f, 1f, 0f, 1f), true, false);
-		MakeDiagSquare(canvasGo.transform, "DiagInactiveSprite", new Vector2(110f, -120f), new Color(0f, 0f, 1f, 1f), false, true);
-		MakeDiagSquare(canvasGo.transform, "DiagInactiveNoSprite", new Vector2(330f, -120f), new Color(1f, 1f, 0f, 1f), false, false);
-
-		Debug.Log($"[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount} joyRect={joyRt.rect} joySprite={(joyBg.sprite != null ? "OK" : "NULL")}");
+	private static void SetPrivateField(object target, string fieldName, object value)
+	{
+		var f = target.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
+		if (f != null)
+		{
+			f.SetValue(target, value);
+		}
+		else
+		{
+			Debug.LogWarning($"[PortBoot] field '{fieldName}' not found on {target.GetType().Name}");
+		}
 	}
 
 	private static GameObject MakeUiObject(string name, Transform parent, bool active)
@@ -227,53 +250,5 @@ public static class PortTouchUI
 		var btn = go.AddComponent<ButtonInputUI>();
 		btn.button = new SimpleInput.ButtonInput(simpleButtonName);
 		go.SetActive(true);
-	}
-
-	private static void MakeDiagSquare(Transform parent, string name, Vector2 anchoredPos, Color color, bool createdActive, bool withSprite)
-	{
-		var go = MakeUiObject(name, parent, createdActive);
-		var rt = (RectTransform)go.transform;
-		rt.anchorMin = new Vector2(0.5f, 1f);
-		rt.anchorMax = new Vector2(0.5f, 1f);
-		rt.pivot = new Vector2(0.5f, 0.5f);
-		rt.sizeDelta = new Vector2(120f, 120f);
-		rt.anchoredPosition = anchoredPos;
-		var img = go.AddComponent<Image>();
-		img.color = color;
-		img.raycastTarget = false;
-		if (withSprite && createdActive)
-		{
-			img.sprite = CircleSprite();
-		}
-		go.SetActive(true);
-		if (withSprite && !createdActive)
-		{
-			img.sprite = CircleSprite();
-			img.SetAllDirty();
-		}
-	}
-
-	private static Sprite CircleSprite()
-	{
-		if (circleSprite != null)
-		{
-			return circleSprite;
-		}
-		const int size = 128;
-		var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-		for (int y = 0; y < size; y++)
-		{
-			for (int x = 0; x < size; x++)
-			{
-				float dx = (x - size / 2f) / (size / 2f);
-				float dy = (y - size / 2f) / (size / 2f);
-				float d = Mathf.Sqrt(dx * dx + dy * dy);
-				float a = Mathf.Clamp01(1f - Mathf.SmoothStep(0.85f, 1f, d));
-				tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-			}
-		}
-		tex.Apply();
-		circleSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
-		return circleSprite;
 	}
 }
