@@ -86,7 +86,7 @@ jobs:
           projectPath: ./game-project
           unityVersion: 2022.3.60f1
           targetPlatform: Android
-          buildMethod: PortBuild.SceneDiagnostics.ScanStartingScene
+          buildMethod: PortBuild.SceneDiagnostics.ScanAllAssets
           versioning: None
           androidVersionCode: 1
           allowDirtyBuild: true

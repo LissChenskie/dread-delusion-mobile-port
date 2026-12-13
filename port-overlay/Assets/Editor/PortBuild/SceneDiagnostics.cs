@@ -73,5 +73,38 @@ namespace PortBuild
             foreach (var s in missingExamples) Debug.LogWarning("[Diag] missing: " + s);
             Debug.Log("[Diag] done");
         }
+
+        public static void ScanAllAssets()
+        {
+            var guids = AssetDatabase.FindAssets("t:MonoBehaviour t:ScriptableObject");
+            Debug.Log($"[DiagAll] assets to scan: {guids.Length}");
+            int huge = 0, loaded = 0, nulls = 0;
+            var flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            foreach (var guid in guids)
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var obj = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(path);
+                if (obj == null) { nulls++; continue; }
+                loaded++;
+                foreach (var f in obj.GetType().GetFields(flags))
+                {
+                    if (f.FieldType != typeof(string)) continue;
+                    string v;
+                    try { v = (string)f.GetValue(obj); }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[DiagAll] field read threw: {obj.GetType().FullName}.{f.Name} asset={path}: {ex.Message}");
+                        continue;
+                    }
+                    if (v != null && v.Length > 100000)
+                    {
+                        huge++;
+                        Debug.LogWarning($"[DiagAll] HUGE STRING len={v.Length} type={obj.GetType().FullName} field={f.Name} asset={path}");
+                    }
+                }
+            }
+            Debug.Log($"[DiagAll] SUMMARY loaded={loaded} nulls={nulls} hugeStrings={huge}");
+            Debug.Log("[DiagAll] done");
+        }
     }
 }
