@@ -82,7 +82,7 @@ public class PortBootstrap : MonoBehaviour
 		}
 	}
 
-	private static void EnsureSingleton<T>() where T : MonoBehaviour
+	private static void EnsureSingleton<T>() where T : MonoSingleton<T>
 	{
 		var t = FindObjectOfType<T>();
 		if (t == null)
@@ -111,7 +111,7 @@ public static class PortTouchUI
 		{
 			return;
 		}
-		if (FindObjectOfType<EventSystem>() == null)
+		if (Object.FindObjectOfType<EventSystem>() == null)
 		{
 			var es = new GameObject("PortEventSystem");
 			Object.DontDestroyOnLoad(es);

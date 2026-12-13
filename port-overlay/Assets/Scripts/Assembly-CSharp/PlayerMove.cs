@@ -211,8 +211,8 @@ public class PlayerMove : MonoBehaviour
 		}
 		else
 		{
-			horizInput = SimpleInputNamespace.SimpleInput.GetAxis("Horizontal");
-			vertInput = SimpleInputNamespace.SimpleInput.GetAxis("Vertical");
+			horizInput = SimpleInput.GetAxis("Horizontal");
+			vertInput = SimpleInput.GetAxis("Vertical");
 			if (Mathf.Abs(horizInput) < 0.01f)
 			{
 				horizInput = Input.GetAxis("Horizontal");
@@ -258,17 +258,17 @@ public class PlayerMove : MonoBehaviour
 		CheckIsMoving();
 		Sprint();
 		MoveCalculation();
-		bool jumpPressed = SimpleInputNamespace.SimpleInput.GetButtonDown("Jump")
-			|| Input.GetButtonDown("Jump") || Input.GetButtonDown(KeyCode.Space);
+		bool jumpPressed = SimpleInput.GetButtonDown("Jump")
+			|| Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space);
 		if (jumpPressed && isGrounded)
 		{
 			Jump();
 		}
-		if (SimpleInputNamespace.SimpleInput.GetButtonDown("Crouch") || Input.GetButtonDown(KeyCode.C))
+		if (SimpleInput.GetButtonDown("Crouch") || Input.GetKeyDown(KeyCode.C))
 		{
 			Crouch();
 		}
-		if (SimpleInputNamespace.SimpleInput.GetButtonDown("Dodge"))
+		if (SimpleInput.GetButtonDown("Dodge"))
 		{
 			Dodge();
 		}
@@ -314,7 +314,7 @@ public class PlayerMove : MonoBehaviour
 
 	private void Sprint()
 	{
-		isSprinting = SimpleInputNamespace.SimpleInput.GetButton("Sprint") || Input.GetKey(KeyCode.LeftShift);
+		isSprinting = SimpleInput.GetButton("Sprint") || Input.GetKey(KeyCode.LeftShift);
 	}
 
 	private void Dodge()

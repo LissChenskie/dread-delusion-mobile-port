@@ -195,7 +195,7 @@ public class PlayerLook : MonoBehaviour
 
 	private float ReadLookX()
 	{
-		float dx = SimpleInputNamespace.SimpleInput.GetAxis("LookX");
+		float dx = SimpleInput.GetAxis("LookX");
 		if (Mathf.Abs(dx) < 0.001f && Input.GetMouseButton(0))
 		{
 			dx = Input.GetAxis("Mouse X");
@@ -205,7 +205,7 @@ public class PlayerLook : MonoBehaviour
 
 	private float ReadLookY()
 	{
-		float dy = SimpleInputNamespace.SimpleInput.GetAxis("LookY");
+		float dy = SimpleInput.GetAxis("LookY");
 		if (Mathf.Abs(dy) < 0.001f && Input.GetMouseButton(0))
 		{
 			dy = Input.GetAxis("Mouse Y");
