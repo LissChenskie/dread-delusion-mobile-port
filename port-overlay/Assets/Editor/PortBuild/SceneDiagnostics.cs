@@ -202,6 +202,40 @@ namespace PortBuild
             Debug.Log($"[DllMap] SUMMARY entries={map.Count} written to Logs/dll-map.json");
         }
 
+        public static void DumpCameras()
+        {
+            var scenePath = "Assets/__Scenes/REGION_Starting.unity";
+            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Debug.Log($"[CamDiag] scene={scene.name} roots={scene.rootCount}");
+            foreach (var cam in UnityEngine.Object.FindObjectsOfType<Camera>(true))
+            {
+                var p = cam.transform.position;
+                var e = cam.transform.eulerAngles;
+                Debug.Log($"[CamDiag] CAM {GetPath(cam.transform)} enabled={cam.enabled} clear={cam.clearFlags} bg={cam.backgroundColor} pos=({p.x:F2},{p.y:F2},{p.z:F2}) rot=({e.x:F1},{e.y:F1},{e.z:F1}) far={cam.farClipPlane} near={cam.nearClipPlane} mask={cam.cullingMask} depth={cam.depth} tag={cam.tag}");
+            }
+            var brains = UnityEngine.Object.FindObjectsOfType<Cinemachine.CinemachineBrain>(true);
+            foreach (var b in brains)
+            {
+                string active = b.ActiveVirtualCamera != null ? b.ActiveVirtualCamera.Name : "null";
+                Debug.Log($"[CamDiag] BRAIN {GetPath(b.transform)} enabled={b.enabled} activeVcam={active} priority={b.Priority}");
+            }
+            var player = GameObject.Find("Player");
+            if (player != null)
+            {
+                var pp = player.transform.position;
+                Debug.Log($"[CamDiag] PLAYER at ({pp.x:F2},{pp.y:F2},{pp.z:F2}) path={GetPath(player.transform)}");
+            }
+            else
+            {
+                Debug.Log("[CamDiag] GameObject 'Player' not found by name");
+            }
+            int lights = 0;
+            foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>(true))
+                if (l.enabled && l.gameObject.activeInHierarchy) lights++;
+            Debug.Log($"[CamDiag] enabled active lights={lights}");
+            Debug.Log("[CamDiag] done");
+        }
+
         // M2 миграции: карта Полное.ИмяТипа -> guid пакетного MonoScript (для remap'а YAML).
         public static void DumpPackageMap()
         {
