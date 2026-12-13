@@ -154,8 +154,8 @@ namespace PortBuild
                             skipped++;
                             continue;
                         }
-                        // Unlit для всех: Lit на Vulkan/Mali в этой сборке уходит в ошибку (маджента, run 49147184229).
-                        var target = unlit != null ? unlit : lit;
+                        // Lit: пайплайн теперь грузится (remap signed fileID починен) — маджента была из-за inactive URP.
+                        var target = (unlit != null && shName.IndexOf("Unlit", System.StringComparison.OrdinalIgnoreCase) >= 0) ? unlit : lit;
                         Texture mainTex = null;
                         if (mat.HasProperty("_MainTex")) mainTex = mat.GetTexture("_MainTex");
                         if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");

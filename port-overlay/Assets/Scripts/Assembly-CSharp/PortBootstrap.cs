@@ -63,6 +63,16 @@ public class PortBootstrap : MonoBehaviour
 		EnsureSingleton<DelusionManager>();
 		EnsureSingleton<DelusionSceneControl>();
 		EnsureSingleton<RegionSceneManager>();
+		// Меню Boot-сцены (options/title) после remap'а стало видимым и висит поверх Main —
+		// глушим все канвасы Boot-сцены (fade при этом просто станет невидимым).
+		foreach (var c in FindObjectsOfType<Canvas>(true))
+		{
+			if (c.gameObject.scene.name == "DelusionBoot")
+			{
+				c.enabled = false;
+				Debug.Log($"[PortBoot] disabled Boot canvas '{c.gameObject.name}'");
+			}
+		}
 		var sc = DelusionSceneControl.Instance;
 		if (sc != null)
 		{
