@@ -37,7 +37,14 @@ public class PlayerLook : MonoBehaviour
 		{
 			playerBody = transform.parent;
 		}
-		Debug.Log("[PlayerLook] Awake (port touch look)");
+		// Сохраняем сериализованный питч спауна, иначе TiltCameraVertical сбросит его в 0.
+		xRotation = transform.localEulerAngles.x;
+		if (xRotation > 180f)
+		{
+			xRotation -= 360f;
+		}
+		xRotation = Mathf.Clamp(xRotation, -85f, 85f);
+		Debug.Log($"[PlayerLook] Awake (port touch look) init pitch={xRotation:F1}");
 	}
 
 	public void Crouch()
