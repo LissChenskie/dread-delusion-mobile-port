@@ -5,7 +5,7 @@
 
 ## current
 
-- **next:** Vulkan-билд (IL2CPP+ARM64, GraphicsDeviceType.Vulkan) → тест на A51 → boot-логика + тач (vertical slice), замена dummy-шейдеров на URP Lit
+- **next:** boot-цепочка vertical slice: все сцены в билд (старт PreBoot), реализовать DelusionPreBoot/SceneControl/RegionSceneManager/Loader минимум + тач; затем шейдеры (dummy→URP Lit), stripping Medium проверка, Release-подпись
 - **done:** `S01`–`S46`, `S50`, `S51`, `S52` (AssetRipper 2.0.0 полный экспорт — см. ниже)
 - **blocked:** *(нет; агент авторизован в GitHub через PAT из tokenddmp.txt, телефон — через adb USB)*
 - **last_session:** S52 (2026-12-12) — AssetRipper-спайк: экспорт всего проекта (49 960 файлов / 2.85 GB, сцены настоящие, скрипты — сигнатуры без тел), CI-зип 738 MB, workflow + overlay → `dread-delusion-mobile-port/docs/analysis/S52-assetripper-spike.md`; аудит — `docs/AUDIT-AND-PLAN-2026-12-12.md`
@@ -434,6 +434,11 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S56 — Vulkan работает на A51 (2026-12-13).**
+- IL2CPP сначала поднялся на GLES3 (run 49106219686, ARM64, рендер Main OK), затем GraphicsDeviceType.Vulkan (run 49109189671 success): в logcat чистый Vulkan init (API 1.1, Mali-G72, vendor ARM), рендер сцены Main идентичен GLES, крашей нет. APK 213 MB → `release-parts\apk-vulkan\`.
+- Аудит соседней нейронки сверен: пункты про boot-цепочку/stripping-workaround/тяжёлые ассеты/debug-сборку верны; замечание про psuedo-битые постпроцесс-ссылки не подтвердилось (remap покрыл 92/92 типа).
+- Далее: boot vertical slice (PreBoot→Boot→Main→Starting additive + игрок), тач, шейдеры, stripping Medium, стабильная подпись (builder-input keystore пока не применяется — каждый раз uninstall).
 
 **S55 — IL2CPP+ARM64 работает (2026-12-13).**
 - После UPM-миграции dummy .exe-сборок больше нет → IL2CPP entry-assembly ошибка ушла. Run 49106219686 success (~29 мин), APK 213 MB, на A51 рендерит DelusionMain без крашей (скриншот tmp/smoke8.png).
