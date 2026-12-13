@@ -125,6 +125,7 @@ public static class PortTouchUI
 		Object.DontDestroyOnLoad(canvasGo);
 		var canvas = canvasGo.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+		canvas.sortingOrder = 1000;
 		var scaler = canvasGo.AddComponent<CanvasScaler>();
 		scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
 		scaler.referenceResolution = new Vector2(2400f, 1080f);
@@ -190,7 +191,19 @@ public static class PortTouchUI
 		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 380f), 100f, new Color(0.3f, 0.6f, 0.95f, 0.85f), "Interact");
 		MakeButton(canvasGo.transform, "Crouch", new Vector2(-400f, 150f), 90f, new Color(0.95f, 0.85f, 0.3f, 0.85f), "Crouch");
 
-		Debug.Log($"[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
+		// Диагностический красный квадрат в центре: виден ли канвас вообще.
+		var testGo = MakeUiObject("PortTestSquare", canvasGo.transform, true);
+		var testRt = (RectTransform)testGo.transform;
+		testRt.anchorMin = new Vector2(0.5f, 0.5f);
+		testRt.anchorMax = new Vector2(0.5f, 0.5f);
+		testRt.pivot = new Vector2(0.5f, 0.5f);
+		testRt.sizeDelta = new Vector2(220f, 220f);
+		testRt.anchoredPosition = Vector2.zero;
+		var testImg = testGo.AddComponent<Image>();
+		testImg.color = new Color(1f, 0f, 1f, 1f);
+		testImg.raycastTarget = false;
+
+		Debug.Log($"[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount} joyRect={joyRt.rect} canvasPixelRect={canvas.pixelRect}");
 	}
 
 	private static GameObject MakeUiObject(string name, Transform parent, bool active)
