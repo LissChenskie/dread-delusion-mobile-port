@@ -249,17 +249,17 @@ public static class PortTouchUI
 		}
 		// Форсим свой EventSystem+StandaloneInputModule: сценный EventSystem игры
 		// касания до джойстика не доводил.
-		foreach (var es in Object.FindObjectsOfType<EventSystem>())
+		foreach (var es in UnityEngine.Object.FindObjectsOfType<EventSystem>())
 		{
 			es.enabled = false;
 		}
 		var esGo = new GameObject("PortEventSystem");
-		Object.DontDestroyOnLoad(esGo);
+		UnityEngine.Object.DontDestroyOnLoad(esGo);
 		esGo.AddComponent<EventSystem>();
 		esGo.AddComponent<StandaloneInputModule>();
 
 		var canvasGo = new GameObject("PortTouchUI", typeof(RectTransform));
-		Object.DontDestroyOnLoad(canvasGo);
+		UnityEngine.Object.DontDestroyOnLoad(canvasGo);
 		var canvas = canvasGo.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 		canvas.sortingOrder = 30000;
