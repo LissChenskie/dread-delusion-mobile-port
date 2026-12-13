@@ -30,7 +30,7 @@ namespace PortBuild
             PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.SetGraphicsAPIs(
                 BuildTarget.Android,
-                new[] { GraphicsDeviceType.OpenGLES3 });
+                new[] { GraphicsDeviceType.Vulkan });
             // Disabled: Medium stripping suspected in player OOM (serialized layout mismatch
             // vs editor, garbage string length 1970302538B on Starting load — diag runs clean in Editor).
             PlayerSettings.SetManagedStrippingLevel(

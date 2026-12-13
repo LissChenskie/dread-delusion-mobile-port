@@ -5,7 +5,7 @@
 
 ## current
 
-- **next:** IL2CPP+ARM64 билд на UPM-пакетах (тест) → Vulkan по запросу владельца → boot-логика + тач (vertical slice), замена dummy-шейдеров на URP Lit
+- **next:** Vulkan-билд (IL2CPP+ARM64, GraphicsDeviceType.Vulkan) → тест на A51 → boot-логика + тач (vertical slice), замена dummy-шейдеров на URP Lit
 - **done:** `S01`–`S46`, `S50`, `S51`, `S52` (AssetRipper 2.0.0 полный экспорт — см. ниже)
 - **blocked:** *(нет; агент авторизован в GitHub через PAT из tokenddmp.txt, телефон — через adb USB)*
 - **last_session:** S52 (2026-12-12) — AssetRipper-спайк: экспорт всего проекта (49 960 файлов / 2.85 GB, сцены настоящие, скрипты — сигнатуры без тел), CI-зип 738 MB, workflow + overlay → `dread-delusion-mobile-port/docs/analysis/S52-assetripper-spike.md`; аудит — `docs/AUDIT-AND-PLAN-2026-12-12.md`
@@ -434,6 +434,10 @@
 - Лимит сессии ≤ 20 вызовов инструментов; при нехватке контекста — сразу обновить этот файл и завершиться.
 
 ## last_session
+
+**S55 — IL2CPP+ARM64 работает (2026-12-13).**
+- После UPM-миграции dummy .exe-сборок больше нет → IL2CPP entry-assembly ошибка ушла. Run 49106219686 success (~29 мин), APK 213 MB, на A51 рендерит DelusionMain без крашей (скриншот tmp/smoke8.png).
+- Далее: Vulkan-тест, boot-логика, тач, шейдеры.
 
 **S54 — UPM-миграция (M1-M3) + рендер на устройстве (2026-12-13).**
 - Краш Starting (OOM 1.97GB alloc) починен отключением managed stripping (Disabled) — в Editor битых строк нет (DiagAll 9212 ассетов чисто), в плеере проблема была от stripping-раскладки.
