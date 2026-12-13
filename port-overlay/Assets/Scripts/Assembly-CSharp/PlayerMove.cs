@@ -1,0 +1,452 @@
+using System.Collections;
+using UnityEngine;
+
+// Порт: минимальное движение от SimpleInput (оси Horizontal/Vertical, кнопки
+// Jump/Crouch/Sprint от UI) + fallback клавиатура/мышь (editor).
+// Все поля и сигнатуры сохранены как в дампе; логика-пустышки остались пустыми.
+public class PlayerMove : MonoBehaviour
+{
+	public CharacterController controller;
+
+	[Header("Player Move Stats")]
+	public float speed;
+
+	public float acceleration;
+
+	public float sprintMultiplier;
+
+	public float gravity;
+
+	public float maxGravity;
+
+	public float fallingAirControlLossFactor;
+
+	public float maxJump;
+
+	public float jumpHeight;
+
+	public float dodgeForce;
+
+	public float dodgeDecay;
+
+	public float slideSmoothTime;
+
+	public float maxSlideSpeed;
+
+	public float distanceUntilFallDamage;
+
+	public float enemyRepelSpeed;
+
+	public int dodgeStaminaCost;
+
+	public float timeBeforeStaminaCost;
+
+	private float staminaCostCounter;
+
+	private float finalSpeed;
+
+	private float accelerationModifier;
+
+	private float slideSmoothTimer;
+
+	[Header("Crouch")]
+	public bool isCrouched;
+
+	private float controllerHeight;
+
+	private Vector3 controllerCentre;
+
+	public PlayerLook playerLook;
+
+	private static Vector3 uncrouchTestOrigin;
+
+	private static float uncrouchTestDist;
+
+	private static float uncrouchTestRadius;
+
+	private float crouchLerp;
+
+	private float crouchLerpVel;
+
+	private const float crouchLerpTime = 0.25f;
+
+	private int playerLayerMask;
+
+	private float vertInput;
+
+	private float horizInput;
+
+	private float debugFlyInput;
+
+	private Vector3 velocity;
+
+	public bool isGrounded;
+
+	public Vector3 moveDirection;
+
+	private Vector3 lastPosition;
+
+	public bool isMoving;
+
+	public float moveSpeed;
+
+	public float fallDragFactor;
+
+	public bool isSprinting;
+
+	private bool previouslyWasGrounded;
+
+	private float timeSpentFalling;
+
+	public Vector3 startFallPosition;
+
+	private Vector3 dodgeVector;
+
+	private Vector2 moveVector;
+
+	private Vector2 moveVectorConstant;
+
+	private DelusionInputAsset delusionControls;
+
+	private Vector3 groundSlope;
+
+	public static PlayerMove instance;
+
+	private RaycastHit[] raycastResults;
+
+	private Collider[] enemyUnderCheckResults;
+
+	private Transform tr;
+
+	private bool hasBeenInitialized;
+
+	private bool HolsteredWpn;
+
+	private float DrainTime;
+
+	private bool isOnEnemy;
+
+	[Tooltip("Enemies 'detect' the player through the Damage trigger obj. we turn it off briefly when the player dies.")]
+	[Header("Enemy Detection / Damage")]
+	public GameObject playerDamageObj;
+
+	public RegionDetector regionTrigger;
+
+	private Vector3 lastMandateOfGod;
+
+	private bool freezeMovement;
+
+	private void Awake()
+	{
+		instance = this;
+		tr = transform;
+		if (controller == null)
+		{
+			controller = GetComponent<CharacterController>();
+		}
+		if (playerLook == null)
+		{
+			playerLook = GetComponentInChildren<PlayerLook>();
+		}
+		if (controller != null)
+		{
+			controllerHeight = controller.height;
+			controllerCentre = controller.center;
+		}
+		playerLayerMask = GetLayerMask();
+		Debug.Log("[PlayerMove] Awake (port minimal movement)");
+	}
+
+	private void Start()
+	{
+		PlayerPositionAtStart();
+		SetControls();
+		hasBeenInitialized = true;
+	}
+
+	private IEnumerator DelayedSpawn()
+	{
+		yield break;
+	}
+
+	private void PlayerPositionAtStart()
+	{
+		Debug.Log($"[PlayerMove] start position {transform.position}");
+	}
+
+	private IEnumerator DelayedMove()
+	{
+		yield break;
+	}
+
+	private void OnEnable()
+	{
+	}
+
+	private void SetControls()
+	{
+		// Порт: delusionControls (InputSystem asset) не используем на срезе —
+		// ввод идёт через SimpleInput + legacy fallback.
+		delusionControls = null;
+	}
+
+	private void OnDisable()
+	{
+	}
+
+	private void OnDestroy()
+	{
+		if (instance == this)
+		{
+			instance = null;
+		}
+	}
+
+	private void Update()
+	{
+		if (freezeMovement)
+		{
+			horizInput = 0f;
+			vertInput = 0f;
+		}
+		else
+		{
+			horizInput = SimpleInputNamespace.SimpleInput.GetAxis("Horizontal");
+			vertInput = SimpleInputNamespace.SimpleInput.GetAxis("Vertical");
+			if (Mathf.Abs(horizInput) < 0.01f)
+			{
+				horizInput = Input.GetAxis("Horizontal");
+			}
+			if (Mathf.Abs(vertInput) < 0.01f)
+			{
+				vertInput = Input.GetAxis("Vertical");
+			}
+		}
+		MovePlayer();
+	}
+
+	private void VerySlowUpdate()
+	{
+	}
+
+	private void ReduceStaminaThreshold()
+	{
+	}
+
+	public void NullifyPlayerMovement()
+	{
+		horizInput = 0f;
+		vertInput = 0f;
+	}
+
+	public void TogglePlayerDamageTrig(bool isActive)
+	{
+		if (playerDamageObj != null)
+		{
+			playerDamageObj.SetActive(isActive);
+		}
+	}
+
+	private void CheckIsMoving()
+	{
+		isMoving = Mathf.Abs(horizInput) > 0.01f || Mathf.Abs(vertInput) > 0.01f;
+		moveSpeed = isMoving ? SpeedCalculation() : 0f;
+	}
+
+	private void MovePlayer()
+	{
+		CheckIsMoving();
+		Sprint();
+		MoveCalculation();
+		bool jumpPressed = SimpleInputNamespace.SimpleInput.GetButtonDown("Jump")
+			|| Input.GetButtonDown("Jump") || Input.GetButtonDown(KeyCode.Space);
+		if (jumpPressed && isGrounded)
+		{
+			Jump();
+		}
+		if (SimpleInputNamespace.SimpleInput.GetButtonDown("Crouch") || Input.GetButtonDown(KeyCode.C))
+		{
+			Crouch();
+		}
+		if (SimpleInputNamespace.SimpleInput.GetButtonDown("Dodge"))
+		{
+			Dodge();
+		}
+	}
+
+	public void Crouch()
+	{
+		isCrouched = !isCrouched;
+		if (controller != null && controllerHeight > 0f)
+		{
+			controller.height = isCrouched ? controllerHeight * 0.6f : controllerHeight;
+		}
+		if (playerLook != null)
+		{
+			playerLook.Crouch();
+		}
+	}
+
+	private void CrouchDown()
+	{
+	}
+
+	private void CrouchReturn()
+	{
+	}
+
+	private float CalculateCrouchMultiplier()
+	{
+		return isCrouched ? 0.5f : 1f;
+	}
+
+	private bool HeadroomIsClear()
+	{
+		return true;
+	}
+
+	private void Jump()
+	{
+		float g = gravity > 0f ? gravity : 20f;
+		velocity.y = jumpHeight > 0f ? Mathf.Sqrt(2f * g * jumpHeight) : (maxJump > 0f ? maxJump : 5f);
+		isGrounded = false;
+	}
+
+	private void Sprint()
+	{
+		isSprinting = SimpleInputNamespace.SimpleInput.GetButton("Sprint") || Input.GetKey(KeyCode.LeftShift);
+	}
+
+	private void Dodge()
+	{
+		if (controller != null)
+		{
+			controller.Move(transform.forward * (dodgeForce > 0f ? dodgeForce : 4f) * 0.2f);
+		}
+	}
+
+	public float SpeedCalculation()
+	{
+		float s = speed > 0f ? speed : 5f;
+		if (isSprinting)
+		{
+			s *= sprintMultiplier > 0f ? sprintMultiplier : 1.5f;
+		}
+		return s * CalculateCrouchMultiplier();
+	}
+
+	private bool CheckBlock()
+	{
+		return false;
+	}
+
+	public Vector3 DirectionCalculation(float multiplier)
+	{
+		Vector3 dir = transform.TransformDirection(new Vector3(horizInput, 0f, vertInput));
+		dir.y = 0f;
+		if (dir.sqrMagnitude > 1f)
+		{
+			dir.Normalize();
+		}
+		return dir * (SpeedCalculation() * multiplier);
+	}
+
+	private void MoveCalculation()
+	{
+		Vector3 dir = DirectionCalculation(1f);
+		CheckGravity();
+		if (controller == null)
+		{
+			return;
+		}
+		Vector3 motion = dir + Vector3.up * velocity.y;
+		controller.Move(motion * Time.deltaTime);
+		moveDirection = dir;
+		lastPosition = transform.position;
+	}
+
+	private void DrainStam()
+	{
+	}
+
+	public void ChangeHolster(bool state)
+	{
+		HolsteredWpn = state;
+	}
+
+	private void CheckStaminaCounter()
+	{
+	}
+
+	private void GroundedCheck()
+	{
+		isGrounded = controller != null && controller.isGrounded;
+	}
+
+	public bool IsOnSolidGround()
+	{
+		return isGrounded;
+	}
+
+	private void JustLanded()
+	{
+	}
+
+	private bool CheckGravity()
+	{
+		previouslyWasGrounded = isGrounded;
+		GroundedCheck();
+		float g = gravity > 0f ? gravity : 20f;
+		if (isGrounded)
+		{
+			if (velocity.y < 0f)
+			{
+				velocity.y = -2f;
+			}
+			timeSpentFalling = 0f;
+			if (!previouslyWasGrounded)
+			{
+				JustLanded();
+			}
+		}
+		else
+		{
+			timeSpentFalling += Time.deltaTime;
+			velocity.y -= g * Time.deltaTime;
+			float mg = maxGravity > 0f ? maxGravity : 30f;
+			if (velocity.y < -mg)
+			{
+				velocity.y = -mg;
+			}
+		}
+		return isGrounded;
+	}
+
+	private void GravityCalculation()
+	{
+		CheckGravity();
+	}
+
+	private int GetLayerMask()
+	{
+		return 0;
+	}
+
+	private bool CheckSlopeLimit(Vector3 normal)
+	{
+		return true;
+	}
+
+	private void OnControllerColliderHit(ControllerColliderHit hit)
+	{
+	}
+
+	private void Slide(bool sliding)
+	{
+	}
+
+	public void SetFreezeAllMovement(bool setFreezeTo)
+	{
+		freezeMovement = setFreezeTo;
+	}
+}

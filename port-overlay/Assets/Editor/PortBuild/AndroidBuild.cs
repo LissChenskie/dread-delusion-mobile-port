@@ -42,6 +42,7 @@ namespace PortBuild
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.activeInputHandler = ActiveInputHandler.Both;
 
             // --- Сцены smoke-сборки: только точка входа ---
             // В batchmode на свежем проекте AssetDatabase может ещё не видеть сцены
@@ -67,39 +68,25 @@ namespace PortBuild
             }
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            var scenePath = "Assets/__Scenes/DelusionMain.unity";
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath) == null
-                && File.Exists(Path.Combine(Application.dataPath, "__Scenes/DelusionMain.unity")))
+            // Boot vertical slice: PreBoot -> Boot -> Main -> Starting (аддитивно в рантайме).
+            var desiredScenes = new[]
             {
-                Debug.Log("[PortBuild] scene file on disk but not in AssetDatabase — ForceUpdate import");
-                AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceUpdate | ImportAssetOptions.ForceSynchronousImport);
-            }
-            var sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(scenePath);
-            Debug.Log($"[PortBuild] scene '{scenePath}' asset = {(sceneAsset != null ? "FOUND" : "MISSING")}");
-            if (sceneAsset == null)
+                "Assets/__Scenes/DelusionPreBoot.unity",
+                "Assets/__Scenes/DelusionBoot.unity",
+                "Assets/__Scenes/DelusionMain.unity",
+                "Assets/__Scenes/REGION_Starting.unity",
+            };
+            foreach (var sp in desiredScenes)
             {
-                var found = AssetDatabase.FindAssets("t:SceneAsset");
-                Debug.Log($"[PortBuild] SceneAssets in project: {found.Length}");
-                foreach (var guid in found)
+                var sa = AssetDatabase.LoadAssetAtPath<SceneAsset>(sp);
+                Debug.Log($"[PortBuild] scene '{sp}' asset = {(sa != null ? "FOUND" : "MISSING")}");
+                if (sa == null)
                 {
-                    var p = AssetDatabase.GUIDToAssetPath(guid);
-                    Debug.Log($"[PortBuild]   scene asset: {p}");
-                    if (sceneAsset == null && p.EndsWith("DelusionMain.unity"))
-                    {
-                        scenePath = p;
-                        sceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(p);
-                    }
+                    throw new Exception($"[PortBuild] required scene not found in AssetDatabase: '{sp}'");
                 }
             }
-            if (sceneAsset == null)
-            {
-                throw new Exception($"[PortBuild] DelusionMain scene not found in AssetDatabase (tried '{scenePath}')");
-            }
-            EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-            EditorBuildSettings.scenes = new[]
-            {
-                new EditorBuildSettingsScene(scenePath, true),
-            };
+            EditorBuildSettings.scenes = System.Array.ConvertAll(
+                desiredScenes, p => new EditorBuildSettingsScene(p, true));
 
             // --- Сборка ---
             var projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -109,7 +96,7 @@ namespace PortBuild
 
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { scenePath },
+                scenes = desiredScenes,
                 locationPathName = outPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
