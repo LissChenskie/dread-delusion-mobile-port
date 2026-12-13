@@ -217,7 +217,7 @@ namespace PortBuild
             foreach (var b in brains)
             {
                 string active = b.ActiveVirtualCamera != null ? b.ActiveVirtualCamera.Name : "null";
-                Debug.Log($"[CamDiag] BRAIN {GetPath(b.transform)} enabled={b.enabled} activeVcam={active} priority={b.Priority}");
+                Debug.Log($"[CamDiag] BRAIN {GetPath(b.transform)} enabled={b.enabled} activeVcam={active}");
             }
             var player = GameObject.Find("Player");
             if (player != null)
