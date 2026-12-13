@@ -31,8 +31,10 @@ namespace PortBuild
             PlayerSettings.SetGraphicsAPIs(
                 BuildTarget.Android,
                 new[] { GraphicsDeviceType.OpenGLES3 });
+            // Disabled: Medium stripping suspected in player OOM (serialized layout mismatch
+            // vs editor, garbage string length 1970302538B on Starting load — diag runs clean in Editor).
             PlayerSettings.SetManagedStrippingLevel(
-                BuildTargetGroup.Android, ManagedStrippingLevel.Medium);
+                BuildTargetGroup.Android, ManagedStrippingLevel.Disabled);
 
             // Landscape-lock (игра горизонтальная, A51 — 2400x1080)
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
