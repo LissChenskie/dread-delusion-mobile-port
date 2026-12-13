@@ -133,6 +133,61 @@ namespace PortBuild
                 Debug.LogWarning($"[PortBuild] activeInputHandler set failed: {ex.Message}");
             }
 
+            // Шейдеры: dummy-шейдеры AssetRipper'а рендерят мусор (чёрные дыры/маджента).
+            // Перенацеливаем материалы на настоящий URP Lit/Unlit, текстуры и цвета переносим.
+            try
+            {
+                var lit = Shader.Find("Universal Render Pipeline/Lit");
+                var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+                int fixedCount = 0, skipped = 0;
+                if (lit != null)
+                {
+                    foreach (var g in AssetDatabase.FindAssets("t:Material"))
+                    {
+                        var path = AssetDatabase.GUIDToAssetPath(g);
+                        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                        if (mat == null) continue;
+                        string shName = mat.shader != null ? mat.shader.name : "";
+                        if (shName.StartsWith("Universal Render Pipeline/") || shName.StartsWith("Sprites/")
+                            || shName.StartsWith("Skybox/") || shName.StartsWith("UI/")
+                            || shName.StartsWith("TextMeshPro/") || shName.StartsWith("Hidden/"))
+                        {
+                            skipped++;
+                            continue;
+                        }
+                        var target = (unlit != null && shName.IndexOf("Unlit", System.StringComparison.OrdinalIgnoreCase) >= 0) ? unlit : lit;
+                        Texture mainTex = null;
+                        if (mat.HasProperty("_MainTex")) mainTex = mat.GetTexture("_MainTex");
+                        if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
+                        Color baseColor = mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white;
+                        mat.shader = target;
+                        if (mainTex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
+                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+                        EditorUtility.SetDirty(mat);
+                        fixedCount++;
+                    }
+                    AssetDatabase.SaveAssets();
+                }
+                Debug.Log($"[PortBuild] materials retargeted to URP: {fixedCount}, skipped: {skipped}");
+
+                var pipeAsset = AssetDatabase.LoadMainAssetAtPath("Assets/MonoBehaviour/DreadPipeline.asset");
+                if (pipeAsset != null)
+                {
+                    var so = new SerializedObject(pipeAsset);
+                    var rp = so.FindProperty("m_RenderScale");
+                    if (rp != null && rp.floatValue > 0.9f)
+                    {
+                        rp.floatValue = 0.7f;
+                        so.ApplyModifiedProperties();
+                        Debug.Log("[PortBuild] URP renderScale set to 0.7 (A51 budget)");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[PortBuild] material retarget failed: {ex.Message}");
+            }
+
             EditorBuildSettings.scenes = System.Array.ConvertAll(
                 desiredScenes, p => new EditorBuildSettingsScene(p, true));
 
