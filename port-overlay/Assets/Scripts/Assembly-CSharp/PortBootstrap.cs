@@ -182,17 +182,21 @@ public static class PortTouchUI
 		joystick.xAxis = new SimpleInput.AxisInput("Horizontal");
 		joystick.yAxis = new SimpleInput.AxisInput("Vertical");
 		joyGo.SetActive(true);
-		// Спрайты назначаем ПОСЛЕ активации: на неактивном объекте Image их не подхватил (diag run slice3).
-		joyBg.sprite = CircleSprite();
-		thumbImg.sprite = CircleSprite();
-		joyBg.SetAllDirty();
-		thumbImg.SetAllDirty();
+		// БЕЗ спрайта: runtime-Texture2D Sprite в этой сборке не рендерится (diag slice3/slice4).
+		// Спрайт-less Image (белый квад × color) рендерится — проверено тест-квадратом.
 
 		// Кнопки действий справа внизу.
 		MakeButton(canvasGo.transform, "Jump", new Vector2(-170f, 190f), 130f, new Color(0.3f, 0.9f, 0.4f, 0.85f), "Jump");
 		MakeButton(canvasGo.transform, "Attack", new Vector2(-360f, 330f), 100f, new Color(0.95f, 0.35f, 0.3f, 0.85f), "Attack");
 		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 380f), 100f, new Color(0.3f, 0.6f, 0.95f, 0.85f), "Interact");
 		MakeButton(canvasGo.transform, "Crouch", new Vector2(-400f, 150f), 90f, new Color(0.95f, 0.85f, 0.3f, 0.85f), "Crouch");
+
+		// Диагностика 2x2 вверху экрана: red=active+sprite, green=active+nosprite,
+		// blue=inactive+sprite, yellow=inactive+nosprite.
+		MakeDiagSquare(canvasGo.transform, "DiagActiveSprite", new Vector2(-330f, -120f), new Color(1f, 0f, 0f, 1f), true, true);
+		MakeDiagSquare(canvasGo.transform, "DiagActiveNoSprite", new Vector2(-110f, -120f), new Color(0f, 1f, 0f, 1f), true, false);
+		MakeDiagSquare(canvasGo.transform, "DiagInactiveSprite", new Vector2(110f, -120f), new Color(0f, 0f, 1f, 1f), false, true);
+		MakeDiagSquare(canvasGo.transform, "DiagInactiveNoSprite", new Vector2(330f, -120f), new Color(1f, 1f, 0f, 1f), false, false);
 
 		Debug.Log($"[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount} joyRect={joyRt.rect} joySprite={(joyBg.sprite != null ? "OK" : "NULL")}");
 	}
@@ -223,8 +227,30 @@ public static class PortTouchUI
 		var btn = go.AddComponent<ButtonInputUI>();
 		btn.button = new SimpleInput.ButtonInput(simpleButtonName);
 		go.SetActive(true);
-		img.sprite = CircleSprite();
-		img.SetAllDirty();
+	}
+
+	private static void MakeDiagSquare(Transform parent, string name, Vector2 anchoredPos, Color color, bool createdActive, bool withSprite)
+	{
+		var go = MakeUiObject(name, parent, createdActive);
+		var rt = (RectTransform)go.transform;
+		rt.anchorMin = new Vector2(0.5f, 1f);
+		rt.anchorMax = new Vector2(0.5f, 1f);
+		rt.pivot = new Vector2(0.5f, 0.5f);
+		rt.sizeDelta = new Vector2(120f, 120f);
+		rt.anchoredPosition = anchoredPos;
+		var img = go.AddComponent<Image>();
+		img.color = color;
+		img.raycastTarget = false;
+		if (withSprite && createdActive)
+		{
+			img.sprite = CircleSprite();
+		}
+		go.SetActive(true);
+		if (withSprite && !createdActive)
+		{
+			img.sprite = CircleSprite();
+			img.SetAllDirty();
+		}
 	}
 
 	private static Sprite CircleSprite()
