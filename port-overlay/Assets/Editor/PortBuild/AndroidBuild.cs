@@ -84,6 +84,55 @@ namespace PortBuild
                     throw new Exception($"[PortBuild] required scene not found in AssetDatabase: '{sp}'");
                 }
             }
+            // Камера/игрок в Main: дамп в лог билда (куда смотрит камера в плеере).
+            try
+            {
+                EditorSceneManager.OpenScene("Assets/__Scenes/DelusionMain.unity", OpenSceneMode.Single);
+                foreach (var cam in UnityEngine.Object.FindObjectsOfType<Camera>(true))
+                {
+                    var path = cam.gameObject.name;
+                    var t = cam.transform.parent;
+                    while (t != null) { path = t.name + "/" + path; t = t.parent; }
+                    Debug.Log($"[PortBuild] CAM path={path} enabled={cam.enabled} active={cam.gameObject.activeInHierarchy} tag={cam.tag} pos={cam.transform.position} clear={cam.clearFlags}");
+                }
+                foreach (var b in UnityEngine.Object.FindObjectsOfType<Cinemachine.CinemachineBrain>(true))
+                {
+                    string active = b.ActiveVirtualCamera != null ? b.ActiveVirtualCamera.Name : "null";
+                    Debug.Log($"[PortBuild] BRAIN {b.gameObject.name} enabled={b.enabled} activeVcam={active}");
+                }
+                var pm = UnityEngine.Object.FindObjectOfType<PlayerMove>();
+                Debug.Log($"[PortBuild] PlayerMove in Main: {(pm != null ? pm.gameObject.name + " at " + pm.transform.position : "NOT FOUND")}");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[PortBuild] camera dump failed: {ex.Message}");
+            }
+
+            // ActiveInputHandler=Both через SerializedObject (API в 2022.3 нет публичного сеттера).
+            try
+            {
+                var psObj = AssetDatabase.LoadMainAssetAtPath("ProjectSettings/ProjectSettings.asset");
+                if (psObj != null)
+                {
+                    var so = new SerializedObject(psObj);
+                    var prop = so.FindProperty("activeInputHandler");
+                    if (prop != null)
+                    {
+                        Debug.Log($"[PortBuild] activeInputHandler was {prop.intValue}, setting 2 (Both)");
+                        prop.intValue = 2;
+                        so.ApplyModifiedProperties();
+                    }
+                    else
+                    {
+                        Debug.LogWarning("[PortBuild] activeInputHandler property not found in ProjectSettings");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[PortBuild] activeInputHandler set failed: {ex.Message}");
+            }
+
             EditorBuildSettings.scenes = System.Array.ConvertAll(
                 desiredScenes, p => new EditorBuildSettingsScene(p, true));
 

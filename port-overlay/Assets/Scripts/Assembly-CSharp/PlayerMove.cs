@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // Порт: минимальное движение от SimpleInput (оси Horizontal/Vertical, кнопки
 // Jump/Crouch/Sprint от UI) + fallback клавиатура/мышь (editor).
@@ -213,13 +214,15 @@ public class PlayerMove : MonoBehaviour
 		{
 			horizInput = SimpleInput.GetAxis("Horizontal");
 			vertInput = SimpleInput.GetAxis("Vertical");
-			if (Mathf.Abs(horizInput) < 0.01f)
+			if (Mathf.Abs(horizInput) < 0.01f || Mathf.Abs(vertInput) < 0.01f)
 			{
-				horizInput = Input.GetAxis("Horizontal");
-			}
-			if (Mathf.Abs(vertInput) < 0.01f)
-			{
-				vertInput = Input.GetAxis("Vertical");
+				Vector2 kb = Keyboard.current != null
+					? new Vector2(
+						(Keyboard.current.dKey.isPressed ? 1f : 0f) - (Keyboard.current.aKey.isPressed ? 1f : 0f),
+						(Keyboard.current.wKey.isPressed ? 1f : 0f) - (Keyboard.current.sKey.isPressed ? 1f : 0f))
+					: Vector2.zero;
+				if (Mathf.Abs(horizInput) < 0.01f) horizInput = kb.x;
+				if (Mathf.Abs(vertInput) < 0.01f) vertInput = kb.y;
 			}
 		}
 		MovePlayer();
@@ -259,12 +262,12 @@ public class PlayerMove : MonoBehaviour
 		Sprint();
 		MoveCalculation();
 		bool jumpPressed = SimpleInput.GetButtonDown("Jump")
-			|| Input.GetButtonDown("Jump") || Input.GetKeyDown(KeyCode.Space);
+			|| (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame);
 		if (jumpPressed && isGrounded)
 		{
 			Jump();
 		}
-		if (SimpleInput.GetButtonDown("Crouch") || Input.GetKeyDown(KeyCode.C))
+		if (SimpleInput.GetButtonDown("Crouch") || (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame))
 		{
 			Crouch();
 		}
@@ -314,7 +317,7 @@ public class PlayerMove : MonoBehaviour
 
 	private void Sprint()
 	{
-		isSprinting = SimpleInput.GetButton("Sprint") || Input.GetKey(KeyCode.LeftShift);
+		isSprinting = SimpleInput.GetButton("Sprint") || (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed);
 	}
 
 	private void Dodge()

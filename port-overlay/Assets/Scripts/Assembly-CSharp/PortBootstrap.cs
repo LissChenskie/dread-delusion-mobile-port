@@ -24,6 +24,8 @@ public class PortBootstrap : MonoBehaviour
 	private void Awake()
 	{
 		SceneManager.sceneLoaded += OnSceneLoaded;
+		// Legacy Input отключён в проекте (только InputSystem) — не даём провайдеру спамить исключениями.
+		SimpleInput.TrackUnityInput = false;
 		if (GetComponent<SimpleInput>() == null)
 		{
 			gameObject.AddComponent<SimpleInput>();
@@ -155,7 +157,7 @@ public static class PortTouchUI
 		joyRt.sizeDelta = new Vector2(240f, 240f);
 		var joyBg = joyGo.AddComponent<Image>();
 		joyBg.sprite = CircleSprite();
-		joyBg.color = new Color(1f, 1f, 1f, 0.35f);
+		joyBg.color = new Color(1f, 1f, 1f, 0.55f);
 
 		var thumbGo = MakeUiObject("Thumb", joyGo.transform, true);
 		var thumbRt = (RectTransform)thumbGo.transform;
@@ -165,7 +167,7 @@ public static class PortTouchUI
 		thumbRt.anchoredPosition = Vector2.zero;
 		var thumbImg = thumbGo.AddComponent<Image>();
 		thumbImg.sprite = CircleSprite();
-		thumbImg.color = new Color(1f, 1f, 1f, 0.85f);
+		thumbImg.color = new Color(1f, 1f, 1f, 1f);
 
 		var joystick = joyGo.AddComponent<Joystick>();
 		var thumbField = typeof(Joystick).GetField("thumb", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -188,7 +190,7 @@ public static class PortTouchUI
 		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 380f), 100f, new Color(0.3f, 0.6f, 0.95f, 0.85f), "Interact");
 		MakeButton(canvasGo.transform, "Crouch", new Vector2(-400f, 150f), 90f, new Color(0.95f, 0.85f, 0.3f, 0.85f), "Crouch");
 
-		Debug.Log("[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons)");
+		Debug.Log($"[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
 	}
 
 	private static GameObject MakeUiObject(string name, Transform parent, bool active)

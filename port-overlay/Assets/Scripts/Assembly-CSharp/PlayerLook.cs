@@ -196,9 +196,9 @@ public class PlayerLook : MonoBehaviour
 	private float ReadLookX()
 	{
 		float dx = SimpleInput.GetAxis("LookX");
-		if (Mathf.Abs(dx) < 0.001f && Input.GetMouseButton(0))
+		if (Mathf.Abs(dx) < 0.001f && UnityEngine.InputSystem.Mouse.current != null && UnityEngine.InputSystem.Mouse.current.leftButton.isPressed)
 		{
-			dx = Input.GetAxis("Mouse X");
+			dx = UnityEngine.InputSystem.Mouse.current.delta.ReadValue().x;
 		}
 		return dx;
 	}
@@ -206,9 +206,9 @@ public class PlayerLook : MonoBehaviour
 	private float ReadLookY()
 	{
 		float dy = SimpleInput.GetAxis("LookY");
-		if (Mathf.Abs(dy) < 0.001f && Input.GetMouseButton(0))
+		if (Mathf.Abs(dy) < 0.001f && UnityEngine.InputSystem.Mouse.current != null && UnityEngine.InputSystem.Mouse.current.leftButton.isPressed)
 		{
-			dy = Input.GetAxis("Mouse Y");
+			dy = UnityEngine.InputSystem.Mouse.current.delta.ReadValue().y;
 		}
 		return dy;
 	}
