@@ -157,7 +157,6 @@ public static class PortTouchUI
 		joyRt.anchoredPosition = new Vector2(220f, 200f);
 		joyRt.sizeDelta = new Vector2(240f, 240f);
 		var joyBg = joyGo.AddComponent<Image>();
-		joyBg.sprite = CircleSprite();
 		joyBg.color = new Color(1f, 1f, 1f, 0.55f);
 
 		var thumbGo = MakeUiObject("Thumb", joyGo.transform, true);
@@ -167,7 +166,6 @@ public static class PortTouchUI
 		thumbRt.sizeDelta = new Vector2(100f, 100f);
 		thumbRt.anchoredPosition = Vector2.zero;
 		var thumbImg = thumbGo.AddComponent<Image>();
-		thumbImg.sprite = CircleSprite();
 		thumbImg.color = new Color(1f, 1f, 1f, 1f);
 
 		var joystick = joyGo.AddComponent<Joystick>();
@@ -184,6 +182,11 @@ public static class PortTouchUI
 		joystick.xAxis = new SimpleInput.AxisInput("Horizontal");
 		joystick.yAxis = new SimpleInput.AxisInput("Vertical");
 		joyGo.SetActive(true);
+		// Спрайты назначаем ПОСЛЕ активации: на неактивном объекте Image их не подхватил (diag run slice3).
+		joyBg.sprite = CircleSprite();
+		thumbImg.sprite = CircleSprite();
+		joyBg.SetAllDirty();
+		thumbImg.SetAllDirty();
 
 		// Кнопки действий справа внизу.
 		MakeButton(canvasGo.transform, "Jump", new Vector2(-170f, 190f), 130f, new Color(0.3f, 0.9f, 0.4f, 0.85f), "Jump");
@@ -191,19 +194,7 @@ public static class PortTouchUI
 		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 380f), 100f, new Color(0.3f, 0.6f, 0.95f, 0.85f), "Interact");
 		MakeButton(canvasGo.transform, "Crouch", new Vector2(-400f, 150f), 90f, new Color(0.95f, 0.85f, 0.3f, 0.85f), "Crouch");
 
-		// Диагностический красный квадрат в центре: виден ли канвас вообще.
-		var testGo = MakeUiObject("PortTestSquare", canvasGo.transform, true);
-		var testRt = (RectTransform)testGo.transform;
-		testRt.anchorMin = new Vector2(0.5f, 0.5f);
-		testRt.anchorMax = new Vector2(0.5f, 0.5f);
-		testRt.pivot = new Vector2(0.5f, 0.5f);
-		testRt.sizeDelta = new Vector2(220f, 220f);
-		testRt.anchoredPosition = Vector2.zero;
-		var testImg = testGo.AddComponent<Image>();
-		testImg.color = new Color(1f, 0f, 1f, 1f);
-		testImg.raycastTarget = false;
-
-		Debug.Log($"[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount} joyRect={joyRt.rect} canvasPixelRect={canvas.pixelRect}");
+		Debug.Log($"[PortBoot] touch UI created (SimpleInput joystick + touchpad + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount} joyRect={joyRt.rect} joySprite={(joyBg.sprite != null ? "OK" : "NULL")}");
 	}
 
 	private static GameObject MakeUiObject(string name, Transform parent, bool active)
@@ -227,12 +218,13 @@ public static class PortTouchUI
 		rt.anchoredPosition = anchoredPos;
 		rt.sizeDelta = new Vector2(size, size);
 		var img = go.AddComponent<Image>();
-		img.sprite = CircleSprite();
 		img.color = color;
 		img.raycastTarget = true;
 		var btn = go.AddComponent<ButtonInputUI>();
 		btn.button = new SimpleInput.ButtonInput(simpleButtonName);
 		go.SetActive(true);
+		img.sprite = CircleSprite();
+		img.SetAllDirty();
 	}
 
 	private static Sprite CircleSprite()
