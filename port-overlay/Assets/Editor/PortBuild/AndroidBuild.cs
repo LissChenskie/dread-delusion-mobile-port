@@ -179,11 +179,11 @@ namespace PortBuild
                 {
                     var so = new SerializedObject(pipeAsset);
                     var rp = so.FindProperty("m_RenderScale");
-                    if (rp != null && rp.floatValue > 0.65f)
+                    if (rp != null && rp.floatValue > 0.57f)
                     {
-                        rp.floatValue = 0.6f;
+                        rp.floatValue = 0.55f;
                         so.ApplyModifiedProperties();
-                        Debug.Log("[PortBuild] URP renderScale set to 0.6 (A51 budget, FPS<30 at 0.7)");
+                        Debug.Log("[PortBuild] URP renderScale set to 0.55 (A51 budget, FPS~21 at 0.6)");
                     }
                     var msaa = so.FindProperty("m_MSAA");
                     if (msaa != null && msaa.intValue != 0)

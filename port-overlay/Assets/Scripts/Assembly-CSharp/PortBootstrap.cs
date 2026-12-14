@@ -229,7 +229,7 @@ public class PortBootstrap : MonoBehaviour
 						continue;
 					}
 					float d = Vector3.Distance(r.bounds.ClosestPoint(pmCull.transform.position), pmCull.transform.position);
-					if (d > 200f)
+					if (d > 120f)
 					{
 						r.enabled = false;
 						rcull++;
@@ -245,6 +245,41 @@ public class PortBootstrap : MonoBehaviour
 		catch (Exception ex)
 		{
 			Debug.LogWarning($"[PortBoot] renderer cull failed: {ex.Message}");
+		}
+		// Постобработка оригинала (Bloom/DoF/MotionBlur через Volume) на Mali жрёт FPS — глушим.
+		try
+		{
+			int pp = 0;
+			foreach (var cam in FindObjectsOfType<Camera>(true))
+			{
+				var uacd = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+				if (uacd != null && uacd.enabled)
+				{
+					uacd.renderPostProcessing = false;
+					pp++;
+				}
+			}
+			foreach (var v in FindObjectsOfType<UnityEngine.Rendering.PostProcessing.PostProcessVolume>(true))
+			{
+				if (v.enabled)
+				{
+					v.enabled = false;
+					pp++;
+				}
+			}
+			foreach (var v2 in FindObjectsOfType<UnityEngine.Rendering.Volume>(true))
+			{
+				if (v2.enabled)
+				{
+					v2.enabled = false;
+					pp++;
+				}
+			}
+			Debug.Log($"[PortBoot] post-processing disabled on {pp} components");
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[PortBoot] post disable failed: {ex.Message}");
 		}
 		PortTouchUI.Create();
 		var rsm = RegionSceneManager.Instance;
@@ -280,7 +315,7 @@ public class PortBootstrap : MonoBehaviour
 						continue;
 					}
 					float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
-					if (d > 300f)
+					if (d > 120f)
 					{
 						r.enabled = false;
 						rcull++;
