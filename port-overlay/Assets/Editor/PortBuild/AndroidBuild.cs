@@ -262,17 +262,21 @@ namespace PortBuild
                         {
                             baseColor = Color.white;
                         }
+                        float origCutoff = mat.HasProperty("_Cutoff") ? mat.GetFloat("_Cutoff") : 0.5f;
+                        int origCull = mat.HasProperty("_Cull") ? mat.GetInt("_Cull") : 2;
+                        float origAlphaClip = mat.HasProperty("_AlphaClip") ? mat.GetFloat("_AlphaClip") : 0f;
                         mat.shader = target;
                         // Старые ключевые слова dummy-шейдеров ломают компиляцию Lit (маджента) — чистим.
                         mat.shaderKeywords = System.Array.Empty<string>();
                         if (mainTex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
                         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
                         // AUDIT-006 (частично): переносим cutout/cull, иначе листва и окна рендерятся непрозрачными квадратами.
-                        if (mat.HasProperty("_Cutoff") && target.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", mat.GetFloat("_Cutoff"));
-                        if (mat.HasProperty("_Cull") && target.HasProperty("_Cull")) mat.SetInt("_Cull", mat.GetInt("_Cull"));
-                        if (mat.HasProperty("_AlphaClip") && mat.GetFloat("_AlphaClip") > 0.5f)
+                        // (Shader.HasProperty в 2022.3 нет — проверяем через материал, шейдер уже заменён.)
+                        if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", origCutoff);
+                        if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", origCull);
+                        if (origAlphaClip > 0.5f)
                         {
-                            if (target.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+                            mat.SetFloat("_AlphaClip", 1f);
                             mat.EnableKeyword("_ALPHATEST_ON");
                         }
                         EditorUtility.SetDirty(mat);
