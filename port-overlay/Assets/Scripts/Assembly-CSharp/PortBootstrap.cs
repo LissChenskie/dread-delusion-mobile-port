@@ -47,6 +47,14 @@ public class PortBootstrap : MonoBehaviour
 	private static int playerCamRenders;
 	private float lastCamCensus;
 
+	// Batch23: FP-риг оружия + interact + автосейв.
+	private float punchStart = -10f;
+	private float lastSaveTime;
+	private Vector3 lastSavedPos = new Vector3(float.NaN, 0f, 0f);
+	private static Transform weaponRig;
+	private static readonly string[] WeaponNames = { "wpn_ShortSwords", "fbx_wpn_GSwords", "fbx_wpn_Daggers", "fbx_wpn_Bows" };
+	private static int weaponIndex;
+
 	// Динамический калллинг: рендереры, выключенные нами (far) / включённые рядом (near).
 	private readonly System.Collections.Generic.HashSet<Renderer> cullFar = new System.Collections.Generic.HashSet<Renderer>();
 	private readonly System.Collections.Generic.HashSet<Renderer> cullNear = new System.Collections.Generic.HashSet<Renderer>();
@@ -98,6 +106,43 @@ public class PortBootstrap : MonoBehaviour
 
 	private void Update()
 	{
+		// Batch23: Attack — смена оружия + взмах рига; Interact — рейкаст вперёд.
+		if (MainReady && weaponRig != null)
+		{
+			if (SimpleInput.GetButtonDown("Attack"))
+			{
+				CycleWeapon();
+				punchStart = Time.unscaledTime;
+			}
+			if (SimpleInput.GetButtonDown("Interact"))
+			{
+				InteractForward();
+			}
+			float punchT = Time.unscaledTime - punchStart;
+			if (punchT < 0.22f)
+			{
+				float k = Mathf.Sin(Mathf.Clamp01(punchT / 0.22f) * Mathf.PI);
+				weaponRig.localPosition = new Vector3(0f, -0.05f * k, -0.35f * k);
+			}
+			else if (weaponRig.localPosition != Vector3.zero)
+			{
+				weaponRig.localPosition = Vector3.zero;
+			}
+		}
+		// Автосейв позиции каждые 15с при сдвиге >3м (минимальный прогресс до порта сейвов оригинала).
+		if (MainReady && Time.time - lastSaveTime > 15f)
+		{
+			lastSaveTime = Time.time;
+			var pmSave = PlayerMove.instance;
+			if (pmSave != null && (float.IsNaN(lastSavedPos.x) || Vector3.Distance(pmSave.transform.position, lastSavedPos) > 3f))
+			{
+				lastSavedPos = pmSave.transform.position;
+				PlayerPrefs.SetFloat("PortPlayerPosX", lastSavedPos.x);
+				PlayerPrefs.SetFloat("PortPlayerPosY", lastSavedPos.y);
+				PlayerPrefs.SetFloat("PortPlayerPosZ", lastSavedPos.z);
+				PlayerPrefs.Save();
+			}
+		}
 		framesSinceLog++;
 		fpsTimer += Time.unscaledDeltaTime;
 		if (MainReady && Time.time - lastSweep > 2f)
@@ -323,8 +368,9 @@ public class PortBootstrap : MonoBehaviour
 		{
 			Debug.LogWarning($"[PortBoot] brain disable failed: {ex.Message}");
 		}
-		// FP-видмодель (предмет в руке): аниматор без скриптов висит в дефолтной позе по центру —
-		// смещаем риг ItemCamera вниз-вправо-назад (тюнинг по скриншотам с устройства).
+		// FP-риг (batch23): авторские позы ригов верны — оффсет batch19 убран.
+		// Оставляем активным только wpn_ShortSwords: potionDrink_AllDrinks («шприц» по центру)
+		// в оригинале включается анимацией питья, у нас аниматор без скриптов — гасим его и прочие не-оружия.
 		try
 		{
 			if (PlayerCam != null)
@@ -332,18 +378,21 @@ public class PortBootstrap : MonoBehaviour
 				var itemCam = PlayerCam.transform.Find("ItemCamera");
 				if (itemCam != null)
 				{
-					Debug.Log($"[PortBoot] ItemCamera rig BEFORE localPos={itemCam.localPosition} localRot={itemCam.localEulerAngles}");
-					// Диагностика иерархии рига: кто висит по центру кадра и с какими трансформами.
-					var rigLog = new System.Text.StringBuilder();
-					foreach (Transform child in itemCam)
+					InitWeaponRig(itemCam);
+					// Восстановление позиции из сейва (batch23, минимальный прогресс).
+					var pmRestore = PlayerMove.instance;
+					if (pmRestore != null && pmRestore.controller != null
+						&& PlayerPrefs.HasKey("PortPlayerPosX"))
 					{
-						rigLog.Append(child.name).Append(" pos=").Append(child.localPosition)
-							.Append(" rot=").Append(child.localEulerAngles).Append(" act=").Append(child.gameObject.activeInHierarchy).Append("; ");
+						var savedPos = new Vector3(
+							PlayerPrefs.GetFloat("PortPlayerPosX"),
+							PlayerPrefs.GetFloat("PortPlayerPosY"),
+							PlayerPrefs.GetFloat("PortPlayerPosZ"));
+						pmRestore.controller.enabled = false;
+						pmRestore.transform.position = savedPos;
+						pmRestore.controller.enabled = true;
+						Debug.Log($"[PortBoot] player position restored from save: {savedPos}");
 					}
-					Debug.Log($"[PortBoot] ItemCamera rig children: {rigLog}");
-					itemCam.localPosition += new Vector3(0.28f, -0.24f, 0.15f);
-					itemCam.Rotate(0f, 0f, -6f, Space.Self);
-					Debug.Log($"[PortBoot] ItemCamera rig AFTER localPos={itemCam.localPosition}");
 				}
 				else
 				{
@@ -353,7 +402,7 @@ public class PortBootstrap : MonoBehaviour
 		}
 		catch (Exception ex)
 		{
-			Debug.LogWarning($"[PortBoot] item rig offset failed: {ex.Message}");
+			Debug.LogWarning($"[PortBoot] item rig init failed: {ex.Message}");
 		}
 		// Диагностика чёрного кадра: состояние камеры игрока, свет, фейдер.
 		try
@@ -762,6 +811,83 @@ public class PortBootstrap : MonoBehaviour
 			streamedLoaded.Add(d.Item1.scene);
 			Debug.Log($"[PortBoot] stream LOAD {d.Item1.scene} dist={d.Item3:F0} r={d.Item1.r:F0}");
 			rsm.LoadRegion(d.Item2);
+		}
+	}
+
+	private static void InitWeaponRig(Transform itemCam)
+	{
+		weaponRig = itemCam;
+		var keepOff = new[] { "potionDrink_AllDrinks", "throwing_wpn", "bookSpellCastblend", "fbx_compass", "fbx_scope", "fbx_map" };
+		foreach (var n in keepOff)
+		{
+			var t = itemCam.Find(n);
+			if (t != null)
+			{
+				t.gameObject.SetActive(false);
+			}
+		}
+		weaponIndex = 0;
+		ApplyWeapon();
+		Debug.Log("[PortBoot] weapon rig init: ShortSwords equipped, potion rig off");
+	}
+
+	private static void ApplyWeapon()
+	{
+		if (weaponRig == null)
+		{
+			return;
+		}
+		for (int i = 0; i < WeaponNames.Length; i++)
+		{
+			var t = weaponRig.Find(WeaponNames[i]);
+			if (t != null)
+			{
+				t.gameObject.SetActive(i == weaponIndex);
+			}
+		}
+	}
+
+	private static void CycleWeapon()
+	{
+		weaponIndex = (weaponIndex + 1) % WeaponNames.Length;
+		ApplyWeapon();
+		Debug.Log($"[PortBoot] weapon cycled -> {WeaponNames[weaponIndex]}");
+	}
+
+	private static void InteractForward()
+	{
+		if (PlayerCam == null)
+		{
+			return;
+		}
+		if (Physics.Raycast(PlayerCam.transform.position, PlayerCam.transform.forward, out var hit, 3.5f))
+		{
+			Debug.Log($"[PortBoot] INTERACT hit '{hit.collider.gameObject.name}' path={GetPath(hit.collider.transform)} dist={hit.distance:F1}");
+			// Пробуем вызвать методы использования, если компонент их имеет (тела пока dummy — сработает, когда портируем).
+			foreach (var comp in hit.collider.GetComponentsInParent<MonoBehaviour>(true))
+			{
+				foreach (var mname in new[] { "PlayerUse", "Interact", "OnUse" })
+				{
+					var m = comp.GetType().GetMethod(mname, BindingFlags.Public | BindingFlags.Instance);
+					if (m != null && m.GetParameters().Length == 0)
+					{
+						try
+						{
+							m.Invoke(comp, null);
+							Debug.Log($"[PortBoot] INTERACT invoked {comp.GetType().Name}.{mname}()");
+						}
+						catch (Exception ex)
+						{
+							Debug.LogWarning($"[PortBoot] INTERACT invoke failed {comp.GetType().Name}.{mname}: {ex.Message}");
+						}
+						break;
+					}
+				}
+			}
+		}
+		else
+		{
+			Debug.Log("[PortBoot] INTERACT no hit within 3.5m");
 		}
 	}
 
