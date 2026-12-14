@@ -203,7 +203,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		{
 			hudToggle.SetActive(true);
 		}
-		Debug.Log("[DelusionGUI] Init (port): menu/panel hidden, HUD shown");
+		UnityEngine.Debug.Log("[DelusionGUI] Init (port): menu/panel hidden, HUD shown");
 	}
 
 	public void Restart()
@@ -264,7 +264,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		{
 			hudCanvas.SetActive(!menuOn);
 		}
-		Debug.Log($"[DelusionGUI] ToggleMenuCanvas -> {newMenuState}");
+		UnityEngine.Debug.Log($"[DelusionGUI] ToggleMenuCanvas -> {newMenuState}");
 	}
 
 	public void ShowHUDWhileOnAirship(bool show)
@@ -278,7 +278,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		{
 			gamePanelCanvas.SetActive(newGamePanelState != GamePanelState.inactive);
 		}
-		Debug.Log($"[DelusionGUI] ToggleCharPanelCanvas -> {newGamePanelState}");
+		UnityEngine.Debug.Log($"[DelusionGUI] ToggleCharPanelCanvas -> {newGamePanelState}");
 	}
 
 	public void GUIChangeEvent()
