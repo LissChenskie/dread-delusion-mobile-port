@@ -454,6 +454,17 @@ namespace PortBuild
                         }
                     }
                     rso.ApplyModifiedProperties();
+                    // Guard: критические шейдеры блита должны быть назначены, иначе чистый
+                    // пайплайн даст чёрный экран хуже оригинала — фолбэк на DreadPipeline.
+                    foreach (var critical in new[] { "blitPS", "coreBlitPS", "copyDepthPS" })
+                    {
+                        var fp2 = shadersProp.FindPropertyRelative(critical);
+                        if (fp2 == null || fp2.objectReferenceValue == null)
+                        {
+                            Debug.LogWarning($"[PortBuild] clean pipeline aborted: critical shader '{critical}' unresolved");
+                            return null;
+                        }
+                    }
                 }
                 var so = new SerializedObject(pipe);
                 var list = so.FindProperty("m_RendererDataList");

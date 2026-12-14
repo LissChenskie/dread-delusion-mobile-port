@@ -83,15 +83,15 @@ jobs:
         run: |
           python3 port-overlay/ci/remap_guids.py game-project port-overlay/ci/dll-map.json port-overlay/ci/package-map.json
 
-      # AUDIT-026: статический ключ immutable — Library никогда не обновлялся.
-      # Ключ ротируем хешем манифеста пакетов оверлея.
+      # Ключ v2 возвращён: v3 (холодный) дважды убивал раннер по памяти (exit 137)
+      # на полной переимпортации 50k ассетов. Ротацию делать только с прогревом.
       - name: Restore Unity Library cache
         uses: actions/cache@v4
         with:
           path: game-project/Library
-          key: unity-library-v3-${{ hashFiles('port-overlay/Packages/manifest.json') }}
+          key: unity-library-v2
           restore-keys: |
-            unity-library-v3-
+            unity-library-v2-
 
       # game-ci/unity-builder v4 (активация CLI работает).
       # Корень прошлых падений был НЕ в builder: zip базы был создан .NET на Windows
