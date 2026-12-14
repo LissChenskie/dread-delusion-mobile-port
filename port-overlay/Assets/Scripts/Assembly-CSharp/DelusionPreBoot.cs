@@ -77,7 +77,7 @@ public class DelusionPreBoot : MonoBehaviour
 	private void SetFixedTimeStepForPlatform()
 	{
 		// Оригинал на консолях переключал fixed timestep; на Android оставляем
-		// проектное значение (0.02 в ProjectSettings оригинала).
+		// проектное значение (в ProjectSettings оригинала Fixed Timestep = 1/60).
 		Debug.Log($"[PreBoot] fixed timestep kept at {Time.fixedDeltaTime} (30Hz={FixedTimestep30Hz}, 60Hz={FixedTimestep60Hz})");
 	}
 }

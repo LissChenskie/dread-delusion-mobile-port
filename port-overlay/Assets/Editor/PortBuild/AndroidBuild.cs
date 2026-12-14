@@ -17,6 +17,17 @@ namespace PortBuild
         private const string AndroidIdentifier = "com.lovelyhellplace.dreaddelusionport";
         private const string ApkFileName = "DreadDelusionPort-smoke.apk";
 
+        // AUDIT-023: критичные шаги сборки больше не проглатываются молча. По умолчанию — Error в логе
+        // (сборка продолжается, как раньше); PORT_STRICT=1 в CI делает такой сбой фатальным.
+        private static void ReportStepFailure(string step, Exception ex)
+        {
+            Debug.LogError($"[PortBuild] STEP FAILED: {step}: {ex}");
+            if (Environment.GetEnvironmentVariable("PORT_STRICT") == "1")
+            {
+                throw new Exception($"PORT_STRICT: build step '{step}' failed", ex);
+            }
+        }
+
         public static void BuildSmokeApk()
         {
             // --- PlayerSettings под Android/A51 ---
@@ -221,7 +232,7 @@ namespace PortBuild
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[PortBuild] activeInputHandler set failed: {ex.Message}");
+                ReportStepFailure("activeInputHandler", ex);
             }
 
             // Шейдеры: dummy-шейдеры AssetRipper'а рендерят мусор (чёрные дыры/маджента).
@@ -497,7 +508,7 @@ namespace PortBuild
                 }
                 catch (Exception exPipe)
                 {
-                    Debug.LogWarning($"[PortBuild] pipeline assign failed: {exPipe.Message}");
+                    ReportStepFailure("pipeline assign", exPipe);
                 }
 
                 // Тени off + mipmaps ×½ на всех уровнях качества (бюджет A51, см. S46).
@@ -513,7 +524,7 @@ namespace PortBuild
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[PortBuild] material retarget failed: {ex.Message}");
+                ReportStepFailure("material retarget", ex);
             }
 
             EditorBuildSettings.scenes = System.Array.ConvertAll(
@@ -531,7 +542,10 @@ namespace PortBuild
                 locationPathName = outPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.Development,
+                // PORT_RELEASE=1 — сборка без Development (без профайлера/скрипт-дебага).
+                options = Environment.GetEnvironmentVariable("PORT_RELEASE") == "1"
+                    ? BuildOptions.None
+                    : BuildOptions.Development,
             };
 
             BuildReport report = BuildPipeline.BuildPlayer(options);

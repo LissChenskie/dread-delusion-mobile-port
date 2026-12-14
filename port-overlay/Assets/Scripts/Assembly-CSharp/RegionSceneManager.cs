@@ -28,20 +28,27 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 
 		private AsyncOperation op;
 
-		public void Load()
+		// Возвращает true, если действительно начата загрузка (для OnRegionChanged).
+		public bool Load()
 		{
+			// AUDIT-019: запрос на загрузку гасится, когда регион уже загружен/грузится (раньше флаг висел
+			// вечно и ProcessPending дёргал Load()+OnRegionChanged каждый кадр).
 			if (state == RegionLoadingState.Loaded || state == RegionLoadingState.Loading)
 			{
-				// Иначе needsLoading залипает и ProcessPending спамит OnRegionChanged каждый кадр.
 				needsLoading = false;
-				return;
+				return false;
+			}
+			// Идёт выгрузка: общий op перезаписывать нельзя — повторим на следующем кадре.
+			if (state == RegionLoadingState.Unloading)
+			{
+				return false;
 			}
 			string sceneName = RegionSceneLoader.SceneFromMasterRegion(region);
 			if (string.IsNullOrEmpty(sceneName))
 			{
 				Debug.LogWarning($"[RegionMgr] no scene for region {region}");
 				needsLoading = false;
-				return;
+				return false;
 			}
 			state = RegionLoadingState.Loading;
 			needsLoading = false;
@@ -50,17 +57,24 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 			if (op == null)
 			{
 				state = RegionLoadingState.Unloaded;
-				return;
+				return false;
 			}
 			op.completed += _ => SceneLoaded(SceneManager.GetSceneByName(sceneName), LoadSceneMode.Additive);
+			return true;
 		}
 
-		public void Unload()
+		public bool Unload()
 		{
+			// AUDIT-019: запрос на выгрузку во время загрузки раньше терялся (регион оставался загруженным
+			// навсегда). Теперь флаг сохраняется и выгрузка выполнится, когда загрузка завершится.
+			if (state == RegionLoadingState.Loading)
+			{
+				return false;
+			}
 			if (state != RegionLoadingState.Loaded)
 			{
 				needsUnloading = false;
-				return;
+				return false;
 			}
 			state = RegionLoadingState.Unloading;
 			needsUnloading = false;
@@ -74,7 +88,9 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 			{
 				// AUDIT-019: без этого регион навсегда залипал в Unloading.
 				state = RegionLoadingState.Unloaded;
+				return false;
 			}
+			return true;
 		}
 
 		private void SceneUnloaded(Scene s)
@@ -155,14 +171,21 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 	public void ResetRegions()
 	{
 		EnsureRegions();
+		// AUDIT-019: регионы в процессе загрузки/выгрузки не забываем (иначе сцена остаётся в памяти
+		// без владельца): для Loading ставим отложенную выгрузку, завершённые удаляем из списка.
 		foreach (var r in regions)
 		{
+			r.needsLoading = false;
 			if (r.state == RegionLoadingState.Loaded)
 			{
 				r.Unload();
 			}
+			else if (r.state == RegionLoadingState.Loading)
+			{
+				r.needsUnloading = true;
+			}
 		}
-		regions.Clear();
+		regions.RemoveAll(r => r.state == RegionLoadingState.Unloaded);
 	}
 
 	private void OnEnable()
@@ -245,13 +268,17 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 		{
 			if (r.needsLoading && IsLoadingAllowed(r.region))
 			{
-				r.Load();
-				OnRegionChanged();
+				if (r.Load())
+				{
+					OnRegionChanged();
+				}
 			}
 			else if (r.needsUnloading && allowUnloading)
 			{
-				r.Unload();
-				OnRegionChanged();
+				if (r.Unload())
+				{
+					OnRegionChanged();
+				}
 			}
 		}
 	}

@@ -46,6 +46,9 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 
 	public Events.EventSceneSwitch OnSceneSwitch;
 
+	// Последняя Single-загрузка: фейд-ин должен дождаться её окончания (AUDIT-018).
+	private AsyncOperation lastSingleLoad;
+
 	public CreditScreenOption creditScreenOption;
 
 	public override void Init()
@@ -100,7 +103,30 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 	private IEnumerator FadeAndSwitchScenes(string sceneName)
 	{
 		yield return Fade(1f, FadeDuration());
+		lastSingleLoad = null;
 		LoadSceneAndSetActive(sceneName);
+		// Раньше фейд-ин стартовал сразу, пока сцена ещё грузилась (мигание старой сцены). Ждём с таймаутом.
+		float waited = 0f;
+		while (lastSingleLoad != null && !lastSingleLoad.isDone && waited < 60f)
+		{
+			waited += Time.unscaledDeltaTime;
+			yield return null;
+		}
+		if (waited >= 60f)
+		{
+			Debug.LogWarning($"[SceneControl] load of '{sceneName}' did not finish in 60s, fading in anyway");
+		}
+		try
+		{
+			if (OnSceneSwitch != null)
+			{
+				OnSceneSwitch.Invoke(sceneName);
+			}
+		}
+		catch (System.Exception ex)
+		{
+			Debug.LogException(ex);
+		}
 		yield return AfterLoadAndFade();
 	}
 
@@ -110,6 +136,7 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 		currentSceneName = levelName;
 		Debug.Log($"[SceneControl] LoadSceneAndSetActive '{levelName}'");
 		var op = SceneManager.LoadSceneAsync(levelName, LoadSceneMode.Single);
+		lastSingleLoad = op;
 		if (op != null)
 		{
 			_loadOperations.Add(op);

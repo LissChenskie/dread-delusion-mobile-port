@@ -40,6 +40,9 @@ jobs:
       - name: Checkout repo (код, overlay, workflow)
         uses: actions/checkout@v4
 
+      - name: Overlay CI-скрипты — unit-тесты (секунды, до 30-минутной Unity-сборки)
+        run: python3 -m unittest discover -s port-overlay/ci -p 'test_*.py' -v
+
       - name: Ignore generated project in git status (builder dirty-check)
         run: |
           printf "game-project/\n.release-assets/\n" >> .git/info/exclude

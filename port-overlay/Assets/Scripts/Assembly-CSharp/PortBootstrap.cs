@@ -50,6 +50,9 @@ public class PortBootstrap : MonoBehaviour
 	// Динамический калллинг: рендереры, выключенные нами (far) / включённые рядом (near).
 	private readonly System.Collections.Generic.HashSet<Renderer> cullFar = new System.Collections.Generic.HashSet<Renderer>();
 	private readonly System.Collections.Generic.HashSet<Renderer> cullNear = new System.Collections.Generic.HashSet<Renderer>();
+	// Переиспользуемые буферы PeriodicCull: без аллокаций списков каждые 2 с.
+	private readonly System.Collections.Generic.List<Renderer> cullScratchNear = new System.Collections.Generic.List<Renderer>();
+	private readonly System.Collections.Generic.List<Renderer> cullScratchFar = new System.Collections.Generic.List<Renderer>();
 	private float lastCull;
 	private float lastStream;
 	private bool streamInitDone;
@@ -630,7 +633,8 @@ public class PortBootstrap : MonoBehaviour
 		}
 		Vector3 pp = pm.transform.position;
 		// Far -> near: включить ближние.
-		var toNear = new System.Collections.Generic.List<Renderer>();
+		var toNear = cullScratchNear;
+		toNear.Clear();
 		foreach (var r in cullFar)
 		{
 			if (r == null)
@@ -651,7 +655,8 @@ public class PortBootstrap : MonoBehaviour
 			cullFar.Remove(r);
 		}
 		// Near -> far: выключить уехавшие.
-		var toFar = new System.Collections.Generic.List<Renderer>();
+		var toFar = cullScratchFar;
+		toFar.Clear();
 		foreach (var r in cullNear)
 		{
 			if (r == null)
@@ -864,7 +869,15 @@ public static class PortTouchUI
 		var esGo = new GameObject("PortEventSystem");
 		UnityEngine.Object.DontDestroyOnLoad(esGo);
 		esGo.AddComponent<EventSystem>();
+		// AUDIT-010: StandaloneInputModule читает legacy UnityEngine.Input и бросает исключение каждый кадр,
+		// если в плеере активен только новый Input System. Модуль выбираем по тому бэкенду, с которым
+		// реально собран плеер (те же define'ы определяют, доступен ли Input в рантайме).
+#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+		var uiModule = esGo.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+		uiModule.AssignDefaultActions();
+#else
 		esGo.AddComponent<StandaloneInputModule>();
+#endif
 
 		var canvasGo = new GameObject("PortTouchUI", typeof(RectTransform));
 		UnityEngine.Object.DontDestroyOnLoad(canvasGo);
@@ -878,22 +891,41 @@ public static class PortTouchUI
 		scaler.matchWidthOrHeight = 1f;
 		canvasGo.AddComponent<GraphicRaycaster>();
 
+		// AUDIT: вырезы/скруглённые углы — всё управление внутри Screen.safeArea.
+		var safeGo = new GameObject("SafeArea", typeof(RectTransform));
+		var safeRt = (RectTransform)safeGo.transform;
+		safeRt.SetParent(canvasGo.transform, false);
+		Rect sa = Screen.safeArea;
+		if (Screen.width > 0 && Screen.height > 0 && sa.width > 0f && sa.height > 0f)
+		{
+			safeRt.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
+			safeRt.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
+		}
+		else
+		{
+			safeRt.anchorMin = Vector2.zero;
+			safeRt.anchorMax = Vector2.one;
+		}
+		safeRt.offsetMin = Vector2.zero;
+		safeRt.offsetMax = Vector2.zero;
+		Transform uiRoot = safeRt;
+
 		// Динамические джойстики: появляются под пальцем в своей половине экрана.
-		MakeDynamicJoystick(canvasGo.transform, "MoveStick",
+		MakeDynamicJoystick(uiRoot, "MoveStick",
 			new Vector2(0f, 0f), new Vector2(0.45f, 1f),
 			"Horizontal", "Vertical", new Color(0.22f, 0.22f, 0.22f, 0.85f));
-		MakeDynamicJoystick(canvasGo.transform, "LookStick",
+		MakeDynamicJoystick(uiRoot, "LookStick",
 			new Vector2(0.55f, 0f), new Vector2(1f, 1f),
 			"LookX", "LookY", new Color(0.12f, 0.22f, 0.32f, 0.85f));
 
 		// Кнопки действий справа внизу.
-		MakeButton(canvasGo.transform, "Jump", new Vector2(-170f, 190f), 150f, new Color(0.3f, 0.9f, 0.4f, 0.9f), "Jump");
-		MakeButton(canvasGo.transform, "Attack", new Vector2(-400f, 360f), 120f, new Color(0.95f, 0.35f, 0.3f, 0.9f), "Attack");
-		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 420f), 120f, new Color(0.3f, 0.6f, 0.95f, 0.9f), "Interact");
-		MakeButton(canvasGo.transform, "Crouch", new Vector2(-440f, 170f), 110f, new Color(0.95f, 0.85f, 0.3f, 0.9f), "Crouch");
+		MakeButton(uiRoot, "Jump", new Vector2(-170f, 190f), 150f, new Color(0.3f, 0.9f, 0.4f, 0.9f), "Jump");
+		MakeButton(uiRoot, "Attack", new Vector2(-400f, 360f), 120f, new Color(0.95f, 0.35f, 0.3f, 0.9f), "Attack");
+		MakeButton(uiRoot, "Interact", new Vector2(-170f, 420f), 120f, new Color(0.3f, 0.6f, 0.95f, 0.9f), "Interact");
+		MakeButton(uiRoot, "Crouch", new Vector2(-440f, 170f), 110f, new Color(0.95f, 0.85f, 0.3f, 0.9f), "Crouch");
 		// AUDIT-017: Sprint/Dodge читает PlayerMove, кнопок не было.
-		MakeButton(canvasGo.transform, "Sprint", new Vector2(-660f, 190f), 110f, new Color(0.9f, 0.9f, 0.3f, 0.9f), "Sprint");
-		MakeButton(canvasGo.transform, "Dodge", new Vector2(-620f, 430f), 120f, new Color(0.7f, 0.4f, 0.95f, 0.9f), "Dodge");
+		MakeButton(uiRoot, "Sprint", new Vector2(-660f, 190f), 110f, new Color(0.9f, 0.9f, 0.3f, 0.9f), "Sprint");
+		MakeButton(uiRoot, "Dodge", new Vector2(-620f, 430f), 120f, new Color(0.7f, 0.4f, 0.95f, 0.9f), "Dodge");
 
 		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
 	}

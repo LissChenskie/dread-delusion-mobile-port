@@ -31,6 +31,8 @@ public class PlayerLook : MonoBehaviour
 	private bool crouching;
 	private Vector3 lastMousePos;
 
+	private Coroutine crouchCamRoutine;
+
 	private void Awake()
 	{
 		if (playerBody == null)
@@ -50,10 +52,19 @@ public class PlayerLook : MonoBehaviour
 	public void Crouch()
 	{
 		crouching = !crouching;
-		if (!isCrouchCamMoving)
+		// AUDIT-015: повторное переключение перезапускает анимацию от текущей позиции (раньше камера
+		// доезжала к устаревшей цели и расходилась с состоянием приседа).
+		if (crouchCamRoutine != null)
 		{
-			StartCoroutine(CrouchCamTimer());
+			StopCoroutine(crouchCamRoutine);
 		}
+		crouchCamRoutine = StartCoroutine(CrouchCamTimer());
+	}
+
+	private void OnDisable()
+	{
+		isCrouchCamMoving = false;
+		crouchCamRoutine = null;
 	}
 
 	private void Update()
@@ -83,18 +94,25 @@ public class PlayerLook : MonoBehaviour
 	{
 		isCrouchCamMoving = true;
 		Transform target = crouching ? crouchPos : defaultPos;
-		Vector3 from = transform.position;
+		Transform parent = transform.parent;
+		// Работаем в локальных координатах родителя: цель едет вместе с игроком, мировой lerp от
+		// зафиксированных точек отрывал камеру от тела при ходьбе во время приседа.
+		Vector3 from = transform.localPosition;
 		float t = 0f;
 		float speed = crouchCamMoveSpeed > 0f ? crouchCamMoveSpeed : 2f;
 		while (t < 1f)
 		{
 			t += Time.deltaTime * speed;
-			// AUDIT-015: цель пересчитываем каждый кадр — игрок может двигаться во время анимации.
-			Vector3 to = target != null ? target.position : from;
-			transform.position = Vector3.Lerp(from, to, Mathf.Clamp01(t));
+			Vector3 to = from;
+			if (target != null)
+			{
+				to = parent != null ? parent.InverseTransformPoint(target.position) : target.position;
+			}
+			transform.localPosition = Vector3.Lerp(from, to, Mathf.Clamp01(t));
 			yield return null;
 		}
 		isCrouchCamMoving = false;
+		crouchCamRoutine = null;
 	}
 
 	public void SnapLookInstant(Transform lookPos)
@@ -130,7 +148,19 @@ public class PlayerLook : MonoBehaviour
 
 	private void ForcedLook()
 	{
-		if (forcedTarget != null)
+		if (forcedTarget == null)
+		{
+			return;
+		}
+		// AUDIT-016: forcedLookSpeed раньше игнорировался (мгновенный поворот). Единицы скорости в дампе
+		// неизвестны — трактуем как коэффициент сглаживания в секунду; 0 = мгновенно (прежнее поведение).
+		Vector3 toTarget = forcedTarget.position - transform.position;
+		if (forcedLookSpeed > 0f && toTarget.sqrMagnitude > 0.0001f)
+		{
+			Quaternion want = Quaternion.LookRotation(toTarget);
+			transform.rotation = Quaternion.Slerp(transform.rotation, want, Mathf.Clamp01(forcedLookSpeed * Time.deltaTime));
+		}
+		else
 		{
 			transform.LookAt(forcedTarget.position);
 		}
@@ -177,8 +207,21 @@ public class PlayerLook : MonoBehaviour
 
 	public void ExitForcedLook()
 	{
+		bool wasForced = isForcedLook;
 		isForcedLook = false;
 		forcedTarget = null;
+		if (wasForced)
+		{
+			// Переносим текущий взгляд в yaw тела и pitch камеры, иначе LookCalculate вернёт камеру на старый питч.
+			Vector3 e = transform.eulerAngles;
+			float pitch = e.x > 180f ? e.x - 360f : e.x;
+			if (playerBody != null && playerBody != transform)
+			{
+				playerBody.rotation = Quaternion.Euler(0f, e.y, 0f);
+			}
+			xRotation = Mathf.Clamp(pitch, -85f, 85f);
+			transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
+		}
 	}
 
 	private void LookCalculate()

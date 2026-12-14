@@ -73,6 +73,19 @@ public class PlayerMove : MonoBehaviour
 
 	private int playerLayerMask;
 
+	// AUDIT-014: кувырок растягивается на несколько кадров и имеет перезарядку.
+	private const float dodgeDuration = 0.15f;
+
+	private const float dodgeCooldown = 0.6f;
+
+	private float dodgeTimer;
+
+	private float dodgeCooldownTimer;
+
+	private Vector3 dodgeDirection;
+
+	private static readonly Collider[] headroomBuffer = new Collider[8];
+
 	private float vertInput;
 
 	private float horizInput;
@@ -261,6 +274,7 @@ public class PlayerMove : MonoBehaviour
 		CheckIsMoving();
 		Sprint();
 		MoveCalculation();
+		UpdateDodge();
 		// AUDIT-012: freezeMovement раньше обнулял только оси — прыжок/присед/додж работали.
 		if (freezeMovement)
 		{
@@ -288,13 +302,18 @@ public class PlayerMove : MonoBehaviour
 
 	public void Crouch()
 	{
+		// Встать можно только если над головой свободно (иначе капсула окажется в геометрии).
+		if (isCrouched && !HeadroomIsClear())
+		{
+			return;
+		}
 		isCrouched = !isCrouched;
 		if (controller != null && controllerHeight > 0f)
 		{
-			// AUDIT-013: без пересчёта center капсула приседа «подпрыгивает» (низ уходит от земли).
 			float newHeight = isCrouched ? controllerHeight * 0.6f : controllerHeight;
+			// Ноги остаются на месте: центр смещается вместе с изменением высоты.
 			controller.height = newHeight;
-			controller.center = controllerCentre + Vector3.down * ((controllerHeight - newHeight) * 0.5f);
+			controller.center = new Vector3(controllerCentre.x, controllerCentre.y - (controllerHeight - newHeight) * 0.5f, controllerCentre.z);
 		}
 		if (playerLook != null)
 		{
@@ -317,6 +336,24 @@ public class PlayerMove : MonoBehaviour
 
 	private bool HeadroomIsClear()
 	{
+		if (controller == null || controllerHeight <= 0f)
+		{
+			return true;
+		}
+		float radius = Mathf.Max(0.05f, controller.radius * 0.95f);
+		Vector3 feet = transform.position + controllerCentre - Vector3.up * (controllerHeight * 0.5f);
+		// Проверяем только добавочный объём над текущей (присевшей) капсулой, чтобы не цеплять пол и склоны.
+		Vector3 bottom = feet + Vector3.up * controller.height;
+		Vector3 top = feet + Vector3.up * Mathf.Max(controller.height, controllerHeight - radius);
+		int n = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, headroomBuffer, ~0, QueryTriggerInteraction.Ignore);
+		for (int i = 0; i < n; i++)
+		{
+			Collider c = headroomBuffer[i];
+			if (c != null && c != controller && !c.transform.IsChildOf(transform))
+			{
+				return false;
+			}
+		}
 		return true;
 	}
 
@@ -329,15 +366,37 @@ public class PlayerMove : MonoBehaviour
 
 	private void Sprint()
 	{
-		isSprinting = SimpleInput.GetButton("Sprint") || (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed);
+		isSprinting = !freezeMovement && (SimpleInput.GetButton("Sprint") || (Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed));
 	}
 
 	private void Dodge()
 	{
-		if (controller != null)
+		if (controller == null || dodgeCooldownTimer > 0f || dodgeTimer > 0f)
 		{
-			controller.Move(transform.forward * (dodgeForce > 0f ? dodgeForce : 4f) * 0.2f);
+			return;
 		}
+		// Направление по вводу; без ввода — вперёд. Дальность прежняя (dodgeForce * 0.2), но не за один кадр.
+		Vector3 dir = transform.right * horizInput + transform.forward * vertInput;
+		dir.y = 0f;
+		dodgeDirection = dir.sqrMagnitude > 0.0001f ? dir.normalized : transform.forward;
+		dodgeTimer = dodgeDuration;
+		dodgeCooldownTimer = dodgeCooldown;
+	}
+
+	private void UpdateDodge()
+	{
+		if (dodgeCooldownTimer > 0f)
+		{
+			dodgeCooldownTimer -= Time.deltaTime;
+		}
+		if (dodgeTimer <= 0f || controller == null)
+		{
+			return;
+		}
+		float total = (dodgeForce > 0f ? dodgeForce : 4f) * 0.2f;
+		float step = Mathf.Min(Time.deltaTime, dodgeTimer);
+		controller.Move(dodgeDirection * (total * step / dodgeDuration));
+		dodgeTimer -= step;
 	}
 
 	public float SpeedCalculation()
