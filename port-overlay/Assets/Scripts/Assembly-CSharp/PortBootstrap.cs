@@ -132,10 +132,7 @@ public class PortBootstrap : MonoBehaviour
 			{
 				if (v.enabled) { v.enabled = false; pp++; }
 			}
-			foreach (var v2 in FindObjectsOfType<UnityEngine.Rendering.Volume>(true))
-			{
-				if (v2.enabled) { v2.enabled = false; pp++; }
-			}
+			// URP Volume не трогаем (амбиент сцены), глушим только legacy PostProcessVolume.
 			Debug.Log($"[PortBoot] Boot post-processing disabled on {pp} components");
 		}
 		catch (Exception ex)
@@ -187,6 +184,43 @@ public class PortBootstrap : MonoBehaviour
 				cam.enabled = false;
 				Debug.Log($"[PortBoot] disabled camera: {path}");
 			}
+		}
+		// Диагностика чёрного кадра: состояние камеры игрока, свет, фейдер.
+		try
+		{
+			var pmCam = PlayerMove.instance;
+			if (pmCam != null)
+			{
+				var parts = pmCam.GetComponentsInChildren<Camera>(true);
+				foreach (var c in parts)
+				{
+					if (c.gameObject.name == "PlayerCamera")
+					{
+						Debug.Log($"[PortBoot] CAMERA en={c.enabled} depth={c.depth} near={c.nearClipPlane} far={c.farClipPlane} clear={c.clearFlags} bg={c.backgroundColor} mask={c.cullingMask} rect={c.rect} euler={c.transform.eulerAngles} pos={c.transform.position}");
+					}
+				}
+			}
+			int lights = 0;
+			foreach (var l in FindObjectsOfType<Light>(true))
+			{
+				if (l.enabled) lights++;
+			}
+			Debug.Log($"[PortBoot] enabled Lights in Main: {lights}");
+			var scDiag = DelusionSceneControl.Instance;
+			if (scDiag != null && scDiag.faderCanvasGroup != null)
+			{
+				Debug.Log($"[PortBoot] fader alpha BEFORE={scDiag.faderCanvasGroup.alpha} active={scDiag.faderCanvasGroup.gameObject.activeInHierarchy}");
+				scDiag.faderCanvasGroup.alpha = 0f;
+				Debug.Log("[PortBoot] fader alpha forced to 0");
+			}
+			else
+			{
+				Debug.Log("[PortBoot] faderCanvasGroup is null/destroyed");
+			}
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[PortBoot] camera diag failed: {ex.Message}");
 		}
 		// Main-сцена содержит ВЕСЬ мир ([DELUSION WORLD] со всеми регионами) —
 		// дальние регионы не рендерим (FPS 3-9 на A51), оставляем окрестность спауна.
@@ -251,13 +285,17 @@ public class PortBootstrap : MonoBehaviour
 						continue;
 					}
 					float d = Vector3.Distance(r.bounds.ClosestPoint(pmCull.transform.position), pmCull.transform.position);
-					if (d > 120f)
+					if (d > 250f)
 					{
 						r.enabled = false;
 						rcull++;
 					}
 					else
 					{
+						if (rkeep < 10)
+						{
+							Debug.Log($"[PortBoot] cull-keep sample '{r.gameObject.name}' dist={d:F0}");
+						}
 						rkeep++;
 					}
 				}
@@ -289,15 +327,8 @@ public class PortBootstrap : MonoBehaviour
 					pp++;
 				}
 			}
-			foreach (var v2 in FindObjectsOfType<UnityEngine.Rendering.Volume>(true))
-			{
-				if (v2.enabled)
-				{
-					v2.enabled = false;
-					pp++;
-				}
-			}
-			Debug.Log($"[PortBoot] post-processing disabled on {pp} components");
+			// URP Volume НЕ глушим: там может жить амбиентный свет сцены (batch6: мир стал чёрным).
+			Debug.Log($"[PortBoot] post-processing disabled on {pp} components (URP Volume kept)");
 		}
 		catch (Exception ex)
 		{
@@ -338,7 +369,7 @@ public class PortBootstrap : MonoBehaviour
 						continue;
 					}
 					float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
-					if (d > 120f)
+					if (d > 250f)
 					{
 						r.enabled = false;
 						rcull++;
