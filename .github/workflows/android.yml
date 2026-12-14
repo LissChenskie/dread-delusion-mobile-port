@@ -13,6 +13,11 @@ on:
       - ".github/workflows/android.yml"
       - "port-overlay/**"
 
+# AUDIT-026: параллельные сборки одного коммита не нужны — новая отменяет старую.
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
 jobs:
   build-android:
     name: Build Android APK
@@ -78,13 +83,15 @@ jobs:
         run: |
           python3 port-overlay/ci/remap_guids.py game-project port-overlay/ci/dll-map.json port-overlay/ci/package-map.json
 
+      # AUDIT-026: статический ключ immutable — Library никогда не обновлялся.
+      # Ключ ротируем хешем манифеста пакетов оверлея.
       - name: Restore Unity Library cache
         uses: actions/cache@v4
         with:
           path: game-project/Library
-          key: unity-library-v2
+          key: unity-library-v3-${{ hashFiles('port-overlay/Packages/manifest.json') }}
           restore-keys: |
-            unity-library-v2-
+            unity-library-v3-
 
       # game-ci/unity-builder v4 (активация CLI работает).
       # Корень прошлых падений был НЕ в builder: zip базы был создан .NET на Windows

@@ -301,11 +301,17 @@ namespace PortBuild
                     // AUDIT-024: m_MSAA=0 недопустим (1=None) — значение ассета не трогаем.
                 }
 
-                // Аудит чёрного кадра: пайплайн может не подхватиться из экспортированных настроек —
-                // назначаем DreadPipeline явно в GraphicsSettings и в уровни качества.
+                // Аудит чёрного кадра (batch11): renderer-data оригинала ссылается на dummy-шейдеры
+                // blit/copyDepth из экспорта AssetRipper — финальный блит URP может быть чёрным.
+                // Создаём чистый пайплайн из настоящих пакетных шейдеров; при ошибке — фолбэк на DreadPipeline.
                 try
                 {
-                    var pipeObj = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>("Assets/MonoBehaviour/DreadPipeline.asset");
+                    var pipeObj = CreateCleanPipeline();
+                    if (pipeObj == null)
+                    {
+                        pipeObj = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>("Assets/MonoBehaviour/DreadPipeline.asset");
+                        Debug.LogWarning("[PortBuild] clean pipeline creation failed, falling back to DreadPipeline");
+                    }
                     Debug.Log($"[PortBuild] DreadPipeline render asset: {(pipeObj != null ? pipeObj.GetType().FullName : "NULL")}");
                     if (pipeObj != null)
                     {
@@ -377,6 +383,101 @@ namespace PortBuild
                 throw new Exception($"Android build failed: {report.summary.result}, errors={report.summary.totalErrors}");
             }
             Debug.Log($"[PortBuild] APK written: {outPath}");
+        }
+
+        // Чистый URP-пайплайн из пакетных шейдеров (без dummy-шейдеров экспорта).
+        private static UnityEngine.Rendering.RenderPipelineAsset CreateCleanPipeline()
+        {
+            try
+            {
+                string dir = Path.Combine(Application.dataPath, "PortBuild");
+                Directory.CreateDirectory(dir);
+                string rendererPath = "Assets/PortBuild/PortRenderer.asset";
+                string pipelinePath = "Assets/PortBuild/PortPipeline.asset";
+                var rendererData = ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.UniversalRendererData>();
+                if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(rendererPath) == null)
+                {
+                    AssetDatabase.CreateAsset(rendererData, rendererPath);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(rendererData);
+                    rendererData = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>(rendererPath);
+                }
+                var pipe = ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>();
+                if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(pipelinePath) == null)
+                {
+                    AssetDatabase.CreateAsset(pipe, pipelinePath);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(pipe);
+                    pipe = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>(pipelinePath);
+                }
+                if (rendererData == null || pipe == null)
+                {
+                    Debug.LogWarning("[PortBuild] clean pipeline: asset creation returned null");
+                    return null;
+                }
+                // Явно назначаем пакетные шейдеры рендерера (поля shaders.* из оригинального renderer-data).
+                var rso = new SerializedObject(rendererData);
+                var shadersProp = rso.FindProperty("shaders");
+                if (shadersProp != null)
+                {
+                    var map = new[]
+                    {
+                        Tuple.Create("blitPS", "Hidden/Universal Render Pipeline/Blit"),
+                        Tuple.Create("copyDepthPS", "Hidden/Universal Render Pipeline/CopyDepth"),
+                        Tuple.Create("samplingPS", "Hidden/Universal Render Pipeline/Sampling"),
+                        Tuple.Create("stencilDeferredPS", "Hidden/Universal Render Pipeline/StencilDeferred"),
+                        Tuple.Create("fallbackErrorPS", "Hidden/Universal Render Pipeline/FallbackError"),
+                        Tuple.Create("fallbackLoadingPS", "Hidden/Universal Render Pipeline/FallbackLoading"),
+                        Tuple.Create("materialErrorPS", "Hidden/Universal Render Pipeline/MaterialError"),
+                        Tuple.Create("coreBlitPS", "Hidden/Universal Render Pipeline/CoreBlit"),
+                        Tuple.Create("coreBlitColorAndDepthPS", "Hidden/Universal Render Pipeline/CoreBlitColorAndDepth"),
+                        Tuple.Create("blitHDROverlay", "Hidden/Universal Render Pipeline/BlitHDR"),
+                        Tuple.Create("cameraMotionVector", "Hidden/Universal Render Pipeline/CameraMotionVector"),
+                        Tuple.Create("objectMotionVector", "Hidden/Universal Render Pipeline/ObjectMotionVector"),
+                        Tuple.Create("dataDrivenLensFlare", "Hidden/Universal Render Pipeline/DataDrivenLensFlare")
+                    };
+                    foreach (var pair in map)
+                    {
+                        var fp = shadersProp.FindPropertyRelative(pair.Item1);
+                        var sh = Shader.Find(pair.Item2);
+                        if (fp != null && sh != null)
+                        {
+                            fp.objectReferenceValue = sh;
+                        }
+                        else
+                        {
+                            Debug.LogWarning($"[PortBuild] clean renderer shader {pair.Item1} not found by name '{pair.Item2}'");
+                        }
+                    }
+                    rso.ApplyModifiedProperties();
+                }
+                var so = new SerializedObject(pipe);
+                var list = so.FindProperty("m_RendererDataList");
+                if (list != null)
+                {
+                    list.arraySize = 1;
+                    list.GetArrayElementAtIndex(0).objectReferenceValue = rendererData;
+                }
+                var defIdx = so.FindProperty("m_DefaultRendererIndex");
+                if (defIdx != null) defIdx.intValue = 0;
+                var rs = so.FindProperty("m_RenderScale");
+                if (rs != null) rs.floatValue = 0.55f;
+                so.ApplyModifiedProperties();
+                EditorUtility.SetDirty(pipe);
+                EditorUtility.SetDirty(rendererData);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[PortBuild] clean pipeline created: Assets/PortBuild/PortPipeline.asset");
+                return pipe;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[PortBuild] clean pipeline creation failed: {ex.Message}");
+                return null;
+            }
         }
     }
 }

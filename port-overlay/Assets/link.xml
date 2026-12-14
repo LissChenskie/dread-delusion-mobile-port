@@ -6,4 +6,13 @@
   <assembly fullname="Assembly-CSharp-firstpass" preserve="all" />
   <assembly fullname="XNode" preserve="all" />
   <assembly fullname="Unity.TextMeshPro" preserve="all" />
+  <!-- Аудит: 88 missing-script в плеере при чистом редакторе — типы, достижимые только
+       из ассетов (renderer data/features, volume profiles, Cinemachine), стриппинг Medium мог их снести. -->
+  <assembly fullname="Unity.RenderPipelines.Universal.Runtime" preserve="all" />
+  <assembly fullname="Unity.RenderPipelines.Core.Runtime" preserve="all" />
+  <assembly fullname="Unity.Postprocessing.Runtime" preserve="all" />
+  <assembly fullname="Cinemachine" preserve="all" />
+  <assembly fullname="Unity.InputSystem" preserve="all" />
+  <assembly fullname="Unity.Timeline" preserve="all" />
+  <assembly fullname="Unity.Mathematics" preserve="all" />
 </linker>
