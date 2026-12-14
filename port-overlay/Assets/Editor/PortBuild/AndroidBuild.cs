@@ -286,6 +286,59 @@ namespace PortBuild
                 }
                 Debug.Log($"[PortBuild] materials retargeted to URP: {fixedCount}, skipped: {skipped}");
 
+                // Аудит чёрного кадра (подтверждено): шейдеры renderer-data оригинала —
+                // DummyShaderTextExporter-заглушки AssetRipper (Assets/Shader/*). Финальный
+                // CoreBlit URP таким шейдером даёт чёрный экран при живом рендере в RT.
+                // Заменяем каждый dummy-шейдер настоящим пакетным по имени шейдера.
+                try
+                {
+                    foreach (var rguid in AssetDatabase.FindAssets("t:UniversalRendererData"))
+                    {
+                        var rpath = AssetDatabase.GUIDToAssetPath(rguid);
+                        var rd = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>(rpath);
+                        if (rd == null) continue;
+                        var rso = new SerializedObject(rd);
+                        var shadersProp = rso.FindProperty("shaders");
+                        if (shadersProp == null) continue;
+                        int replaced = 0, unresolved = 0;
+                        var iter = shadersProp.GetIterator();
+                        bool more = iter.Next(true);
+                        while (more)
+                        {
+                            if (iter.propertyType == SerializedPropertyType.ObjectReference)
+                            {
+                                var sh = iter.objectReferenceValue as Shader;
+                                if (sh != null)
+                                {
+                                    string ap = AssetDatabase.GetAssetPath(sh);
+                                    if (ap != null && ap.StartsWith("Assets/Shader/"))
+                                    {
+                                        var real = Shader.Find(sh.name);
+                                        if (real != null && real != sh)
+                                        {
+                                            iter.objectReferenceValue = real;
+                                            replaced++;
+                                        }
+                                        else
+                                        {
+                                            unresolved++;
+                                            Debug.LogWarning($"[PortBuild] renderer shader '{sh.name}' ({ap}) not found in packages");
+                                        }
+                                    }
+                                }
+                            }
+                            more = iter.Next(false);
+                        }
+                        rso.ApplyModifiedProperties();
+                        Debug.Log($"[PortBuild] renderer-data {rpath}: dummy shaders replaced={replaced} unresolved={unresolved}");
+                    }
+                    AssetDatabase.SaveAssets();
+                }
+                catch (Exception exRd)
+                {
+                    Debug.LogWarning($"[PortBuild] renderer-data shader replace failed: {exRd.Message}");
+                }
+
                 var pipeAsset = AssetDatabase.LoadMainAssetAtPath("Assets/MonoBehaviour/DreadPipeline.asset");
                 Debug.Log($"[PortBuild] pipeline asset: {(pipeAsset != null ? pipeAsset.GetType().FullName : "NULL")} lit={(lit != null)} unlit={(unlit != null)}");
                 if (pipeAsset != null)
@@ -433,12 +486,12 @@ namespace PortBuild
                         Tuple.Create("fallbackErrorPS", "Hidden/Universal Render Pipeline/FallbackError"),
                         Tuple.Create("fallbackLoadingPS", "Hidden/Universal Render Pipeline/FallbackLoading"),
                         Tuple.Create("materialErrorPS", "Hidden/Universal Render Pipeline/MaterialError"),
-                        Tuple.Create("coreBlitPS", "Hidden/Universal Render Pipeline/CoreBlit"),
-                        Tuple.Create("coreBlitColorAndDepthPS", "Hidden/Universal Render Pipeline/CoreBlitColorAndDepth"),
-                        Tuple.Create("blitHDROverlay", "Hidden/Universal Render Pipeline/BlitHDR"),
-                        Tuple.Create("cameraMotionVector", "Hidden/Universal Render Pipeline/CameraMotionVector"),
-                        Tuple.Create("objectMotionVector", "Hidden/Universal Render Pipeline/ObjectMotionVector"),
-                        Tuple.Create("dataDrivenLensFlare", "Hidden/Universal Render Pipeline/DataDrivenLensFlare")
+                        Tuple.Create("coreBlitPS", "Hidden/Universal/CoreBlit"),
+                        Tuple.Create("coreBlitColorAndDepthPS", "Hidden/Universal/CoreBlitColorAndDepth"),
+                        Tuple.Create("blitHDROverlay", "Hidden/Universal/BlitHDROverlay"),
+                        Tuple.Create("cameraMotionVector", "Hidden/Universal Render Pipeline/CameraMotionVectors"),
+                        Tuple.Create("objectMotionVector", "Hidden/Universal Render Pipeline/ObjectMotionVectors"),
+                        Tuple.Create("dataDrivenLensFlare", "Hidden/Universal Render Pipeline/LensFlareDataDriven")
                     };
                     foreach (var pair in map)
                     {
