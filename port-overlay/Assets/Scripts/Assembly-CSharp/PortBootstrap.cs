@@ -782,11 +782,23 @@ public static class PortTouchUI
 		Debug.Log($"[PortBoot] sweep canvases found={all.Length}: {names}");
 		foreach (var c in all)
 		{
-			if (c != PortCanvas && IsBootCanvas(c))
+			if (c == PortCanvas)
+			{
+				continue;
+			}
+			if (IsBootCanvas(c))
 			{
 				// Destroy, а не disable: вложенные канвасы (overrideSorting) переживают disable родителя.
 				Debug.Log($"[PortBoot] destroying boot canvas '{c.gameObject.name}' sort={c.sortingOrder}");
 				UnityEngine.Object.Destroy(c.gameObject);
+			}
+			else if (c.gameObject.activeSelf)
+			{
+				// AUDIT-002 компромисс: игровой UI не уничтожаем, а глушим корень поддеревом
+				// (SetActive(false) гасит и вложенные override-канвасы). Когда GUI-логику портируют —
+				// этот свип убрать: канвасы "Canvas" в Main/REGION сейчас показывают OPTIONS/отладку.
+				Debug.Log($"[PortBoot] deactivating foreign canvas '{c.gameObject.name}' scene={c.gameObject.scene.name} sort={c.sortingOrder}");
+				c.gameObject.SetActive(false);
 			}
 		}
 		// AUDIT-002: раньше свип уничтожал ЛЮБЫЕ канвасы — теперь только Boot-меню по явному списку,
