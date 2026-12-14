@@ -330,6 +330,14 @@ public class PortBootstrap : MonoBehaviour
 				if (itemCam != null)
 				{
 					Debug.Log($"[PortBoot] ItemCamera rig BEFORE localPos={itemCam.localPosition} localRot={itemCam.localEulerAngles}");
+					// Диагностика иерархии рига: кто висит по центру кадра и с какими трансформами.
+					var rigLog = new System.Text.StringBuilder();
+					foreach (Transform child in itemCam)
+					{
+						rigLog.Append(child.name).Append(" pos=").Append(child.localPosition)
+							.Append(" rot=").Append(child.localEulerAngles).Append(" act=").Append(child.gameObject.activeInHierarchy).Append("; ");
+					}
+					Debug.Log($"[PortBoot] ItemCamera rig children: {rigLog}");
 					itemCam.localPosition += new Vector3(0.28f, -0.24f, 0.15f);
 					itemCam.Rotate(0f, 0f, -6f, Space.Self);
 					Debug.Log($"[PortBoot] ItemCamera rig AFTER localPos={itemCam.localPosition}");
