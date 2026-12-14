@@ -28,6 +28,10 @@ public class PortBootstrap : MonoBehaviour
 	private int framesSinceLog;
 	private float fpsTimer;
 
+	// Периодический свип канвасов разрешён только после Main: до этого он сносил
+	// LoadingCanvas с фейдером во время BootGame-перехода и убивал корутину загрузки.
+	public static bool MainReady;
+
 	private void Awake()
 	{
 		SceneManager.sceneLoaded += OnSceneLoaded;
@@ -43,7 +47,7 @@ public class PortBootstrap : MonoBehaviour
 	{
 		framesSinceLog++;
 		fpsTimer += Time.unscaledDeltaTime;
-		if (Time.time - lastSweep > 2f)
+		if (MainReady && Time.time - lastSweep > 2f)
 		{
 			lastSweep = Time.time;
 			PortTouchUI.SweepForeignCanvases();
@@ -119,6 +123,24 @@ public class PortBootstrap : MonoBehaviour
 		{
 			Debug.Log($"[PortBoot] disabling settings root '{settings.gameObject.name}'");
 			settings.gameObject.SetActive(false);
+		}
+		// Постобработка Boot-сцены спамит NRE в PostProcessVolume.Update каждый кадр — глушим сразу.
+		try
+		{
+			int pp = 0;
+			foreach (var v in FindObjectsOfType<UnityEngine.Rendering.PostProcessing.PostProcessVolume>(true))
+			{
+				if (v.enabled) { v.enabled = false; pp++; }
+			}
+			foreach (var v2 in FindObjectsOfType<UnityEngine.Rendering.Volume>(true))
+			{
+				if (v2.enabled) { v2.enabled = false; pp++; }
+			}
+			Debug.Log($"[PortBoot] Boot post-processing disabled on {pp} components");
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[PortBoot] Boot post disable failed: {ex.Message}");
 		}
 		// Вложенный канвас OptionsRoot переживает отключение родительских канвасов — вырубаем по имени.
 		foreach (var tr in FindObjectsOfType<Transform>(true))
@@ -282,6 +304,7 @@ public class PortBootstrap : MonoBehaviour
 			Debug.LogWarning($"[PortBoot] post disable failed: {ex.Message}");
 		}
 		PortTouchUI.Create();
+		MainReady = true;
 		var rsm = RegionSceneManager.Instance;
 		if (rsm == null)
 		{

@@ -140,10 +140,31 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 		while (t < 1f)
 		{
 			t += Time.unscaledDeltaTime / dur;
-			faderCanvasGroup.alpha = Mathf.Lerp(start, finalAlpha, Mathf.Clamp01(t));
+			// Фейдер может быть уничтожен свипом канвасов — не даём корутине загрузки умереть.
+			if (faderCanvasGroup == null)
+			{
+				break;
+			}
+			try
+			{
+				faderCanvasGroup.alpha = Mathf.Lerp(start, finalAlpha, Mathf.Clamp01(t));
+			}
+			catch (MissingReferenceException)
+			{
+				break;
+			}
 			yield return null;
 		}
-		faderCanvasGroup.alpha = finalAlpha;
+		if (faderCanvasGroup != null)
+		{
+			try
+			{
+				faderCanvasGroup.alpha = finalAlpha;
+			}
+			catch (MissingReferenceException)
+			{
+			}
+		}
 		isFading = false;
 	}
 
