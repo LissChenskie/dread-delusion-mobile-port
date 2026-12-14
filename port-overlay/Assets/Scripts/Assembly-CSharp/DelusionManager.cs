@@ -233,8 +233,6 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	[CompilerGenerated]
 	private static Action m_PlayerRepositionCompleted;
 
-	private GameState currentGameState = GameState.PREGAME;
-
 	public GameState CurrentGameState
 	{
 		get
