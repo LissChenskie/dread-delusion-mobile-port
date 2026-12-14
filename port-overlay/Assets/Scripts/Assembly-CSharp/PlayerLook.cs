@@ -84,12 +84,13 @@ public class PlayerLook : MonoBehaviour
 		isCrouchCamMoving = true;
 		Transform target = crouching ? crouchPos : defaultPos;
 		Vector3 from = transform.position;
-		Vector3 to = target != null ? target.position : from;
 		float t = 0f;
 		float speed = crouchCamMoveSpeed > 0f ? crouchCamMoveSpeed : 2f;
 		while (t < 1f)
 		{
 			t += Time.deltaTime * speed;
+			// AUDIT-015: цель пересчитываем каждый кадр — игрок может двигаться во время анимации.
+			Vector3 to = target != null ? target.position : from;
 			transform.position = Vector3.Lerp(from, to, Mathf.Clamp01(t));
 			yield return null;
 		}

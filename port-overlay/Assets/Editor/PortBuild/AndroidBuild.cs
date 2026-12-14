@@ -239,8 +239,26 @@ namespace PortBuild
                         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
                         if (mat == null) continue;
                         string shName = mat.shader != null ? mat.shader.name : "";
+                        // Скайбоксы: dummy-шейдер неба даёт чёрное небо — меняем на настоящий
+                        // одноимённый шейдер движка (Shader.Find находит встроенный/пакетный).
+                        if (shName.StartsWith("Skybox/"))
+                        {
+                            var realSky = FindRealShaderByName(shName);
+                            string skyPath = realSky != null ? AssetDatabase.GetAssetPath(realSky) : null;
+                            if (realSky != null && realSky != mat.shader && (skyPath == null || !skyPath.StartsWith("Assets/Shader/")))
+                            {
+                                mat.shader = realSky;
+                                EditorUtility.SetDirty(mat);
+                                fixedCount++;
+                            }
+                            else
+                            {
+                                skipped++;
+                            }
+                            continue;
+                        }
                         if (shName.StartsWith("Universal Render Pipeline/") || shName.StartsWith("Sprites/")
-                            || shName.StartsWith("Skybox/") || shName.StartsWith("UI/")
+                            || shName.StartsWith("UI/")
                             || shName.StartsWith("TextMeshPro/") || shName.StartsWith("Hidden/"))
                         {
                             skipped++;

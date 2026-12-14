@@ -82,6 +82,17 @@ public class PortBootstrap : MonoBehaviour
 		}
 	}
 
+	// AUDIT-008: жизненный цикл Android — при сворачивании сбрасываем залипшие стики,
+	// при возврате логируем (сейвы появятся с портом DelusionSave).
+	private void OnApplicationPause(bool paused)
+	{
+		Debug.Log($"[PortBoot] OnApplicationPause paused={paused}");
+		if (paused)
+		{
+			PortTouchUI.ResetSticksIfIdle();
+		}
+	}
+
 	private void Update()
 	{
 		framesSinceLog++;
@@ -312,10 +323,8 @@ public class PortBootstrap : MonoBehaviour
 						}
 						Debug.Log($"[PortBoot] CAMERA components: {compNames}");
 						Debug.Log($"[PortBoot] AMBIENT mode={RenderSettings.ambientMode} skyColor={RenderSettings.ambientSkyColor} equ={RenderSettings.ambientEquatorColor} gnd={RenderSettings.ambientGroundColor} intensity={RenderSettings.ambientIntensity}");
-						// Скайбокс может рендериться чёрным (битый материал) — форсим сплошной фон, геометрия поверх него видна в любом случае.
-						c.clearFlags = CameraClearFlags.SolidColor;
-						c.backgroundColor = new Color(0.35f, 0.5f, 0.7f, 1f);
-						Debug.Log("[PortBoot] CAMERA clear forced SolidColor (0.35,0.5,0.7)");
+						// Batch16: форсированный SolidColor снят (world рендерится, шейдеры неба
+						// заменяет AndroidBuild); оставляем исходный Skybox-clear камеры.
 					}
 				}
 			}
@@ -351,30 +360,15 @@ public class PortBootstrap : MonoBehaviour
 				}
 				Debug.Log($"[PortBoot] NEAR-REND shown={shown}");
 			}
-			// Аудит чёрного кадра: какой SRP активен в плеере + тест-куб (снять после фикса).
+			// Batch16: тест-куб снят (world рендерится с batch15), SRP-лог оставлен.
 			try
 			{
 				var srp = UnityEngine.Rendering.RenderPipelineManager.currentPipeline;
 				Debug.Log($"[PortBoot] SRP current={(srp != null ? srp.GetType().FullName : "BUILT-IN (null)")}");
-				var unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-				Debug.Log($"[PortBoot] URP Unlit shader found={(unlitShader != null)} supported={(unlitShader != null && unlitShader.isSupported)}");
-				if (pmCam != null && unlitShader != null)
-				{
-					var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-					cube.name = "PortTestCube";
-					var cubeMat = new Material(unlitShader);
-					cubeMat.color = Color.red;
-					if (cubeMat.HasProperty("_BaseColor")) cubeMat.SetColor("_BaseColor", Color.red);
-					cube.GetComponent<Renderer>().sharedMaterial = cubeMat;
-					var camT = pmCam.transform;
-					cube.transform.position = camT.position + camT.forward * 8f + Vector3.up * 1f;
-					cube.transform.localScale = Vector3.one * 2f;
-					Debug.Log($"[PortBoot] test cube placed at {cube.transform.position}");
-				}
 			}
 			catch (Exception exCube)
 			{
-				Debug.LogWarning($"[PortBoot] test cube failed: {exCube.Message}");
+				Debug.LogWarning($"[PortBoot] SRP log failed: {exCube.Message}");
 			}
 			var scDiag = DelusionSceneControl.Instance;
 			if (scDiag != null && scDiag.faderCanvasGroup != null)
