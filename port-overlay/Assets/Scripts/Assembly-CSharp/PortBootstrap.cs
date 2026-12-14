@@ -166,6 +166,12 @@ public class PortBootstrap : MonoBehaviour
 			{
 				if (v.enabled) { v.enabled = false; pp++; }
 			}
+			// Аудит чёрного кадра: legacy PostProcessLayer на камере при битом PostProcessManager
+			// (NRE-спам в логе) может затирать финальный кадр в чёрный — глушим слои везде.
+			foreach (var layer in FindObjectsOfType<UnityEngine.Rendering.PostProcessing.PostProcessLayer>(true))
+			{
+				if (layer.enabled) { layer.enabled = false; pp++; }
+			}
 			// URP Volume не трогаем (амбиент сцены), глушим только legacy PostProcessVolume.
 			Debug.Log($"[PortBoot] Boot post-processing disabled on {pp} components");
 		}
@@ -265,10 +271,36 @@ public class PortBootstrap : MonoBehaviour
 					string sn = m != null && m.shader != null ? m.shader.name : "NULL";
 					bool hasBase = m != null && m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null;
 					bool hasMain = m != null && m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null;
-					Debug.Log($"[PortBoot] NEAR-REND '{r.gameObject.name}' dist={d:F0} mat={mn} shader={sn} baseMap={hasBase} mainTex={hasMain}");
+					Color bc = m != null && m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : new Color(-1, -1, -1, -1);
+					Debug.Log($"[PortBoot] NEAR-REND '{r.gameObject.name}' dist={d:F0} mat={mn} shader={sn} baseMap={hasBase} mainTex={hasMain} baseColor={bc}");
 					shown++;
 				}
 				Debug.Log($"[PortBoot] NEAR-REND shown={shown}");
+			}
+			// Аудит чёрного кадра: какой SRP активен в плеере + тест-куб (снять после фикса).
+			try
+			{
+				var srp = UnityEngine.Rendering.RenderPipelineManager.currentPipeline;
+				Debug.Log($"[PortBoot] SRP current={(srp != null ? srp.GetType().FullName : "BUILT-IN (null)")}");
+				var unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+				Debug.Log($"[PortBoot] URP Unlit shader found={(unlitShader != null)} supported={(unlitShader != null && unlitShader.isSupported)}");
+				if (pmCam != null && unlitShader != null)
+				{
+					var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+					cube.name = "PortTestCube";
+					var cubeMat = new Material(unlitShader);
+					cubeMat.color = Color.red;
+					if (cubeMat.HasProperty("_BaseColor")) cubeMat.SetColor("_BaseColor", Color.red);
+					cube.GetComponent<Renderer>().sharedMaterial = cubeMat;
+					var camT = pmCam.transform;
+					cube.transform.position = camT.position + camT.forward * 8f + Vector3.up * 1f;
+					cube.transform.localScale = Vector3.one * 2f;
+					Debug.Log($"[PortBoot] test cube placed at {cube.transform.position}");
+				}
+			}
+			catch (Exception exCube)
+			{
+				Debug.LogWarning($"[PortBoot] test cube failed: {exCube.Message}");
 			}
 			var scDiag = DelusionSceneControl.Instance;
 			if (scDiag != null && scDiag.faderCanvasGroup != null)
@@ -366,6 +398,14 @@ public class PortBootstrap : MonoBehaviour
 					pp++;
 				}
 			}
+			foreach (var layer in FindObjectsOfType<UnityEngine.Rendering.PostProcessing.PostProcessLayer>(true))
+			{
+				if (layer.enabled)
+				{
+					layer.enabled = false;
+					pp++;
+				}
+			}
 			// URP Volume НЕ глушим: там может жить амбиентный свет сцены (batch6: мир стал чёрным).
 			Debug.Log($"[PortBoot] post-processing disabled on {pp} components (URP Volume kept)");
 		}
@@ -397,6 +437,20 @@ public class PortBootstrap : MonoBehaviour
 		yield return null;
 		try
 		{
+			// Аудит чёрного кадра: камеры аддитивных регионов не должны перехватывать рендер.
+			int camsOff = 0;
+			foreach (var cam in FindObjectsOfType<Camera>(true))
+			{
+				if (cam.gameObject.scene == scene && cam.enabled)
+				{
+					cam.enabled = false;
+					camsOff++;
+				}
+			}
+			if (camsOff > 0)
+			{
+				Debug.Log($"[PortBoot] region {scene.name}: disabled {camsOff} cameras");
+			}
 			RegisterCull(scene, true);
 		}
 		catch (Exception ex)
@@ -544,26 +598,48 @@ public class PortBootstrap : MonoBehaviour
 			return;
 		}
 		Vector3 pp = pm.transform.position;
+		// Batch9: грузим только 3 ближайших желаемых региона (batch8 по раздутым радиусам
+		// загрузил всё -> trim memory/OOM). Пороги уже: load r+150, unload r+600.
+		var desired = new System.Collections.Generic.List<System.Tuple<RegionCenterItem, DreadMasterRegions, float>>();
 		foreach (var item in regionCenters)
 		{
+			if (item.scene == "DelusionCombatTest")
+			{
+				continue;
+			}
 			if (!sceneToRegion.TryGetValue(item.scene, out var reg))
 			{
 				continue;
 			}
 			float dist = Vector3.Distance(new Vector3(item.cx, item.cy, item.cz), pp);
-			bool want = dist < item.r + 300f;
-			if (want && !streamedLoaded.Contains(item.scene))
+			if (dist < item.r + 150f)
 			{
-				streamedLoaded.Add(item.scene);
-				Debug.Log($"[PortBoot] stream LOAD {item.scene} dist={dist:F0} r={item.r:F0}");
-				rsm.LoadRegion(reg);
+				desired.Add(System.Tuple.Create(item, reg, dist));
 			}
-			else if (!want && dist > item.r + 900f && streamedLoaded.Contains(item.scene))
+			else if (dist > item.r + 600f && streamedLoaded.Contains(item.scene))
 			{
 				streamedLoaded.Remove(item.scene);
 				Debug.Log($"[PortBoot] stream UNLOAD {item.scene} dist={dist:F0} r={item.r:F0}");
 				rsm.UnloadRegion(reg);
 			}
+		}
+		desired.Sort((a, b) => a.Item3.CompareTo(b.Item3));
+		int toLoad = 0;
+		foreach (var d in desired)
+		{
+			if (streamedLoaded.Contains(d.Item1.scene))
+			{
+				toLoad++;
+				continue;
+			}
+			if (toLoad >= 3)
+			{
+				break;
+			}
+			toLoad++;
+			streamedLoaded.Add(d.Item1.scene);
+			Debug.Log($"[PortBoot] stream LOAD {d.Item1.scene} dist={d.Item3:F0} r={d.Item1.r:F0}");
+			rsm.LoadRegion(d.Item2);
 		}
 	}
 

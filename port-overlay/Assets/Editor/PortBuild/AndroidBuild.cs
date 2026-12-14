@@ -139,43 +139,46 @@ namespace PortBuild
                 foreach (var sp in desiredScenes)
                 {
                     string fileName = Path.GetFileNameWithoutExtension(sp);
-                    if (!fileName.StartsWith("REGION_") && fileName != "DelusionCombatTest")
+                    if (!fileName.StartsWith("REGION_"))
                     {
                         continue;
                     }
                     try
                     {
                         // Main уже открыта Single выше — аддитивно поверх неё.
+                        // Центр = медиана центров рендереров, радиус = 90-й перцентиль расстояний:
+                        // суммарный bounds раздували одиночные выбросы (r=25495 у CombatTest).
                         var scene = EditorSceneManager.OpenScene(sp, OpenSceneMode.Additive);
-                        var agg = new Bounds();
-                        bool any = false;
+                        var centers = new System.Collections.Generic.List<Vector3>();
                         foreach (var r in UnityEngine.Object.FindObjectsOfType<Renderer>(true))
                         {
                             if (r.gameObject.scene != scene)
                             {
                                 continue;
                             }
-                            if (!any)
-                            {
-                                agg = r.bounds;
-                                any = true;
-                            }
-                            else
-                            {
-                                agg.Encapsulate(r.bounds);
-                            }
+                            centers.Add(r.bounds.center);
                         }
-                        if (any)
+                        if (centers.Count > 0)
                         {
+                            var xs = new System.Collections.Generic.List<float>();
+                            var ys = new System.Collections.Generic.List<float>();
+                            var zs = new System.Collections.Generic.List<float>();
+                            foreach (var c in centers) { xs.Add(c.x); ys.Add(c.y); zs.Add(c.z); }
+                            xs.Sort(); ys.Sort(); zs.Sort();
+                            var med = new Vector3(xs[xs.Count / 2], ys[ys.Count / 2], zs[zs.Count / 2]);
+                            var dists = new System.Collections.Generic.List<float>();
+                            foreach (var c in centers) dists.Add(Vector3.Distance(c, med));
+                            dists.Sort();
+                            float radius = dists[Mathf.Min(dists.Count - 1, (int)(dists.Count * 0.9f))];
                             if (itemCount > 0) items.Append(",");
                             items.Append("{\"scene\":\"").Append(fileName).Append("\",\"cx\":")
-                                .Append(agg.center.x.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
-                                .Append(",\"cy\":").Append(agg.center.y.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
-                                .Append(",\"cz\":").Append(agg.center.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
-                                .Append(",\"r\":").Append(agg.extents.magnitude.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append(med.x.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append(",\"cy\":").Append(med.y.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append(",\"cz\":").Append(med.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append(",\"r\":").Append(radius.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
                                 .Append("}");
                             itemCount++;
-                            Debug.Log($"[PortBuild] REGIONCENTER {fileName} center={agg.center} radius={agg.extents.magnitude:F0}");
+                            Debug.Log($"[PortBuild] REGIONCENTER {fileName} center={med} radius={radius:F0} renders={centers.Count}");
                         }
                         EditorSceneManager.CloseScene(scene, true);
                     }
@@ -249,7 +252,16 @@ namespace PortBuild
                         Texture mainTex = null;
                         if (mat.HasProperty("_MainTex")) mainTex = mat.GetTexture("_MainTex");
                         if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
-                        Color baseColor = mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white;
+                        // Аудит чёрного кадра: у дамми-шейдеров _Color по умолчанию чёрный,
+                        // а настоящий цвет оригинала жил в _BaseColor. Порядок: _BaseColor -> _Color,
+                        // и почти-чёрный при наличии текстуры трактуем как белый (Unlit множит текстуру на цвет).
+                        Color baseColor = Color.white;
+                        if (mat.HasProperty("_BaseColor")) baseColor = mat.GetColor("_BaseColor");
+                        else if (mat.HasProperty("_Color")) baseColor = mat.GetColor("_Color");
+                        if (mainTex != null && baseColor.r + baseColor.g + baseColor.b < 0.03f)
+                        {
+                            baseColor = Color.white;
+                        }
                         mat.shader = target;
                         // Старые ключевые слова dummy-шейдеров ломают компиляцию Lit (маджента) — чистим.
                         mat.shaderKeywords = System.Array.Empty<string>();
@@ -281,6 +293,41 @@ namespace PortBuild
                         msaa.intValue = 0;
                         so.ApplyModifiedProperties();
                     }
+                }
+
+                // Аудит чёрного кадра: пайплайн может не подхватиться из экспортированных настроек —
+                // назначаем DreadPipeline явно в GraphicsSettings и в уровни качества.
+                try
+                {
+                    var pipeObj = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>("Assets/MonoBehaviour/DreadPipeline.asset");
+                    Debug.Log($"[PortBuild] DreadPipeline render asset: {(pipeObj != null ? pipeObj.GetType().FullName : "NULL")}");
+                    if (pipeObj != null)
+                    {
+                        GraphicsSettings.defaultRenderPipeline = pipeObj;
+                        var qObj2 = AssetDatabase.LoadMainAssetAtPath("ProjectSettings/QualitySettings.asset");
+                        if (qObj2 != null)
+                        {
+                            var qso2 = new SerializedObject(qObj2);
+                            var arr2 = qso2.FindProperty("m_QualitySettings");
+                            if (arr2 != null)
+                            {
+                                for (int i = 0; i < arr2.arraySize; i++)
+                                {
+                                    var rpProp = arr2.GetArrayElementAtIndex(i).FindPropertyRelative("customRenderPipeline");
+                                    if (rpProp != null && rpProp.objectReferenceValue == null)
+                                    {
+                                        rpProp.objectReferenceValue = pipeObj;
+                                    }
+                                }
+                                qso2.ApplyModifiedProperties();
+                                Debug.Log("[PortBuild] quality levels customRenderPipeline assigned (all)");
+                            }
+                        }
+                    }
+                }
+                catch (Exception exPipe)
+                {
+                    Debug.LogWarning($"[PortBuild] pipeline assign failed: {exPipe.Message}");
                 }
 
                 // Тени off + mipmaps ×½ на всех уровнях качества (бюджет A51, см. S46).
