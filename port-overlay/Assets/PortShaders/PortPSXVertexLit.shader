@@ -19,7 +19,6 @@ Shader "PortPSX/VertexLit"
 			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
-			#pragma multi_compile_fog
 			#pragma shader_feature _ALPHATEST_ON
 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -37,10 +36,6 @@ Shader "PortPSX/VertexLit"
 			float _AlphaClip;
 			CBUFFER_END
 
-			// Туман URP выставляет unity_FogColor/unity_FogDensity глобально (Fog.SetupFog).
-			float4 unity_FogColor;
-			float unity_FogDensity;
-
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
@@ -51,9 +46,11 @@ Shader "PortPSX/VertexLit"
 			struct Varyings
 			{
 				float4 pos : SV_POSITION;
-				noperspective float2 uv : TEXCOORD0;
+				// Affine UV трюк: uv*w и w интерполируются перспективно, деление в фрагменте
+				// даёт экранно-линейную (без перспективной коррекции) координату — PSX affine.
+				float2 uvw : TEXCOORD0;
+				float w : TEXCOORD1;
 				float3 color : COLOR;
-				float fogFactor : TEXCOORD1;
 			};
 
 			Varyings vert(Attributes input)
@@ -69,37 +66,28 @@ Shader "PortPSX/VertexLit"
 					pos.xy = floor(pos.xy * snapRes) / snapRes;
 				}
 				output.pos = pos;
-				output.uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
+				float2 uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
+				output.uvw = uv * pos.w;
+				output.w = pos.w;
 
 				// Вершинное освещение: главный свет + SH-амбиент (как psx vertexlit оригинала).
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 				Light mainLight = GetMainLight();
 				float ndl = saturate(dot(normalWS, mainLight.direction));
-				float3 lightCol = mainLight.color * ndl + SampleSH(normalWS);
-				output.color = lightCol;
-
-				// Туман по глубине вида (экспоненциальный, как в URP).
-				float viewDepth = -posInputs.positionVS.z;
-				float fogFactor = 0.0;
-				if (unity_FogDensity > 0.0001)
-				{
-					float d2 = unity_FogDensity * viewDepth;
-					fogFactor = 1.0 - exp(-d2 * d2);
-				}
-				output.fogFactor = fogFactor;
+				output.color = mainLight.color * ndl + SampleSH(normalWS);
 				return output;
 			}
 
 			half4 frag(Varyings input) : SV_Target
 			{
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
-				half3 col = tex.rgb * _Color.rgb * input.color;
+				float2 uv = input.uvw / max(input.w, 1e-5);
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON
 				clip(tex.a * _Color.a - _Cutoff);
 			#endif
 
-				col = lerp(col, unity_FogColor.rgb, saturate(input.fogFactor));
+				half3 col = tex.rgb * _Color.rgb * input.color;
 				return half4(col, tex.a * _Color.a);
 			}
 			ENDHLSL

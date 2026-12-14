@@ -21,7 +21,6 @@ Shader "PortPSX/Transparent"
 			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
-			#pragma multi_compile_fog
 			#pragma shader_feature _ALPHATEST_ON
 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -39,9 +38,6 @@ Shader "PortPSX/Transparent"
 			float _AlphaClip;
 			CBUFFER_END
 
-			float4 unity_FogColor;
-			float unity_FogDensity;
-
 			struct Attributes
 			{
 				float4 positionOS : POSITION;
@@ -52,9 +48,9 @@ Shader "PortPSX/Transparent"
 			struct Varyings
 			{
 				float4 pos : SV_POSITION;
-				noperspective float2 uv : TEXCOORD0;
+				float2 uvw : TEXCOORD0;
+				float w : TEXCOORD1;
 				float3 color : COLOR;
-				float fogFactor : TEXCOORD1;
 			};
 
 			Varyings vert(Attributes input)
@@ -68,34 +64,27 @@ Shader "PortPSX/Transparent"
 					pos.xy = floor(pos.xy * snapRes) / snapRes;
 				}
 				output.pos = pos;
-				output.uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
+				float2 uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
+				output.uvw = uv * pos.w;
+				output.w = pos.w;
 
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 				Light mainLight = GetMainLight();
 				float ndl = saturate(dot(normalWS, mainLight.direction));
 				output.color = mainLight.color * ndl + SampleSH(normalWS);
-
-				float viewDepth = -posInputs.positionVS.z;
-				float fogFactor = 0.0;
-				if (unity_FogDensity > 0.0001)
-				{
-					float d2 = unity_FogDensity * viewDepth;
-					fogFactor = 1.0 - exp(-d2 * d2);
-				}
-				output.fogFactor = fogFactor;
 				return output;
 			}
 
 			half4 frag(Varyings input) : SV_Target
 			{
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+				float2 uv = input.uvw / max(input.w, 1e-5);
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON
 				clip(tex.a * _Color.a - _Cutoff);
 			#endif
 
 				half3 col = tex.rgb * _Color.rgb * input.color;
-				col = lerp(col, unity_FogColor.rgb, saturate(input.fogFactor));
 				return half4(col, tex.a * _Color.a);
 			}
 			ENDHLSL

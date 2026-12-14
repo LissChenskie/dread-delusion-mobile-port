@@ -21,11 +21,9 @@ Shader "PortPSX/Additive"
 			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
-			#pragma multi_compile_fog
 			#pragma shader_feature _ALPHATEST_ON
 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
 			TEXTURE2D(_MainTex);
 			SAMPLER(sampler_MainTex);
@@ -48,7 +46,8 @@ Shader "PortPSX/Additive"
 			struct Varyings
 			{
 				float4 pos : SV_POSITION;
-				noperspective float2 uv : TEXCOORD0;
+				float2 uvw : TEXCOORD0;
+				float w : TEXCOORD1;
 			};
 
 			Varyings vert(Attributes input)
@@ -62,13 +61,16 @@ Shader "PortPSX/Additive"
 					pos.xy = floor(pos.xy * snapRes) / snapRes;
 				}
 				output.pos = pos;
-				output.uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
+				float2 uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
+				output.uvw = uv * pos.w;
+				output.w = pos.w;
 				return output;
 			}
 
 			half4 frag(Varyings input) : SV_Target
 			{
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+				float2 uv = input.uvw / max(input.w, 1e-5);
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON
 				clip(tex.a * _Color.a - _Cutoff);
