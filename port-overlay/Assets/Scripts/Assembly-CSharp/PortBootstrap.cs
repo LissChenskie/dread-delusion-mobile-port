@@ -85,6 +85,10 @@ public class PortBootstrap : MonoBehaviour
 		{
 			StartCoroutine(MainRoutine());
 		}
+		else if (scene.name == "REGION_Starting")
+		{
+			StartCoroutine(StartingRoutine(scene));
+		}
 	}
 
 	private IEnumerator BootRoutine()
@@ -260,6 +264,42 @@ public class PortBootstrap : MonoBehaviour
 		}
 	}
 
+	private IEnumerator StartingRoutine(Scene scene)
+	{
+		yield return null;
+		try
+		{
+			var pm = PlayerMove.instance;
+			if (pm != null)
+			{
+				int rcull = 0, rkeep = 0;
+				foreach (var r in FindObjectsOfType<Renderer>(true))
+				{
+					if (!r.enabled || r.gameObject.scene != scene)
+					{
+						continue;
+					}
+					float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
+					if (d > 300f)
+					{
+						r.enabled = false;
+						rcull++;
+					}
+					else
+					{
+						rkeep++;
+					}
+				}
+				Debug.Log($"[PortBoot] Starting renderer cull: disabled={rcull} kept={rkeep}");
+			}
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[PortBoot] Starting cull failed: {ex.Message}");
+		}
+		PortTouchUI.SweepForeignCanvases();
+	}
+
 	private static void EnsureSingleton<T>() where T : MonoSingleton<T>
 	{
 		var t = FindObjectOfType<T>();
@@ -287,7 +327,16 @@ public static class PortTouchUI
 	// Вызывается в Boot/Main и периодически (аддитивные сцены подгружают свои меню).
 	public static void SweepForeignCanvases()
 	{
-		foreach (var c in UnityEngine.Object.FindObjectsOfType<Canvas>(true))
+		var all = UnityEngine.Object.FindObjectsOfType<Canvas>(true);
+		var names = new System.Text.StringBuilder();
+		foreach (var c in all)
+		{
+			if (names.Length > 0) names.Append(" | ");
+			names.Append(c.gameObject.name).Append("(sort=").Append(c.sortingOrder)
+				.Append(",en=").Append(c.enabled).Append(",scene=").Append(c.gameObject.scene.name).Append(")");
+		}
+		Debug.Log($"[PortBoot] sweep canvases found={all.Length}: {names}");
+		foreach (var c in all)
 		{
 			if (c != PortCanvas)
 			{
