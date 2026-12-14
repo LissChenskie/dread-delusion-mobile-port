@@ -969,9 +969,13 @@ public static class PortTouchUI
 			}
 			else if (c.gameObject.activeSelf)
 			{
+				// Batch24: канвас с DelusionGUI не глушим — его панелями управляет Init/ToggleMenuCanvas.
+				if (c.GetComponentInChildren<DelusionGUI>(true) != null)
+				{
+					continue;
+				}
 				// AUDIT-002 компромисс: игровой UI не уничтожаем, а глушим корень поддеревом
-				// (SetActive(false) гасит и вложенные override-канвасы). Когда GUI-логику портируют —
-				// этот свип убрать: канвасы "Canvas" в Main/REGION сейчас показывают OPTIONS/отладку.
+				// (SetActive(false) гасит и вложенные override-канвасы).
 				Debug.Log($"[PortBoot] deactivating foreign canvas '{c.gameObject.name}' scene={c.gameObject.scene.name} sort={c.sortingOrder}");
 				c.gameObject.SetActive(false);
 			}
