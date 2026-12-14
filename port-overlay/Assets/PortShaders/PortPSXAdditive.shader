@@ -1,0 +1,82 @@
+Shader "PortPSX/Additive"
+{
+	Properties
+	{
+		_MainTex ("Base (RGB)", 2D) = "white" {}
+		_Color ("TexColor", Vector) = (1,1,1,1)
+		_Cutoff ("Alpha Cutoff", Range(0,1)) = 0.5
+		_AffineStrength ("AffineStrength", Float) = 5
+		_VertexWobble ("VertexWobble", Float) = 1
+		[Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha Clip", Float) = 0
+	}
+	SubShader
+	{
+		Tags { "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" }
+		Blend SrcAlpha One
+		ZWrite Off
+		Pass
+		{
+			Name "PSXAdditive"
+			Tags { "LightMode"="UniversalForward" }
+			HLSLPROGRAM
+			#pragma vertex vert
+			#pragma fragment frag
+			#pragma multi_compile_fog
+			#pragma shader_feature _ALPHATEST_ON
+
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+			TEXTURE2D(_MainTex);
+			SAMPLER(sampler_MainTex);
+
+			CBUFFER_START(UnityPerMaterial)
+			float4 _MainTex_ST;
+			float4 _Color;
+			float _Cutoff;
+			float _AffineStrength;
+			float _VertexWobble;
+			float _AlphaClip;
+			CBUFFER_END
+
+			struct Attributes
+			{
+				float4 positionOS : POSITION;
+				float2 uv : TEXCOORD0;
+			};
+
+			struct Varyings
+			{
+				float4 pos : SV_POSITION;
+				noperspective float2 uv : TEXCOORD0;
+			};
+
+			Varyings vert(Attributes input)
+			{
+				Varyings output;
+				VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
+				float4 pos = posInputs.positionCS;
+				if (_VertexWobble > 0.001)
+				{
+					float snapRes = 140.0 * _VertexWobble;
+					pos.xy = floor(pos.xy * snapRes) / snapRes;
+				}
+				output.pos = pos;
+				output.uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
+				return output;
+			}
+
+			half4 frag(Varyings input) : SV_Target
+			{
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+
+			#ifdef _ALPHATEST_ON
+				clip(tex.a * _Color.a - _Cutoff);
+			#endif
+
+				return half4(tex.rgb * _Color.rgb, tex.a * _Color.a);
+			}
+			ENDHLSL
+		}
+	}
+}

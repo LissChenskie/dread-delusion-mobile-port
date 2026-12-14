@@ -264,9 +264,35 @@ namespace PortBuild
                             skipped++;
                             continue;
                         }
-                        // Unlit для всех: Lit на Vulkan/Mali дорог по фрагментам (FPS 22 даже после calлов);
-                        // PSX-стиль игры плоских текстур не страдает, а URP-пайплайн теперь активен (remap починен).
-                        var target = unlit != null ? unlit : lit;
+                        // Batch17: PSX-материалы оригинала -> настоящие PortPSX шейдеры
+                        // (affine UV + вершинный свет + снаппинг). Остальные: Lit для Lit-оригиналов, Unlit прочим.
+                        string shLower = shName.ToLowerInvariant();
+                        bool isPsx = shLower.Contains("psx") || shLower.Contains("modus");
+                        Shader psxTarget = null;
+                        bool psxHandled = false;
+                        if (isPsx && !shLower.Contains("depthonly") && !shLower.Contains("skybox"))
+                        {
+                            if (shLower.Contains("add") || shLower.Contains("dodge"))
+                            {
+                                psxTarget = Shader.Find("PortPSX/Additive");
+                            }
+                            else if (shLower.Contains("transparent") || shLower.Contains("alphablend"))
+                            {
+                                psxTarget = Shader.Find("PortPSX/Transparent");
+                            }
+                            else
+                            {
+                                psxTarget = Shader.Find("PortPSX/VertexLit");
+                            }
+                            psxHandled = psxTarget != null;
+                            if (!psxHandled)
+                            {
+                                Debug.LogWarning($"[PortBuild] PSX shader not found for '{shName}', falling back to Unlit");
+                            }
+                        }
+                        var target = psxHandled ? psxTarget
+                            : (shName.Contains("Lit") && lit != null) ? lit
+                            : (unlit != null ? unlit : lit);
                         Texture mainTex = null;
                         if (mat.HasProperty("_MainTex")) mainTex = mat.GetTexture("_MainTex");
                         if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
@@ -283,18 +309,39 @@ namespace PortBuild
                         float origCutoff = mat.HasProperty("_Cutoff") ? mat.GetFloat("_Cutoff") : 0.5f;
                         int origCull = mat.HasProperty("_Cull") ? mat.GetInt("_Cull") : 2;
                         float origAlphaClip = mat.HasProperty("_AlphaClip") ? mat.GetFloat("_AlphaClip") : 0f;
+                        float origAffine = mat.HasProperty("_AffineStrength") ? mat.GetFloat("_AffineStrength") : 5f;
+                        float origWobble = mat.HasProperty("_VertexWobble") ? mat.GetFloat("_VertexWobble") : 0f;
+                        // Флора карточками: силуэт режется альфой даже у "opaque" psx-материалов
+                        // (barkFruitTree и т.п. с _AlphaClip=0 в экспорте выглядели сплошными прямоугольниками).
+                        string matLower = mat.name.ToLowerInvariant();
+                        bool foliageHeuristic = matLower.Contains("tree") || matLower.Contains("mush")
+                            || matLower.Contains("foilage") || matLower.Contains("foliage") || matLower.Contains("fungi")
+                            || matLower.Contains("grass") || matLower.Contains("flower") || matLower.Contains("nature")
+                            || matLower.Contains("leaf") || matLower.Contains("vine") || matLower.Contains("canopy")
+                            || matLower.Contains("plant") || matLower.Contains("bark");
+                        bool wantAlphaClip = origAlphaClip > 0.5f || shLower.Contains("cutout") || (psxHandled && foliageHeuristic);
                         mat.shader = target;
                         // Старые ключевые слова dummy-шейдеров ломают компиляцию Lit (маджента) — чистим.
                         mat.shaderKeywords = System.Array.Empty<string>();
                         if (mainTex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
                         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+                        if (psxHandled)
+                        {
+                            // PortPSX шейдеры живут на _MainTex/_Color как оригиналы.
+                            if (mainTex != null && mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", mainTex);
+                            if (mat.HasProperty("_Color")) mat.SetColor("_Color", baseColor);
+                            if (mat.HasProperty("_AffineStrength")) mat.SetFloat("_AffineStrength", origAffine);
+                            if (mat.HasProperty("_VertexWobble")) mat.SetFloat("_VertexWobble", origWobble);
+                            bool isTransparentTarget = psxTarget.name.Contains("Transparent") || psxTarget.name.Contains("Additive");
+                            mat.renderQueue = isTransparentTarget ? 3000 : (wantAlphaClip ? 2450 : 2000);
+                        }
                         // AUDIT-006 (частично): переносим cutout/cull, иначе листва и окна рендерятся непрозрачными квадратами.
                         // (Shader.HasProperty в 2022.3 нет — проверяем через материал, шейдер уже заменён.)
                         if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", origCutoff);
                         if (mat.HasProperty("_Cull")) mat.SetInt("_Cull", origCull);
-                        if (origAlphaClip > 0.5f)
+                        if (wantAlphaClip)
                         {
-                            mat.SetFloat("_AlphaClip", 1f);
+                            if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
                             mat.EnableKeyword("_ALPHATEST_ON");
                         }
                         EditorUtility.SetDirty(mat);
