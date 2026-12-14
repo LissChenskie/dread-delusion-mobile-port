@@ -30,10 +30,20 @@ public abstract class MonoSingleton<T> : MonoBehaviour where T : MonoSingleton<T
 
 	protected void Awake()
 	{
+		// AUDIT-011: IsBeingDestroyed обязан сбрасываться, иначе Instance == null навсегда.
+		IsBeingDestroyed = false;
 		if (instance == null)
 		{
 			instance = (T)this;
 			DontDestroyOnLoad(gameObject);
+			try
+			{
+				Init();
+			}
+			catch (System.Exception ex)
+			{
+				Debug.LogWarning($"[MonoSingleton] Init failed for {typeof(T).Name}: {ex.Message}");
+			}
 		}
 		else if (instance != (T)this)
 		{

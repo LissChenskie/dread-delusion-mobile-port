@@ -267,6 +267,14 @@ namespace PortBuild
                         mat.shaderKeywords = System.Array.Empty<string>();
                         if (mainTex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
                         if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+                        // AUDIT-006 (частично): переносим cutout/cull, иначе листва и окна рендерятся непрозрачными квадратами.
+                        if (mat.HasProperty("_Cutoff") && target.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", mat.GetFloat("_Cutoff"));
+                        if (mat.HasProperty("_Cull") && target.HasProperty("_Cull")) mat.SetInt("_Cull", mat.GetInt("_Cull"));
+                        if (mat.HasProperty("_AlphaClip") && mat.GetFloat("_AlphaClip") > 0.5f)
+                        {
+                            if (target.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+                            mat.EnableKeyword("_ALPHATEST_ON");
+                        }
                         EditorUtility.SetDirty(mat);
                         fixedCount++;
                     }
@@ -286,13 +294,7 @@ namespace PortBuild
                         so.ApplyModifiedProperties();
                         Debug.Log("[PortBuild] URP renderScale set to 0.55 (A51 budget, FPS~21 at 0.6)");
                     }
-                    var msaa = so.FindProperty("m_MSAA");
-                    if (msaa != null && msaa.intValue != 0)
-                    {
-                        Debug.Log($"[PortBuild] URP m_MSAA was {msaa.intValue}, setting 0 (off, Mali bandwidth)");
-                        msaa.intValue = 0;
-                        so.ApplyModifiedProperties();
-                    }
+                    // AUDIT-024: m_MSAA=0 недопустим (1=None) — значение ассета не трогаем.
                 }
 
                 // Аудит чёрного кадра: пайплайн может не подхватиться из экспортированных настроек —

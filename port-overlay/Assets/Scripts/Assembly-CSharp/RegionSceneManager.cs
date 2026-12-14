@@ -68,6 +68,11 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 			{
 				op.completed += _ => SceneUnloaded(scene);
 			}
+			else
+			{
+				// AUDIT-019: без этого регион навсегда залипал в Unloading.
+				state = RegionLoadingState.Unloaded;
+			}
 		}
 
 		private void SceneUnloaded(Scene s)
@@ -75,6 +80,8 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 			state = RegionLoadingState.Unloaded;
 			scene = default;
 			Debug.Log($"[RegionMgr] unloaded '{s.name}'");
+			// AUDIT-022: выгрузка сцены не освобождает ассеты сама.
+			Resources.UnloadUnusedAssets();
 		}
 
 		private void SceneLoaded(Scene s, LoadSceneMode mode)
@@ -159,6 +166,7 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 	private void OnEnable()
 	{
 		EnsureRegions();
+		firstUpdateCountdown = 30;
 		Debug.Log("[RegionMgr] OnEnable");
 	}
 

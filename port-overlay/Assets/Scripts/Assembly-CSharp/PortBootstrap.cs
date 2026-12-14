@@ -32,6 +32,9 @@ public class PortBootstrap : MonoBehaviour
 	// LoadingCanvas с фейдером во время BootGame-перехода и убивал корутину загрузки.
 	public static bool MainReady;
 
+	// Кэшированная камера игрока для лога camEn (аудит чёрного кадра).
+	public static Camera PlayerCam;
+
 	// Динамический калллинг: рендереры, выключенные нами (far) / включённые рядом (near).
 	private readonly System.Collections.Generic.HashSet<Renderer> cullFar = new System.Collections.Generic.HashSet<Renderer>();
 	private readonly System.Collections.Generic.HashSet<Renderer> cullNear = new System.Collections.Generic.HashSet<Renderer>();
@@ -93,7 +96,8 @@ public class PortBootstrap : MonoBehaviour
 			string pos = pm != null
 				? $"player=({pm.transform.position.x:F1},{pm.transform.position.y:F1},{pm.transform.position.z:F1}) grounded={(pm.controller != null && pm.controller.isGrounded)}"
 				: "player=NULL";
-			Debug.Log($"[PortBoot] axes H={SimpleInput.GetAxis("Horizontal"):F2} V={SimpleInput.GetAxis("Vertical"):F2} LX={SimpleInput.GetAxis("LookX"):F2} LY={SimpleInput.GetAxis("LookY"):F2} FPS={fps:F0} {pos}");
+			string camEn = PlayerCam != null ? $"camEn={PlayerCam.enabled}/act={PlayerCam.gameObject.activeInHierarchy}" : "camEn=NOREF";
+			Debug.Log($"[PortBoot] axes H={SimpleInput.GetAxis("Horizontal"):F2} V={SimpleInput.GetAxis("Vertical"):F2} LX={SimpleInput.GetAxis("LookX"):F2} LY={SimpleInput.GetAxis("LookY"):F2} FPS={fps:F0} {camEn} {pos}");
 			lastAxesLog = Time.time;
 			framesSinceLog = 0;
 			fpsTimer = 0f;
@@ -216,6 +220,7 @@ public class PortBootstrap : MonoBehaviour
 			if (isPlayerCam)
 			{
 				cam.enabled = true;
+				PlayerCam = cam;
 				cam.depth = 10;
 				Debug.Log($"[PortBoot] player camera kept: {path} pos={cam.transform.position}");
 			}
@@ -224,6 +229,26 @@ public class PortBootstrap : MonoBehaviour
 				cam.enabled = false;
 				Debug.Log($"[PortBoot] disabled camera: {path}");
 			}
+		}
+		// Аудит чёрного кадра (batch9: куб невидим, SRP активен): CinemachineBrain без активной
+		// vcam (логика в dummy пустая) может отключать PlayerCamera каждый кадр — глушим все brain'ы.
+		try
+		{
+			int brains = 0;
+			foreach (var brain in FindObjectsOfType<Cinemachine.CinemachineBrain>(true))
+			{
+				if (brain.enabled)
+				{
+					brain.enabled = false;
+					brains++;
+					Debug.Log($"[PortBoot] disabled CinemachineBrain on '{brain.gameObject.name}' path={GetPath(brain.transform)} activeVcam={(brain.ActiveVirtualCamera != null ? brain.ActiveVirtualCamera.Name : "null")}");
+				}
+			}
+			Debug.Log($"[PortBoot] CinemachineBrains disabled: {brains}");
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[PortBoot] brain disable failed: {ex.Message}");
 		}
 		// Диагностика чёрного кадра: состояние камеры игрока, свет, фейдер.
 		try
@@ -238,6 +263,13 @@ public class PortBootstrap : MonoBehaviour
 					{
 						Debug.Log($"[PortBoot] CAMERA en={c.enabled} depth={c.depth} near={c.nearClipPlane} far={c.farClipPlane} clear={c.clearFlags} bg={c.backgroundColor} mask={c.cullingMask} rect={c.rect} euler={c.transform.eulerAngles} pos={c.transform.position}");
 						Debug.Log($"[PortBoot] CAMERA fov={c.fieldOfView} fwd={c.transform.forward} skyboxMat={(RenderSettings.skybox != null ? RenderSettings.skybox.shader.name : "NULL")}");
+						var compNames = new System.Text.StringBuilder();
+						foreach (var comp in c.GetComponents<Component>())
+						{
+							compNames.Append(comp != null ? comp.GetType().Name : "MISSING").Append(";");
+						}
+						Debug.Log($"[PortBoot] CAMERA components: {compNames}");
+						Debug.Log($"[PortBoot] AMBIENT mode={RenderSettings.ambientMode} skyColor={RenderSettings.ambientSkyColor} equ={RenderSettings.ambientEquatorColor} gnd={RenderSettings.ambientGroundColor} intensity={RenderSettings.ambientIntensity}");
 						// Скайбокс может рендериться чёрным (битый материал) — форсим сплошной фон, геометрия поверх него видна в любом случае.
 						c.clearFlags = CameraClearFlags.SolidColor;
 						c.backgroundColor = new Color(0.35f, 0.5f, 0.7f, 1f);
@@ -666,7 +698,35 @@ public static class PortTouchUI
 {
 	public static Canvas PortCanvas;
 
-	// Отключает все канвасы, кроме нашего тач-UI, и объекты с "Option" в имени под канвасами.
+	// Явный список Boot-канвасов меню (AUDIT-002): свип больше не трогает игровой UI.
+	private static readonly string[] BootCanvasNames =
+	{
+		"MenuCanvas", "PanelsCanvas", "Cinematics", "ConfirmCanvas", "GUIDES",
+		"LoadingCanvas", "DialogueCinematics", "HUDCanvas"
+	};
+
+	public static bool IsBootCanvas(Canvas c)
+	{
+		if (c == null)
+		{
+			return false;
+		}
+		if (c.gameObject.scene.name == "DelusionBoot")
+		{
+			return true;
+		}
+		string n = c.gameObject.name;
+		foreach (var b in BootCanvasNames)
+		{
+			if (n == b)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// Уничтожает только Boot-канвасы меню (см. IsBootCanvas) + "Option"-объекты под ними.
 	// Вызывается в Boot/Main и периодически (аддитивные сцены подгружают свои меню).
 	public static void SweepForeignCanvases()
 	{
@@ -681,21 +741,27 @@ public static class PortTouchUI
 		Debug.Log($"[PortBoot] sweep canvases found={all.Length}: {names}");
 		foreach (var c in all)
 		{
-			if (c != PortCanvas)
+			if (c != PortCanvas && IsBootCanvas(c))
 			{
 				// Destroy, а не disable: вложенные канвасы (overrideSorting) переживают disable родителя.
-				Debug.Log($"[PortBoot] destroying foreign canvas '{c.gameObject.name}' sort={c.sortingOrder}");
+				Debug.Log($"[PortBoot] destroying boot canvas '{c.gameObject.name}' sort={c.sortingOrder}");
 				UnityEngine.Object.Destroy(c.gameObject);
 			}
 		}
+		// AUDIT-002: раньше свип уничтожал ЛЮБЫЕ канвасы — теперь только Boot-меню по явному списку,
+		// HUD/диалоговые канвасы игры не трогаем.
 		foreach (var tr in UnityEngine.Object.FindObjectsOfType<Transform>(true))
 		{
 			if (tr.gameObject.activeSelf
 				&& tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
 				&& tr.GetComponentInParent<Canvas>() != null)
 			{
-				Debug.Log($"[PortBoot] destroying options object '{tr.name}'");
-				UnityEngine.Object.Destroy(tr.gameObject);
+				var owner = tr.GetComponentInParent<Canvas>();
+				if (owner != null && IsBootCanvas(owner))
+				{
+					Debug.Log($"[PortBoot] destroying options object '{tr.name}'");
+					UnityEngine.Object.Destroy(tr.gameObject);
+				}
 			}
 		}
 		// Диагностика: кто рисует Options-панель, если канвасов кроме нашего нет.
@@ -760,6 +826,9 @@ public static class PortTouchUI
 		MakeButton(canvasGo.transform, "Attack", new Vector2(-400f, 360f), 120f, new Color(0.95f, 0.35f, 0.3f, 0.9f), "Attack");
 		MakeButton(canvasGo.transform, "Interact", new Vector2(-170f, 420f), 120f, new Color(0.3f, 0.6f, 0.95f, 0.9f), "Interact");
 		MakeButton(canvasGo.transform, "Crouch", new Vector2(-440f, 170f), 110f, new Color(0.95f, 0.85f, 0.3f, 0.9f), "Crouch");
+		// AUDIT-017: Sprint/Dodge читает PlayerMove, кнопок не было.
+		MakeButton(canvasGo.transform, "Sprint", new Vector2(-660f, 190f), 110f, new Color(0.9f, 0.9f, 0.3f, 0.9f), "Sprint");
+		MakeButton(canvasGo.transform, "Dodge", new Vector2(-620f, 430f), 120f, new Color(0.7f, 0.4f, 0.95f, 0.9f), "Dodge");
 
 		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
 	}

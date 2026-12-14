@@ -154,7 +154,8 @@ public class PlayerLook : MonoBehaviour
 		float dx = ReadLookX();
 		if (Mathf.Abs(dx) > 0.0001f)
 		{
-			float yaw = dx * 2.2f;
+			// AUDIT-004: скорость обзора не должна зависеть от FPS — нормируем на deltaTime.
+			float yaw = dx * 2.2f * (Time.deltaTime * 60f);
 			if (playerBody != null)
 			{
 				playerBody.Rotate(Vector3.up, yaw);
@@ -169,7 +170,7 @@ public class PlayerLook : MonoBehaviour
 	private void TiltCameraVertical()
 	{
 		float dy = ReadLookY();
-		xRotation = Mathf.Clamp(xRotation - dy * 2.2f, -85f, 85f);
+		xRotation = Mathf.Clamp(xRotation - dy * 2.2f * (Time.deltaTime * 60f), -85f, 85f);
 		transform.localRotation = Quaternion.Euler(xRotation, 0f, 0f);
 	}
 
