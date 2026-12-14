@@ -301,33 +301,41 @@ namespace PortBuild
                         var shadersProp = rso.FindProperty("shaders");
                         if (shadersProp == null) continue;
                         int replaced = 0, unresolved = 0;
-                        var iter = shadersProp.GetIterator();
-                        bool more = iter.Next(true);
-                        while (more)
+                        var shaderFields = new[]
                         {
-                            if (iter.propertyType == SerializedPropertyType.ObjectReference)
+                            "blitPS", "copyDepthPS", "screenSpaceShadowPS", "samplingPS",
+                            "stencilDeferredPS", "fallbackErrorPS", "fallbackLoadingPS", "materialErrorPS",
+                            "coreBlitPS", "coreBlitColorAndDepthPS", "blitHDROverlay",
+                            "cameraMotionVector", "objectMotionVector", "dataDrivenLensFlare",
+                            "terrainDetailLitPS", "terrainDetailGrassPS"
+                        };
+                        foreach (var fieldName in shaderFields)
+                        {
+                            var fp = shadersProp.FindPropertyRelative(fieldName);
+                            if (fp == null)
                             {
-                                var sh = iter.objectReferenceValue as Shader;
-                                if (sh != null)
+                                continue;
+                            }
+                            var sh = fp.objectReferenceValue as Shader;
+                            if (sh == null)
+                            {
+                                continue;
+                            }
+                            string ap = AssetDatabase.GetAssetPath(sh);
+                            if (ap != null && ap.StartsWith("Assets/Shader/"))
+                            {
+                                var real = Shader.Find(sh.name);
+                                if (real != null && real != sh)
                                 {
-                                    string ap = AssetDatabase.GetAssetPath(sh);
-                                    if (ap != null && ap.StartsWith("Assets/Shader/"))
-                                    {
-                                        var real = Shader.Find(sh.name);
-                                        if (real != null && real != sh)
-                                        {
-                                            iter.objectReferenceValue = real;
-                                            replaced++;
-                                        }
-                                        else
-                                        {
-                                            unresolved++;
-                                            Debug.LogWarning($"[PortBuild] renderer shader '{sh.name}' ({ap}) not found in packages");
-                                        }
-                                    }
+                                    fp.objectReferenceValue = real;
+                                    replaced++;
+                                }
+                                else
+                                {
+                                    unresolved++;
+                                    Debug.LogWarning($"[PortBuild] renderer shader '{sh.name}' ({ap}) not found in packages");
                                 }
                             }
-                            more = iter.Next(false);
                         }
                         rso.ApplyModifiedProperties();
                         Debug.Log($"[PortBuild] renderer-data {rpath}: dummy shaders replaced={replaced} unresolved={unresolved}");
