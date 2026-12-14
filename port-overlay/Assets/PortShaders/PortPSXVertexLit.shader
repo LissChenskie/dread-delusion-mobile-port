@@ -11,7 +11,7 @@ Shader "PortPSX/VertexLit"
 	}
 	SubShader
 	{
-		Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Opaque" }
+		Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
 		Pass
 		{
 			Name "PSXForward"
@@ -51,6 +51,7 @@ Shader "PortPSX/VertexLit"
 				float2 uvw : TEXCOORD0;
 				float w : TEXCOORD1;
 				float3 color : COLOR;
+				float2 uvP : TEXCOORD2;
 			};
 
 			Varyings vert(Attributes input)
@@ -59,16 +60,17 @@ Shader "PortPSX/VertexLit"
 				VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
 				float4 pos = posInputs.positionCS;
 
-				// PSX vertex snapping: квантование в клип-пространстве.
-				if (_VertexWobble > 0.001)
+				// PSX vertex snapping: квантование в клип-пространстве (мягкое: 320/wobble).
+				if (_VertexWobble > 0.001 && _VertexWobble < 10.0)
 				{
-					float snapRes = 140.0 * _VertexWobble;
+					float snapRes = 320.0 * _VertexWobble;
 					pos.xy = floor(pos.xy * snapRes) / snapRes;
 				}
 				output.pos = pos;
 				float2 uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
 				output.uvw = uv * pos.w;
 				output.w = pos.w;
+				output.uvP = uv;
 
 				// Вершинное освещение: главный свет + SH-амбиент (как psx vertexlit оригинала).
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
@@ -80,7 +82,9 @@ Shader "PortPSX/VertexLit"
 
 			half4 frag(Varyings input) : SV_Target
 			{
-				float2 uv = input.uvw / max(input.w, 1e-5);
+				// _AffineStrength в оригинале — проценты подмешивания affine (15 у большинства).
+				float2 uvAffine = input.uvw / max(input.w, 1e-5);
+				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.01));
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON

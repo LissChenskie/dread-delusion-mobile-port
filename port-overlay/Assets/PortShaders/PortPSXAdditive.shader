@@ -48,6 +48,7 @@ Shader "PortPSX/Additive"
 				float4 pos : SV_POSITION;
 				float2 uvw : TEXCOORD0;
 				float w : TEXCOORD1;
+				float2 uvP : TEXCOORD2;
 			};
 
 			Varyings vert(Attributes input)
@@ -55,21 +56,23 @@ Shader "PortPSX/Additive"
 				Varyings output;
 				VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
 				float4 pos = posInputs.positionCS;
-				if (_VertexWobble > 0.001)
+				if (_VertexWobble > 0.001 && _VertexWobble < 10.0)
 				{
-					float snapRes = 140.0 * _VertexWobble;
+					float snapRes = 320.0 * _VertexWobble;
 					pos.xy = floor(pos.xy * snapRes) / snapRes;
 				}
 				output.pos = pos;
 				float2 uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
 				output.uvw = uv * pos.w;
 				output.w = pos.w;
+				output.uvP = uv;
 				return output;
 			}
 
 			half4 frag(Varyings input) : SV_Target
 			{
-				float2 uv = input.uvw / max(input.w, 1e-5);
+				float2 uvAffine = input.uvw / max(input.w, 1e-5);
+				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.01));
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON

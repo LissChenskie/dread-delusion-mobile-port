@@ -320,6 +320,30 @@ public class PortBootstrap : MonoBehaviour
 		{
 			Debug.LogWarning($"[PortBoot] brain disable failed: {ex.Message}");
 		}
+		// FP-видмодель (предмет в руке): аниматор без скриптов висит в дефолтной позе по центру —
+		// смещаем риг ItemCamera вниз-вправо-назад (тюнинг по скриншотам с устройства).
+		try
+		{
+			if (PlayerCam != null)
+			{
+				var itemCam = PlayerCam.transform.Find("ItemCamera");
+				if (itemCam != null)
+				{
+					Debug.Log($"[PortBoot] ItemCamera rig BEFORE localPos={itemCam.localPosition} localRot={itemCam.localEulerAngles}");
+					itemCam.localPosition += new Vector3(0.28f, -0.24f, 0.15f);
+					itemCam.Rotate(0f, 0f, -6f, Space.Self);
+					Debug.Log($"[PortBoot] ItemCamera rig AFTER localPos={itemCam.localPosition}");
+				}
+				else
+				{
+					Debug.LogWarning("[PortBoot] ItemCamera rig not found under PlayerCamera");
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[PortBoot] item rig offset failed: {ex.Message}");
+		}
 		// Диагностика чёрного кадра: состояние камеры игрока, свет, фейдер.
 		try
 		{
@@ -564,7 +588,7 @@ public class PortBootstrap : MonoBehaviour
 				continue;
 			}
 			float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
-			if (d > 180f)
+			if (d > 120f)
 			{
 				// Только рендереры, включённые игрой: выключенные игрой не трогаем и не регистрируем.
 				if (r.enabled)
@@ -607,7 +631,7 @@ public class PortBootstrap : MonoBehaviour
 				continue;
 			}
 			float d = Vector3.Distance(r.bounds.ClosestPoint(pp), pp);
-			if (d < 160f)
+			if (d < 100f)
 			{
 				r.enabled = true;
 				toNear.Add(r);
@@ -628,7 +652,7 @@ public class PortBootstrap : MonoBehaviour
 				continue;
 			}
 			float d = Vector3.Distance(r.bounds.ClosestPoint(pp), pp);
-			if (d > 220f)
+			if (d > 150f)
 			{
 				r.enabled = false;
 				toFar.Add(r);
