@@ -58,7 +58,7 @@ Shader "PortPSX/Additive"
 				float4 pos = posInputs.positionCS;
 				if (_VertexWobble > 0.001 && _VertexWobble < 10.0)
 				{
-					float snapRes = 320.0 * _VertexWobble;
+					float snapRes = 1200.0 * _VertexWobble;
 					pos.xy = floor(pos.xy * snapRes) / snapRes;
 				}
 				output.pos = pos;
@@ -72,7 +72,7 @@ Shader "PortPSX/Additive"
 			half4 frag(Varyings input) : SV_Target
 			{
 				float2 uvAffine = input.uvw / max(input.w, 1e-5);
-				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.01));
+				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.005));
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON

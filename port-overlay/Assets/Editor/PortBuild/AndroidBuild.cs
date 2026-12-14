@@ -231,6 +231,7 @@ namespace PortBuild
                 var lit = Shader.Find("Universal Render Pipeline/Lit");
                 var unlit = Shader.Find("Universal Render Pipeline/Unlit");
                 int fixedCount = 0, skipped = 0;
+                var psxTexPaths = new System.Collections.Generic.HashSet<string>();
                 if (lit != null)
                 {
                     foreach (var g in AssetDatabase.FindAssets("t:Material"))
@@ -328,6 +329,11 @@ namespace PortBuild
                         if (psxHandled)
                         {
                             // PortPSX шейдеры живут на _MainTex/_Color как оригиналы.
+                            if (mainTex != null)
+                            {
+                                string texPath = AssetDatabase.GetAssetPath(mainTex);
+                                if (!string.IsNullOrEmpty(texPath)) psxTexPaths.Add(texPath);
+                            }
                             if (mainTex != null && mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", mainTex);
                             if (mat.HasProperty("_Color")) mat.SetColor("_Color", baseColor);
                             if (mat.HasProperty("_AffineStrength")) mat.SetFloat("_AffineStrength", origAffine);
@@ -350,6 +356,32 @@ namespace PortBuild
                     AssetDatabase.SaveAssets();
                 }
                 Debug.Log($"[PortBuild] materials retargeted to URP: {fixedCount}, skipped: {skipped}");
+
+                // Batch20: PSX-текстуры — point-фильтр без мипов (оригинальный PSX-сэмплинг,
+                // убирает плавание/мерцание мипов на земле и воде под углом).
+                try
+                {
+                    int texFixed = 0;
+                    foreach (var tp in psxTexPaths)
+                    {
+                        var imp = AssetImporter.GetAtPath(tp) as TextureImporter;
+                        if (imp != null && imp.textureType == TextureImporterType.Default)
+                        {
+                            if (imp.filterMode != FilterMode.Point || imp.mipmapEnabled)
+                            {
+                                imp.filterMode = FilterMode.Point;
+                                imp.mipmapEnabled = false;
+                                imp.SaveAndReimport();
+                                texFixed++;
+                            }
+                        }
+                    }
+                    Debug.Log($"[PortBuild] PSX textures point/no-mip: {texFixed} of {psxTexPaths.Count}");
+                }
+                catch (Exception exTex)
+                {
+                    Debug.LogWarning($"[PortBuild] PSX texture filter pass failed: {exTex.Message}");
+                }
 
                 // Аудит чёрного кадра (подтверждено): шейдеры renderer-data оригинала —
                 // DummyShaderTextExporter-заглушки AssetRipper (Assets/Shader/*). Финальный

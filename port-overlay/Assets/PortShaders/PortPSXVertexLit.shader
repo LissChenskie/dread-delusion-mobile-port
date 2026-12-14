@@ -63,7 +63,7 @@ Shader "PortPSX/VertexLit"
 				// PSX vertex snapping: квантование в клип-пространстве (мягкое: 320/wobble).
 				if (_VertexWobble > 0.001 && _VertexWobble < 10.0)
 				{
-					float snapRes = 320.0 * _VertexWobble;
+					float snapRes = 1200.0 * _VertexWobble;
 					pos.xy = floor(pos.xy * snapRes) / snapRes;
 				}
 				output.pos = pos;
@@ -84,7 +84,7 @@ Shader "PortPSX/VertexLit"
 			{
 				// _AffineStrength в оригинале — проценты подмешивания affine (15 у большинства).
 				float2 uvAffine = input.uvw / max(input.w, 1e-5);
-				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.01));
+				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.005));
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON
