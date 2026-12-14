@@ -23,6 +23,14 @@ public class PortBootstrap : MonoBehaviour
 		Debug.Log("[PortBoot] initialized");
 	}
 
+	private static void OnAnyPostRender(Camera cam)
+	{
+		if (cam == PlayerCam)
+		{
+			playerCamRenders++;
+		}
+	}
+
 	private float lastAxesLog;
 	private float lastSweep;
 	private int framesSinceLog;
@@ -34,6 +42,10 @@ public class PortBootstrap : MonoBehaviour
 
 	// Кэшированная камера игрока для лога camEn (аудит чёрного кадра).
 	public static Camera PlayerCam;
+
+	// Диагностика batch11: сколько раз PlayerCamera реально отрендерилась.
+	private static int playerCamRenders;
+	private float lastCamCensus;
 
 	// Динамический калллинг: рендереры, выключенные нами (far) / включённые рядом (near).
 	private readonly System.Collections.Generic.HashSet<Renderer> cullFar = new System.Collections.Generic.HashSet<Renderer>();
@@ -96,7 +108,26 @@ public class PortBootstrap : MonoBehaviour
 			string pos = pm != null
 				? $"player=({pm.transform.position.x:F1},{pm.transform.position.y:F1},{pm.transform.position.z:F1}) grounded={(pm.controller != null && pm.controller.isGrounded)}"
 				: "player=NULL";
-			string camEn = PlayerCam != null ? $"camEn={PlayerCam.enabled}/act={PlayerCam.gameObject.activeInHierarchy}" : "camEn=NOREF";
+			string camEn = PlayerCam != null ? $"camEn={PlayerCam.enabled}/act={PlayerCam.gameObject.activeInHierarchy}/renders={playerCamRenders}" : "camEn=NOREF";
+			// Census включённых камер (batch11): кто ещё рендерит поверх PlayerCamera.
+			if (Time.time - lastCamCensus > 5f)
+			{
+				lastCamCensus = Time.time;
+				var census = new System.Text.StringBuilder();
+				int enabledCams = 0;
+				foreach (var cc in FindObjectsOfType<Camera>(true))
+				{
+					if (cc.enabled && cc.gameObject.activeInHierarchy)
+					{
+						enabledCams++;
+						if (enabledCams <= 6)
+						{
+							census.Append(cc.gameObject.name).Append(":d").Append(cc.depth).Append(" ");
+						}
+					}
+				}
+				Debug.Log($"[PortBoot] CAMCENSUS enabledActive={enabledCams} [{census}]");
+			}
 			Debug.Log($"[PortBoot] axes H={SimpleInput.GetAxis("Horizontal"):F2} V={SimpleInput.GetAxis("Vertical"):F2} LX={SimpleInput.GetAxis("LookX"):F2} LY={SimpleInput.GetAxis("LookY"):F2} FPS={fps:F0} {camEn} {pos}");
 			lastAxesLog = Time.time;
 			framesSinceLog = 0;
@@ -136,6 +167,15 @@ public class PortBootstrap : MonoBehaviour
 	private IEnumerator BootRoutine()
 	{
 		yield return new WaitForSeconds(1.5f);
+		// Аудит камер: Boot-камеры (PixelPerfectCamera_UI depth5, DummyCamera) не должны жить в Main.
+		foreach (var cam in FindObjectsOfType<Camera>(true))
+		{
+			if (cam.gameObject.scene.name == "DelusionBoot" && cam.enabled)
+			{
+				cam.enabled = false;
+				Debug.Log($"[PortBoot] disabled Boot camera '{cam.gameObject.name}' depth={cam.depth}");
+			}
+		}
 		EnsureSingleton<DelusionManager>();
 		EnsureSingleton<DelusionSceneControl>();
 		EnsureSingleton<RegionSceneManager>();
@@ -222,6 +262,7 @@ public class PortBootstrap : MonoBehaviour
 				cam.enabled = true;
 				PlayerCam = cam;
 				cam.depth = 10;
+				Camera.onPostRender += OnAnyPostRender;
 				Debug.Log($"[PortBoot] player camera kept: {path} pos={cam.transform.position}");
 			}
 			else if (cam.enabled)
