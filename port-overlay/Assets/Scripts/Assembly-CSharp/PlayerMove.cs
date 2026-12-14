@@ -261,6 +261,11 @@ public class PlayerMove : MonoBehaviour
 		CheckIsMoving();
 		Sprint();
 		MoveCalculation();
+		// AUDIT-012: freezeMovement раньше обнулял только оси — прыжок/присед/додж работали.
+		if (freezeMovement)
+		{
+			return;
+		}
 		bool jumpPressed = SimpleInput.GetButtonDown("Jump")
 			|| (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame);
 		if (jumpPressed)
@@ -286,7 +291,10 @@ public class PlayerMove : MonoBehaviour
 		isCrouched = !isCrouched;
 		if (controller != null && controllerHeight > 0f)
 		{
-			controller.height = isCrouched ? controllerHeight * 0.6f : controllerHeight;
+			// AUDIT-013: без пересчёта center капсула приседа «подпрыгивает» (низ уходит от земли).
+			float newHeight = isCrouched ? controllerHeight * 0.6f : controllerHeight;
+			controller.height = newHeight;
+			controller.center = controllerCentre + Vector3.down * ((controllerHeight - newHeight) * 0.5f);
 		}
 		if (playerLook != null)
 		{

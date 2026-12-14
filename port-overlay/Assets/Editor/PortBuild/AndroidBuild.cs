@@ -483,24 +483,31 @@ namespace PortBuild
                 Directory.CreateDirectory(dir);
                 string rendererPath = "Assets/PortBuild/PortRenderer.asset";
                 string pipelinePath = "Assets/PortBuild/PortPipeline.asset";
-                var rendererData = ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.UniversalRendererData>();
-                if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(rendererPath) == null)
+                // Рендерер тоже клонируем из оригинала (postProcessData и пр. поля не null),
+                // шейдеры заменяем ниже, фичи чистим.
+                var rendererData = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>(rendererPath);
+                if (rendererData == null)
                 {
-                    AssetDatabase.CreateAsset(rendererData, rendererPath);
-                }
-                else
-                {
-                    UnityEngine.Object.DestroyImmediate(rendererData);
+                    if (!AssetDatabase.CopyAsset("Assets/MonoBehaviour/DreadPipeline_Renderer.asset", rendererPath))
+                    {
+                        Debug.LogWarning("[PortBuild] clean pipeline: CopyAsset DreadPipeline_Renderer failed");
+                        return null;
+                    }
+                    AssetDatabase.ImportAsset(rendererPath);
                     rendererData = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRendererData>(rendererPath);
                 }
-                var pipe = ScriptableObject.CreateInstance<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>();
-                if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(pipelinePath) == null)
+                // Batch15: НЕ CreateInstance с нуля — у чистого ассета null-поля (global settings и др.)
+                // дают NRE в SetupPerFrameShaderConstants каждый кадр (batch13-лог: 1802 за сессию).
+                // Клонируем оригинальный DreadPipeline целиком, подменяем только renderer-data.
+                var pipe = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>(pipelinePath);
+                if (pipe == null)
                 {
-                    AssetDatabase.CreateAsset(pipe, pipelinePath);
-                }
-                else
-                {
-                    UnityEngine.Object.DestroyImmediate(pipe);
+                    if (!AssetDatabase.CopyAsset("Assets/MonoBehaviour/DreadPipeline.asset", pipelinePath))
+                    {
+                        Debug.LogWarning("[PortBuild] clean pipeline: CopyAsset DreadPipeline failed");
+                        return null;
+                    }
+                    AssetDatabase.ImportAsset(pipelinePath);
                     pipe = AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset>(pipelinePath);
                 }
                 if (rendererData == null || pipe == null)
@@ -541,6 +548,13 @@ namespace PortBuild
                         {
                             Debug.LogWarning($"[PortBuild] clean renderer shader {pair.Item1} not found by name '{pair.Item2}'");
                         }
+                    }
+                    rso.ApplyModifiedProperties();
+                    // Чистим фичи клона (RetroRenderFeature оригинала — dummy, не нужен).
+                    var feats = rso.FindProperty("m_RendererFeatures");
+                    if (feats != null)
+                    {
+                        feats.arraySize = 0;
                     }
                     rso.ApplyModifiedProperties();
                     // Guard: критические шейдеры блита должны быть назначены, иначе чистый

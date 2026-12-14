@@ -103,6 +103,7 @@ public class PortBootstrap : MonoBehaviour
 		}
 		if (Time.time - lastAxesLog > 2f)
 		{
+			PortTouchUI.ResetSticksIfIdle();
 			float fps = fpsTimer > 0f ? framesSinceLog / fpsTimer : 0f;
 			var pm = PlayerMove.instance;
 			string pos = pm != null
@@ -801,40 +802,8 @@ public static class PortTouchUI
 				c.gameObject.SetActive(false);
 			}
 		}
-		// AUDIT-002: раньше свип уничтожал ЛЮБЫЕ канвасы — теперь только Boot-меню по явному списку,
-		// HUD/диалоговые канвасы игры не трогаем.
-		foreach (var tr in UnityEngine.Object.FindObjectsOfType<Transform>(true))
-		{
-			if (tr.gameObject.activeSelf
-				&& tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
-				&& tr.GetComponentInParent<Canvas>() != null)
-			{
-				var owner = tr.GetComponentInParent<Canvas>();
-				if (owner != null && IsBootCanvas(owner))
-				{
-					Debug.Log($"[PortBoot] destroying options object '{tr.name}'");
-					UnityEngine.Object.Destroy(tr.gameObject);
-				}
-			}
-		}
-		// Диагностика: кто рисует Options-панель, если канвасов кроме нашего нет.
-		int shown = 0;
-		foreach (var g in UnityEngine.Object.FindObjectsOfType<Graphic>(true))
-		{
-			var p = g.transform;
-			string path = p.name;
-			var par = p.parent;
-			while (par != null)
-			{
-				path = par.name + "/" + path;
-				par = par.parent;
-			}
-			if (path.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0 && shown++ < 8)
-			{
-				var cv = g.GetComponentInParent<Canvas>();
-				Debug.Log($"[PortBoot] OPTION-GRAPHIC path={path} goActive={g.gameObject.activeInHierarchy} canvas={(cv != null ? cv.gameObject.name + " en=" + cv.enabled + " sort=" + cv.sortingOrder : "NONE")}");
-			}
-		}
+		// Аудит perf: сканы Transform/Graphic по сцене каждые 2с убраны (давили FPS и спамили лог);
+		// Option-объекты Boot-канвасов глушит BootRoutine один раз при загрузке Boot.
 	}
 
 	public static void Create()
@@ -869,10 +838,10 @@ public static class PortTouchUI
 		// Динамические джойстики: появляются под пальцем в своей половине экрана.
 		MakeDynamicJoystick(canvasGo.transform, "MoveStick",
 			new Vector2(0f, 0f), new Vector2(0.45f, 1f),
-			"Horizontal", "Vertical", new Color(1f, 1f, 1f, 0.55f));
+			"Horizontal", "Vertical", new Color(0.22f, 0.22f, 0.22f, 0.85f));
 		MakeDynamicJoystick(canvasGo.transform, "LookStick",
 			new Vector2(0.55f, 0f), new Vector2(1f, 1f),
-			"LookX", "LookY", new Color(0.6f, 0.85f, 1f, 0.55f));
+			"LookX", "LookY", new Color(0.12f, 0.22f, 0.32f, 0.85f));
 
 		// Кнопки действий справа внизу.
 		MakeButton(canvasGo.transform, "Jump", new Vector2(-170f, 190f), 150f, new Color(0.3f, 0.9f, 0.4f, 0.9f), "Jump");
@@ -884,6 +853,46 @@ public static class PortTouchUI
 		MakeButton(canvasGo.transform, "Dodge", new Vector2(-620f, 430f), 120f, new Color(0.7f, 0.4f, 0.95f, 0.9f), "Dodge");
 
 		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
+	}
+
+	// Аудит стиков: SimpleInput Joystick при потерянном PointerUp залипает held=true и opacity=1
+	// (визуальные квадраты не гаснут). Сбрасываем приватное состояние, когда все оси в нуле.
+	public static readonly System.Collections.Generic.List<Joystick> Sticks = new System.Collections.Generic.List<Joystick>();
+
+	public static void ResetSticksIfIdle()
+	{
+		if (System.Math.Abs(SimpleInput.GetAxis("Horizontal")) > 0.001f
+			|| System.Math.Abs(SimpleInput.GetAxis("Vertical")) > 0.001f
+			|| System.Math.Abs(SimpleInput.GetAxis("LookX")) > 0.001f
+			|| System.Math.Abs(SimpleInput.GetAxis("LookY")) > 0.001f)
+		{
+			return;
+		}
+		foreach (var joy in Sticks)
+		{
+			if (joy == null)
+			{
+				continue;
+			}
+			SetPrivateField(joy, "joystickHeld", false);
+			SetPrivateField(joy, "opacity", 0f);
+			var thumbF = joy.GetType().GetField("thumb", BindingFlags.NonPublic | BindingFlags.Instance);
+			var thumbImg = thumbF != null ? thumbF.GetValue(joy) as Image : null;
+			if (thumbImg != null)
+			{
+				var c = thumbImg.color;
+				c.a = 0f;
+				thumbImg.color = c;
+				thumbImg.rectTransform.localPosition = Vector3.zero;
+			}
+			var bg = joy.GetComponent<Image>();
+			if (bg != null)
+			{
+				var c = bg.color;
+				c.a = 0f;
+				bg.color = c;
+			}
+		}
 	}
 
 	private static void MakeDynamicJoystick(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax,
@@ -908,7 +917,7 @@ public static class PortTouchUI
 		joyRt.anchorMax = center;
 		joyRt.pivot = new Vector2(0.5f, 0.5f);
 		joyRt.anchoredPosition = Vector2.zero;
-		joyRt.sizeDelta = new Vector2(300f, 300f);
+		joyRt.sizeDelta = new Vector2(220f, 220f);
 		var joyBg = joyGo.AddComponent<Image>();
 		joyBg.color = tint;
 		joyBg.raycastTarget = false;
@@ -924,6 +933,7 @@ public static class PortTouchUI
 		thumbImg.raycastTarget = false;
 
 		var joystick = joyGo.AddComponent<Joystick>();
+		Sticks.Add(joystick);
 		SetPrivateField(joystick, "thumb", thumbImg);
 		SetPrivateField(joystick, "movementAreaRadius", 95f);
 		SetPrivateField(joystick, "isDynamicJoystick", true);

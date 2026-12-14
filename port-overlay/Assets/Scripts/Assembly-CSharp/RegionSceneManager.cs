@@ -32,6 +32,8 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 		{
 			if (state == RegionLoadingState.Loaded || state == RegionLoadingState.Loading)
 			{
+				// Иначе needsLoading залипает и ProcessPending спамит OnRegionChanged каждый кадр.
+				needsLoading = false;
 				return;
 			}
 			string sceneName = RegionSceneLoader.SceneFromMasterRegion(region);
