@@ -225,7 +225,7 @@ public class PortBootstrap : MonoBehaviour
 						continue;
 					}
 					float d = Vector3.Distance(r.bounds.ClosestPoint(pmCull.transform.position), pmCull.transform.position);
-					if (d > 300f)
+					if (d > 200f)
 					{
 						r.enabled = false;
 						rcull++;
@@ -289,10 +289,11 @@ public static class PortTouchUI
 	{
 		foreach (var c in UnityEngine.Object.FindObjectsOfType<Canvas>(true))
 		{
-			if (c != PortCanvas && c.enabled)
+			if (c != PortCanvas)
 			{
-				c.enabled = false;
-				Debug.Log($"[PortBoot] disabled foreign canvas '{c.gameObject.name}' sort={c.sortingOrder}");
+				// Destroy, а не disable: вложенные канвасы (overrideSorting) переживают disable родителя.
+				Debug.Log($"[PortBoot] destroying foreign canvas '{c.gameObject.name}' sort={c.sortingOrder}");
+				UnityEngine.Object.Destroy(c.gameObject);
 			}
 		}
 		foreach (var tr in UnityEngine.Object.FindObjectsOfType<Transform>(true))
@@ -301,8 +302,8 @@ public static class PortTouchUI
 				&& tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
 				&& tr.GetComponentInParent<Canvas>() != null)
 			{
-				Debug.Log($"[PortBoot] disabling options object '{tr.name}'");
-				tr.gameObject.SetActive(false);
+				Debug.Log($"[PortBoot] destroying options object '{tr.name}'");
+				UnityEngine.Object.Destroy(tr.gameObject);
 			}
 		}
 	}

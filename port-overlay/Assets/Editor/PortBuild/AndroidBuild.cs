@@ -154,8 +154,9 @@ namespace PortBuild
                             skipped++;
                             continue;
                         }
-                        // Lit: пайплайн теперь грузится (remap signed fileID починен) — маджента была из-за inactive URP.
-                        var target = (unlit != null && shName.IndexOf("Unlit", System.StringComparison.OrdinalIgnoreCase) >= 0) ? unlit : lit;
+                        // Unlit для всех: Lit на Vulkan/Mali дорог по фрагментам (FPS 22 даже после calлов);
+                        // PSX-стиль игры плоских текстур не страдает, а URP-пайплайн теперь активен (remap починен).
+                        var target = unlit != null ? unlit : lit;
                         Texture mainTex = null;
                         if (mat.HasProperty("_MainTex")) mainTex = mat.GetTexture("_MainTex");
                         if (mainTex == null && mat.HasProperty("_BaseMap")) mainTex = mat.GetTexture("_BaseMap");
