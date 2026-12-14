@@ -139,6 +139,23 @@ public class PortBootstrap : MonoBehaviour
 					}
 				}
 				Debug.Log($"[PortBoot] CAMCENSUS enabledActive={enabledCams} [{census}]");
+				// Диагностика битой геометрии: что прямо перед камерой (имя/путь/скейл/bounds).
+				if (PlayerCam != null)
+				{
+					if (Physics.Raycast(PlayerCam.transform.position, PlayerCam.transform.forward, out var hit, 30f))
+					{
+						var tr = hit.collider.transform;
+						var rend = hit.collider.GetComponent<Renderer>();
+						string rinfo = rend != null
+							? $"rend={rend.GetType().Name} boundsSize={rend.bounds.size} mat={(rend.sharedMaterial != null ? rend.sharedMaterial.name : "NULL")}"
+							: "rend=NONE";
+						Debug.Log($"[PortBoot] CAMRAY hit '{hit.collider.gameObject.name}' path={GetPath(tr)} dist={hit.distance:F1} scale={tr.lossyScale} {rinfo}");
+					}
+					else
+					{
+						Debug.Log("[PortBoot] CAMRAY no hit within 30m");
+					}
+				}
 			}
 			Debug.Log($"[PortBoot] axes H={SimpleInput.GetAxis("Horizontal"):F2} V={SimpleInput.GetAxis("Vertical"):F2} LX={SimpleInput.GetAxis("LookX"):F2} LY={SimpleInput.GetAxis("LookY"):F2} FPS={fps:F0} {camEn} {pos}");
 			lastAxesLog = Time.time;
@@ -547,7 +564,7 @@ public class PortBootstrap : MonoBehaviour
 				continue;
 			}
 			float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
-			if (d > 250f)
+			if (d > 180f)
 			{
 				// Только рендереры, включённые игрой: выключенные игрой не трогаем и не регистрируем.
 				if (r.enabled)
@@ -590,7 +607,7 @@ public class PortBootstrap : MonoBehaviour
 				continue;
 			}
 			float d = Vector3.Distance(r.bounds.ClosestPoint(pp), pp);
-			if (d < 220f)
+			if (d < 160f)
 			{
 				r.enabled = true;
 				toNear.Add(r);
@@ -611,7 +628,7 @@ public class PortBootstrap : MonoBehaviour
 				continue;
 			}
 			float d = Vector3.Distance(r.bounds.ClosestPoint(pp), pp);
-			if (d > 300f)
+			if (d > 220f)
 			{
 				r.enabled = false;
 				toFar.Add(r);
