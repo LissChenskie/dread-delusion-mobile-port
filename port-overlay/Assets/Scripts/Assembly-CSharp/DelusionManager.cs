@@ -261,7 +261,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	{
 		// Порт (batch25): старт RUNNING (PortBootstrap уже ведёт цепочку PreBoot->Boot->Main->Starting).
 		currentGameState = GameState.RUNNING;
-		Debug.Log("[DelusionManager] Init (port): state=RUNNING");
+		UnityEngine.Debug.Log("[DelusionManager] Init (port): state=RUNNING");
 	}
 
 	private void Update()
@@ -380,7 +380,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	{
 		// Порт: PortBootstrap уже загрузил цепочку сцен; фиксируем RUNNING.
 		currentGameState = GameState.RUNNING;
-		Debug.Log($"[DelusionManager] StartGame (port) scene='{sceneName}' state=RUNNING");
+		UnityEngine.Debug.Log($"[DelusionManager] StartGame (port) scene='{sceneName}' state=RUNNING");
 	}
 
 	public void StartGame_AfterLoad()
@@ -477,7 +477,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	public void UpdateState(GameState state)
 	{
 		currentGameState = state;
-		Debug.Log($"[DelusionManager] UpdateState -> {state}");
+		UnityEngine.Debug.Log($"[DelusionManager] UpdateState -> {state}");
 	}
 
 	public bool CheckHardMode()
