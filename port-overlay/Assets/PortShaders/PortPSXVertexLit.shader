@@ -60,12 +60,7 @@ Shader "PortPSX/VertexLit"
 				VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
 				float4 pos = posInputs.positionCS;
 
-				// PSX vertex snapping: квантование в клип-пространстве (мягкое: 320/wobble).
-				if (_VertexWobble > 0.001 && _VertexWobble < 10.0)
-				{
-					float snapRes = 1200.0 * _VertexWobble;
-					pos.xy = floor(pos.xy * snapRes) / snapRes;
-				}
+				// Batch21: vertex snap выключен по требованию владельца (текстуры плыли).
 				output.pos = pos;
 				float2 uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
 				output.uvw = uv * pos.w;
@@ -83,8 +78,8 @@ Shader "PortPSX/VertexLit"
 			half4 frag(Varyings input) : SV_Target
 			{
 				// _AffineStrength в оригинале — проценты подмешивания affine (15 у большинства).
-				float2 uvAffine = input.uvw / max(input.w, 1e-5);
-				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.005));
+				// Batch21: affine выключен по требованию владельца — всегда перспективный UV.
+				float2 uv = input.uvP;
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON

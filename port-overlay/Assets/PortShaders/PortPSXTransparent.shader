@@ -59,11 +59,6 @@ Shader "PortPSX/Transparent"
 				Varyings output;
 				VertexPositionInputs posInputs = GetVertexPositionInputs(input.positionOS.xyz);
 				float4 pos = posInputs.positionCS;
-				if (_VertexWobble > 0.001 && _VertexWobble < 10.0)
-				{
-					float snapRes = 1200.0 * _VertexWobble;
-					pos.xy = floor(pos.xy * snapRes) / snapRes;
-				}
 				output.pos = pos;
 				float2 uv = input.uv * _MainTex_ST.xy + _MainTex_ST.zw;
 				output.uvw = uv * pos.w;
@@ -79,8 +74,7 @@ Shader "PortPSX/Transparent"
 
 			half4 frag(Varyings input) : SV_Target
 			{
-				float2 uvAffine = input.uvw / max(input.w, 1e-5);
-				float2 uv = lerp(input.uvP, uvAffine, saturate(_AffineStrength * 0.005));
+				float2 uv = input.uvP;
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
 
 			#ifdef _ALPHATEST_ON
