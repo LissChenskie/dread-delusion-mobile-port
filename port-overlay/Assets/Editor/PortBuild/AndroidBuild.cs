@@ -66,13 +66,36 @@ namespace PortBuild
             }
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            // Boot vertical slice: PreBoot -> Boot -> Main -> Starting (аддитивно в рантайме).
+            // Полная игра: все 26 сцен в билде (PreBoot первая — точка входа).
+            // Регионы подгружаются аддитивно в рантайме proximity-стримером PortBootstrap.
             var desiredScenes = new[]
             {
                 "Assets/__Scenes/DelusionPreBoot.unity",
                 "Assets/__Scenes/DelusionBoot.unity",
                 "Assets/__Scenes/DelusionMain.unity",
+                "Assets/__Scenes/DelusionMenu.unity",
+                "Assets/__Scenes/DelusionAudio.unity",
+                "Assets/__Scenes/DelusionCredits.unity",
+                "Assets/__Scenes/DelusionCombatTest.unity",
                 "Assets/__Scenes/REGION_Starting.unity",
+                "Assets/__Scenes/REGION_Hallowshire.unity",
+                "Assets/__Scenes/REGION_Endless.unity",
+                "Assets/__Scenes/REGION_Clockwork.unity",
+                "Assets/__Scenes/REGION_Underlands.unity",
+                "Assets/__Scenes/REGION_Cradle.unity",
+                "Assets/__Scenes/REGION_MushroomIsle.unity",
+                "Assets/__Scenes/REGION_ObservatoryIsle.unity",
+                "Assets/__Scenes/REGION_DemoIsle.unity",
+                "Assets/__Scenes/REGION_WikkanIsle.unity",
+                "Assets/__Scenes/REGION_MinesHallow.unity",
+                "Assets/__Scenes/REGION_MinesEndless.unity",
+                "Assets/__Scenes/REGION_PlayerHouse.unity",
+                "Assets/__Scenes/REGION_DungeonEmberian.unity",
+                "Assets/__Scenes/REGION_DungeonEndless.unity",
+                "Assets/__Scenes/REGION_DesertIsland.unity",
+                "Assets/__Scenes/REGION_GodWarIsland.unity",
+                "Assets/__Scenes/REGION_CreatureIsland.unity",
+                "Assets/__Scenes/REGION_TinyIslands.unity",
             };
             foreach (var sp in desiredScenes)
             {
@@ -105,6 +128,72 @@ namespace PortBuild
             catch (Exception ex)
             {
                 Debug.LogWarning($"[PortBuild] camera dump failed: {ex.Message}");
+            }
+
+            // Центры+радиусы REGION-сцен: открываем аддитивно, меряем суммарные bounds рендереров,
+            // пишем Resources/PortRegionCenters.json — рантайм-стример грузит регионы по близости к игроку.
+            try
+            {
+                var items = new System.Text.StringBuilder();
+                int itemCount = 0;
+                foreach (var sp in desiredScenes)
+                {
+                    string fileName = Path.GetFileNameWithoutExtension(sp);
+                    if (!fileName.StartsWith("REGION_") && fileName != "DelusionCombatTest")
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        // Main уже открыта Single выше — аддитивно поверх неё.
+                        var scene = EditorSceneManager.OpenScene(sp, OpenSceneMode.Additive);
+                        var agg = new Bounds();
+                        bool any = false;
+                        foreach (var r in UnityEngine.Object.FindObjectsOfType<Renderer>(true))
+                        {
+                            if (r.gameObject.scene != scene)
+                            {
+                                continue;
+                            }
+                            if (!any)
+                            {
+                                agg = r.bounds;
+                                any = true;
+                            }
+                            else
+                            {
+                                agg.Encapsulate(r.bounds);
+                            }
+                        }
+                        if (any)
+                        {
+                            if (itemCount > 0) items.Append(",");
+                            items.Append("{\"scene\":\"").Append(fileName).Append("\",\"cx\":")
+                                .Append(agg.center.x.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append(",\"cy\":").Append(agg.center.y.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append(",\"cz\":").Append(agg.center.z.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append(",\"r\":").Append(agg.extents.magnitude.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+                                .Append("}");
+                            itemCount++;
+                            Debug.Log($"[PortBuild] REGIONCENTER {fileName} center={agg.center} radius={agg.extents.magnitude:F0}");
+                        }
+                        EditorSceneManager.CloseScene(scene, true);
+                    }
+                    catch (Exception exScene)
+                    {
+                        Debug.LogWarning($"[PortBuild] region center scan failed for {sp}: {exScene.Message}");
+                    }
+                }
+                string resDir = Path.Combine(Application.dataPath, "Resources");
+                Directory.CreateDirectory(resDir);
+                string jsonPath = Path.Combine(resDir, "PortRegionCenters.json");
+                File.WriteAllText(jsonPath, "{\"items\":[" + items + "]}");
+                AssetDatabase.ImportAsset("Assets/Resources/PortRegionCenters.json");
+                Debug.Log($"[PortBuild] region centers written: {itemCount} -> {jsonPath}");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[PortBuild] region center scan failed: {ex.Message}");
             }
 
             // ActiveInputHandler=Both через SerializedObject (API в 2022.3 нет публичного сеттера).

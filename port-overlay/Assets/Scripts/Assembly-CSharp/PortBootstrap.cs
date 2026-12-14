@@ -32,6 +32,30 @@ public class PortBootstrap : MonoBehaviour
 	// LoadingCanvas с фейдером во время BootGame-перехода и убивал корутину загрузки.
 	public static bool MainReady;
 
+	// Динамический калллинг: рендереры, выключенные нами (far) / включённые рядом (near).
+	private readonly System.Collections.Generic.HashSet<Renderer> cullFar = new System.Collections.Generic.HashSet<Renderer>();
+	private readonly System.Collections.Generic.HashSet<Renderer> cullNear = new System.Collections.Generic.HashSet<Renderer>();
+	private float lastCull;
+	private float lastStream;
+	private bool streamInitDone;
+
+	[Serializable]
+	private class RegionCenterItem
+	{
+		public string scene;
+		public float cx, cy, cz, r;
+	}
+
+	[Serializable]
+	private class RegionCenterList
+	{
+		public RegionCenterItem[] items;
+	}
+
+	private readonly System.Collections.Generic.List<RegionCenterItem> regionCenters = new System.Collections.Generic.List<RegionCenterItem>();
+	private readonly System.Collections.Generic.Dictionary<string, DreadMasterRegions> sceneToRegion = new System.Collections.Generic.Dictionary<string, DreadMasterRegions>();
+	private readonly System.Collections.Generic.HashSet<string> streamedLoaded = new System.Collections.Generic.HashSet<string>();
+
 	private void Awake()
 	{
 		SceneManager.sceneLoaded += OnSceneLoaded;
@@ -51,6 +75,16 @@ public class PortBootstrap : MonoBehaviour
 		{
 			lastSweep = Time.time;
 			PortTouchUI.SweepForeignCanvases();
+		}
+		if (MainReady && Time.time - lastCull > 2f)
+		{
+			lastCull = Time.time;
+			PeriodicCull();
+		}
+		if (MainReady && Time.time - lastStream > 4f)
+		{
+			lastStream = Time.time;
+			PeriodicStream();
 		}
 		if (Time.time - lastAxesLog > 2f)
 		{
@@ -89,7 +123,7 @@ public class PortBootstrap : MonoBehaviour
 		{
 			StartCoroutine(MainRoutine());
 		}
-		else if (scene.name == "REGION_Starting")
+		else if (scene.name.StartsWith("REGION_") || scene.name == "DelusionCombatTest")
 		{
 			StartCoroutine(StartingRoutine(scene));
 		}
@@ -197,6 +231,11 @@ public class PortBootstrap : MonoBehaviour
 					if (c.gameObject.name == "PlayerCamera")
 					{
 						Debug.Log($"[PortBoot] CAMERA en={c.enabled} depth={c.depth} near={c.nearClipPlane} far={c.farClipPlane} clear={c.clearFlags} bg={c.backgroundColor} mask={c.cullingMask} rect={c.rect} euler={c.transform.eulerAngles} pos={c.transform.position}");
+						Debug.Log($"[PortBoot] CAMERA fov={c.fieldOfView} fwd={c.transform.forward} skyboxMat={(RenderSettings.skybox != null ? RenderSettings.skybox.shader.name : "NULL")}");
+						// Скайбокс может рендериться чёрным (битый материал) — форсим сплошной фон, геометрия поверх него видна в любом случае.
+						c.clearFlags = CameraClearFlags.SolidColor;
+						c.backgroundColor = new Color(0.35f, 0.5f, 0.7f, 1f);
+						Debug.Log("[PortBoot] CAMERA clear forced SolidColor (0.35,0.5,0.7)");
 					}
 				}
 			}
@@ -206,6 +245,31 @@ public class PortBootstrap : MonoBehaviour
 				if (l.enabled) lights++;
 			}
 			Debug.Log($"[PortBoot] enabled Lights in Main: {lights}");
+			// Образцы материалов ближних рендереров: чем рендерит мир на самом деле.
+			if (pmCam != null)
+			{
+				int shown = 0;
+				foreach (var r in FindObjectsOfType<Renderer>(true))
+				{
+					if (!r.enabled || shown >= 6)
+					{
+						continue;
+					}
+					float d = Vector3.Distance(r.bounds.ClosestPoint(pmCam.transform.position), pmCam.transform.position);
+					if (d > 60f)
+					{
+						continue;
+					}
+					var m = r.sharedMaterial;
+					string mn = m != null ? m.name : "NULL";
+					string sn = m != null && m.shader != null ? m.shader.name : "NULL";
+					bool hasBase = m != null && m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null;
+					bool hasMain = m != null && m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null;
+					Debug.Log($"[PortBoot] NEAR-REND '{r.gameObject.name}' dist={d:F0} mat={mn} shader={sn} baseMap={hasBase} mainTex={hasMain}");
+					shown++;
+				}
+				Debug.Log($"[PortBoot] NEAR-REND shown={shown}");
+			}
 			var scDiag = DelusionSceneControl.Instance;
 			if (scDiag != null && scDiag.faderCanvasGroup != null)
 			{
@@ -231,7 +295,9 @@ public class PortBootstrap : MonoBehaviour
 			if (world != null && pm != null)
 			{
 				Vector3 playerPos = pm.transform.position;
-				int disabled = 0, kept = 0;
+				// Корни мира НЕ деактивируем (коллайдеры/логика должны жить везде) —
+				// только лог для карты стриминга; видимость режет по-рендерерный калллинг ниже.
+				int farCount = 0, nearCount = 0;
 				foreach (Transform child in world.transform)
 				{
 					if (!child.gameObject.activeSelf)
@@ -241,7 +307,7 @@ public class PortBootstrap : MonoBehaviour
 					var rends = child.GetComponentsInChildren<Renderer>(true);
 					if (rends.Length == 0)
 					{
-						kept++;
+						nearCount++;
 						continue;
 					}
 					var bounds = rends[0].bounds;
@@ -250,18 +316,17 @@ public class PortBootstrap : MonoBehaviour
 						bounds.Encapsulate(rends[i].bounds);
 					}
 					float dist = Vector3.Distance(bounds.center, playerPos);
+					Debug.Log($"[PortBoot] world child '{child.name}' center={bounds.center} radius={bounds.extents.magnitude:F0} dist={dist:F0} renderers={rends.Length}");
 					if (dist > 250f)
 					{
-						child.gameObject.SetActive(false);
-						disabled++;
-						Debug.Log($"[PortBoot] world cull OFF '{child.name}' dist={dist:F0} renderers={rends.Length}");
+						farCount++;
 					}
 					else
 					{
-						kept++;
+						nearCount++;
 					}
 				}
-				Debug.Log($"[PortBoot] world cull done: disabled={disabled} kept={kept}");
+				Debug.Log($"[PortBoot] world children scan: far={farCount} near={nearCount} (no deactivation)");
 			}
 		}
 		catch (Exception ex)
@@ -271,36 +336,10 @@ public class PortBootstrap : MonoBehaviour
 		// Глушим все чужие канвасы (Boot-остатки DDOL + меню Main): панель опций жила
 		// во вложенном канвасе и переживала отключение родителей.
 		PortTouchUI.SweepForeignCanvases();
-		// По-рендерерный калллинг дальних объектов Main (FPS на A51).
+		// По-рендерерный калллинг дальних объектов Main (FPS на A51) с регистрацией для динамики.
 		try
 		{
-			var pmCull = PlayerMove.instance;
-			if (pmCull != null)
-			{
-				int rcull = 0, rkeep = 0;
-				foreach (var r in FindObjectsOfType<Renderer>(true))
-				{
-					if (!r.enabled)
-					{
-						continue;
-					}
-					float d = Vector3.Distance(r.bounds.ClosestPoint(pmCull.transform.position), pmCull.transform.position);
-					if (d > 250f)
-					{
-						r.enabled = false;
-						rcull++;
-					}
-					else
-					{
-						if (rkeep < 10)
-						{
-							Debug.Log($"[PortBoot] cull-keep sample '{r.gameObject.name}' dist={d:F0}");
-						}
-						rkeep++;
-					}
-				}
-				Debug.Log($"[PortBoot] renderer cull: disabled={rcull} kept={rkeep}");
-			}
+			RegisterCull(default(Scene), false);
 		}
 		catch (Exception ex)
 		{
@@ -358,35 +397,174 @@ public class PortBootstrap : MonoBehaviour
 		yield return null;
 		try
 		{
-			var pm = PlayerMove.instance;
-			if (pm != null)
-			{
-				int rcull = 0, rkeep = 0;
-				foreach (var r in FindObjectsOfType<Renderer>(true))
-				{
-					if (!r.enabled || r.gameObject.scene != scene)
-					{
-						continue;
-					}
-					float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
-					if (d > 250f)
-					{
-						r.enabled = false;
-						rcull++;
-					}
-					else
-					{
-						rkeep++;
-					}
-				}
-				Debug.Log($"[PortBoot] Starting renderer cull: disabled={rcull} kept={rkeep}");
-			}
+			RegisterCull(scene, true);
 		}
 		catch (Exception ex)
 		{
-			Debug.LogWarning($"[PortBoot] Starting cull failed: {ex.Message}");
+			Debug.LogWarning($"[PortBoot] region cull failed: {ex.Message}");
 		}
 		PortTouchUI.SweepForeignCanvases();
+	}
+
+	private void RegisterCull(Scene sceneFilter, bool filterByScene)
+	{
+		var pm = PlayerMove.instance;
+		if (pm == null)
+		{
+			return;
+		}
+		int disabled = 0, kept = 0;
+		foreach (var r in FindObjectsOfType<Renderer>(true))
+		{
+			if (filterByScene && r.gameObject.scene != sceneFilter)
+			{
+				continue;
+			}
+			if (r is ParticleSystemRenderer)
+			{
+				continue;
+			}
+			float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
+			if (d > 250f)
+			{
+				// Только рендереры, включённые игрой: выключенные игрой не трогаем и не регистрируем.
+				if (r.enabled)
+				{
+					r.enabled = false;
+					disabled++;
+					cullFar.Add(r);
+					cullNear.Remove(r);
+				}
+			}
+			else
+			{
+				// Не трогаем рендереры, выключенные самой игрой до нас: в near кладём только включённые.
+				if (r.enabled)
+				{
+					kept++;
+					cullNear.Add(r);
+					cullFar.Remove(r);
+				}
+			}
+		}
+		Debug.Log($"[PortBoot] register cull scene={sceneFilter.name}: disabledNow={disabled} keptNow={kept}");
+	}
+
+	private void PeriodicCull()
+	{
+		var pm = PlayerMove.instance;
+		if (pm == null)
+		{
+			return;
+		}
+		Vector3 pp = pm.transform.position;
+		// Far -> near: включить ближние.
+		var toNear = new System.Collections.Generic.List<Renderer>();
+		foreach (var r in cullFar)
+		{
+			if (r == null)
+			{
+				toNear.Add(r);
+				continue;
+			}
+			float d = Vector3.Distance(r.bounds.ClosestPoint(pp), pp);
+			if (d < 220f)
+			{
+				r.enabled = true;
+				toNear.Add(r);
+				cullNear.Add(r);
+			}
+		}
+		foreach (var r in toNear)
+		{
+			cullFar.Remove(r);
+		}
+		// Near -> far: выключить уехавшие.
+		var toFar = new System.Collections.Generic.List<Renderer>();
+		foreach (var r in cullNear)
+		{
+			if (r == null)
+			{
+				toFar.Add(r);
+				continue;
+			}
+			float d = Vector3.Distance(r.bounds.ClosestPoint(pp), pp);
+			if (d > 300f)
+			{
+				r.enabled = false;
+				toFar.Add(r);
+				cullFar.Add(r);
+			}
+		}
+		foreach (var r in toFar)
+		{
+			cullNear.Remove(r);
+		}
+	}
+
+	private void PeriodicStream()
+	{
+		var pm = PlayerMove.instance;
+		if (pm == null)
+		{
+			return;
+		}
+		if (!streamInitDone)
+		{
+			streamInitDone = true;
+			try
+			{
+				var ta = Resources.Load<TextAsset>("PortRegionCenters");
+				if (ta != null)
+				{
+					var list = JsonUtility.FromJson<RegionCenterList>(ta.text);
+					if (list != null && list.items != null)
+					{
+						regionCenters.AddRange(list.items);
+					}
+				}
+				Debug.Log($"[PortBoot] region centers loaded: {regionCenters.Count}");
+			}
+			catch (Exception ex)
+			{
+				Debug.LogWarning($"[PortBoot] region centers load failed: {ex.Message}");
+			}
+			foreach (DreadMasterRegions reg in System.Enum.GetValues(typeof(DreadMasterRegions)))
+			{
+				string sn = RegionSceneLoader.SceneFromMasterRegion(reg);
+				if (!string.IsNullOrEmpty(sn) && !sceneToRegion.ContainsKey(sn))
+				{
+					sceneToRegion[sn] = reg;
+				}
+			}
+		}
+		var rsm = RegionSceneManager.Instance;
+		if (rsm == null || regionCenters.Count == 0)
+		{
+			return;
+		}
+		Vector3 pp = pm.transform.position;
+		foreach (var item in regionCenters)
+		{
+			if (!sceneToRegion.TryGetValue(item.scene, out var reg))
+			{
+				continue;
+			}
+			float dist = Vector3.Distance(new Vector3(item.cx, item.cy, item.cz), pp);
+			bool want = dist < item.r + 300f;
+			if (want && !streamedLoaded.Contains(item.scene))
+			{
+				streamedLoaded.Add(item.scene);
+				Debug.Log($"[PortBoot] stream LOAD {item.scene} dist={dist:F0} r={item.r:F0}");
+				rsm.LoadRegion(reg);
+			}
+			else if (!want && dist > item.r + 900f && streamedLoaded.Contains(item.scene))
+			{
+				streamedLoaded.Remove(item.scene);
+				Debug.Log($"[PortBoot] stream UNLOAD {item.scene} dist={dist:F0} r={item.r:F0}");
+				rsm.UnloadRegion(reg);
+			}
+		}
 	}
 
 	private static void EnsureSingleton<T>() where T : MonoSingleton<T>
