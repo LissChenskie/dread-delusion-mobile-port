@@ -43,7 +43,7 @@ public class PortBootstrap : MonoBehaviour
 	{
 		framesSinceLog++;
 		fpsTimer += Time.unscaledDeltaTime;
-		if (Time.time - lastSweep > 5f)
+		if (Time.time - lastSweep > 2f)
 		{
 			lastSweep = Time.time;
 			PortTouchUI.SweepForeignCanvases();
@@ -353,6 +353,24 @@ public static class PortTouchUI
 			{
 				Debug.Log($"[PortBoot] destroying options object '{tr.name}'");
 				UnityEngine.Object.Destroy(tr.gameObject);
+			}
+		}
+		// Диагностика: кто рисует Options-панель, если канвасов кроме нашего нет.
+		int shown = 0;
+		foreach (var g in UnityEngine.Object.FindObjectsOfType<Graphic>(true))
+		{
+			var p = g.transform;
+			string path = p.name;
+			var par = p.parent;
+			while (par != null)
+			{
+				path = par.name + "/" + path;
+				par = par.parent;
+			}
+			if (path.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0 && shown++ < 8)
+			{
+				var cv = g.GetComponentInParent<Canvas>();
+				Debug.Log($"[PortBoot] OPTION-GRAPHIC path={path} goActive={g.gameObject.activeInHierarchy} canvas={(cv != null ? cv.gameObject.name + " en=" + cv.enabled + " sort=" + cv.sortingOrder : "NONE")}");
 			}
 		}
 	}
