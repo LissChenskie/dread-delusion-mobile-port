@@ -324,7 +324,7 @@ namespace PortBuild
                             string ap = AssetDatabase.GetAssetPath(sh);
                             if (ap != null && ap.StartsWith("Assets/Shader/"))
                             {
-                                var real = Shader.Find(sh.name);
+                                var real = FindRealShaderByName(sh.name);
                                 if (real != null && real != sh)
                                 {
                                     fp.objectReferenceValue = real;
@@ -446,6 +446,34 @@ namespace PortBuild
             Debug.Log($"[PortBuild] APK written: {outPath}");
         }
 
+        // Shader.Find по hidden-шейдерам URP в редакторе часто возвращает null —
+        // ищем настоящий пакетный ассет по токену имени и сверяем точное имя шейдера.
+        private static Shader FindRealShaderByName(string shaderName)
+        {
+            var byFind = Shader.Find(shaderName);
+            // Shader.Find может вернуть сам dummy-ассет; проверяем путь ниже при необходимости.
+            string token = shaderName;
+            int slash = shaderName.LastIndexOf('/');
+            if (slash >= 0 && slash + 1 < shaderName.Length)
+            {
+                token = shaderName.Substring(slash + 1);
+            }
+            foreach (var candGuid in AssetDatabase.FindAssets(token + " t:Shader"))
+            {
+                string candPath = AssetDatabase.GUIDToAssetPath(candGuid);
+                if (candPath == null || candPath.StartsWith("Assets/Shader/"))
+                {
+                    continue;
+                }
+                var cand = AssetDatabase.LoadAssetAtPath<Shader>(candPath);
+                if (cand != null && cand.name == shaderName)
+                {
+                    return cand;
+                }
+            }
+            return byFind;
+        }
+
         // Чистый URP-пайплайн из пакетных шейдеров (без dummy-шейдеров экспорта).
         private static UnityEngine.Rendering.RenderPipelineAsset CreateCleanPipeline()
         {
@@ -504,7 +532,7 @@ namespace PortBuild
                     foreach (var pair in map)
                     {
                         var fp = shadersProp.FindPropertyRelative(pair.Item1);
-                        var sh = Shader.Find(pair.Item2);
+                        var sh = FindRealShaderByName(pair.Item2);
                         if (fp != null && sh != null)
                         {
                             fp.objectReferenceValue = sh;
