@@ -257,6 +257,9 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void OnEnable()
 	{
+		InvokeRepeating("SlowUpdate", 1f, 1f);
+		InvokeRepeating("StaminaWarningDelay", 1f, 1f);
+		InvokeRepeating("CheckSpareDelusions", 300f, 300f);
 	}
 
 	private void OnDisable()
@@ -285,14 +288,32 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void SlowUpdate()
 	{
-		if (characterStats == null)
-		{
-			return;
+		var cs = characterStats;
+		if (cs == null) return;
+		if (playerIsPoisoned > 0)
+	{
+			int dmg = (StatVal(cs.maxHealth) / 100) * playerIsPoisoned;
+			ChangeHealth(-dmg, true);
 		}
-		CalculateHealthRegen();
-		CalculateManaRegen();
-		CalculateStaminaRegen();
-		UpdateStaminaGUI();
+		if (playerIsRegen > 0)
+	{
+			UnityEngine.Debug.Log("playerRegen: " + playerIsRegen);
+			ChangeHealth(playerIsRegen, false);
+		}
+		var dm = DelusionManager.Instance;
+		bool godMode = dm != null && dm.godMode;
+		if (playerManaDrain_Truth && !godMode)
+	{
+			cs.currentMana = Mathf.Clamp(cs.currentMana - 1f, 0f, StatVal(cs.maxMana));
+			UpdateCharacterGUI();
+		}
+		if (playerManaDrain_Stamina && !godMode)
+	{
+			cs.currentMana = Mathf.Clamp(cs.currentMana - 1f, 0f, StatVal(cs.maxMana));
+			UpdateCharacterGUI();
+		}
+		var spell = DelusionPlayerSpell.Instance;
+		if (spell != null && spell.spellShieldActive) spell.DepleteSpellCost();
 	}
 
 	private void StaminaWarningDelay()
@@ -573,15 +594,8 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void CalculateMaxPicks()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.maxPicks = Mathf.Max(1, CoreVal(characterStats.guile));
-		if (characterStats.picks > characterStats.maxPicks)
-		{
-			characterStats.picks = characterStats.maxPicks;
-		}
+		if (characterStats == null) return;
+		characterStats.maxPicks = StatVal(characterStats.lockpick) / 10 + 10;
 	}
 
 	public static int CalculateDefReduction(int atk, int def, float piercing)
@@ -644,21 +658,37 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public int CalculateDefencePlusArmour()
 	{
-		if (characterStats == null)
-		{
-			return 0;
-		}
-		return StatVal(characterStats.defence) + StatVal(characterStats.armour);
+		if (characterStats == null) return 0;
+		return StatVal(characterStats.armour) / 2 + StatVal(characterStats.defence) / 2;
 	}
 
 	public void CheckCursed()
 	{
-		playerIsCursed = characterStats != null && characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("cursed");
+		var buffs = DelusionBuffs.Instance;
+		if (buffs == null) return;
+		bool hasGasMask = buffs.CheckItemBuffs("gasMask");
+		bool hasCurse = buffs.CheckIfBuffPresent("Curse");
+		var regions = DelusionRegions.Instance;
+		if (!hasCurse)
+	{
+			if (regions != null && regions.currentMasterRegion == (DreadMasterRegions)5 && hasGasMask)
+	{
+				if (buffs.buffData != null) buffs.buffData.ApplyCurse(0f, true);
+				playerIsCursed = true;
+			}
+			return;
+		}
+		bool region5 = regions != null && regions.currentMasterRegion == (DreadMasterRegions)5;
+		bool gasOrNotRegion = region5 ? hasGasMask : true;
+		if (gasOrNotRegion)
+	{
+			playerIsCursed = false;
+			if (buffs.buffData != null) buffs.buffData.RemoveCurse();
+		}
 	}
 
 	public void ToggleHealthRegen()
 	{
-		healthRegenerates = !healthRegenerates;
 	}
 
 	public void CalulateRegen()
@@ -709,22 +739,10 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void CalculateHealthRegen()
 	{
-		if (characterStats == null || !healthRegenerates || playerIsPoisoned > 0 || characterStats.currentHealth <= 0f)
-		{
-			return;
-		}
-		float amount = Mathf.Max(1f, healthRegenFactor) * 0.25f;
-		ChangeHealth(Mathf.CeilToInt(amount), true);
 	}
 
 	private void CalculateManaRegen()
 	{
-		if (characterStats == null || !manaRegenerates || characterStats.currentMana >= MaxMana())
-		{
-			return;
-		}
-		float amount = Mathf.Max(1, StatVal(characterStats.regen)) * 0.25f;
-		ChangeMana(Mathf.CeilToInt(amount));
 	}
 
 	private void CalculateStaminaRegen()
@@ -789,30 +807,30 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void RestoreAllStats()
 	{
-		if (characterStats == null)
-		{
-			return;
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.buffData != null)
+	{
+			buffs.buffData.RemoveFatigue();
+			buffs.buffData.RemoveCurse();
 		}
-		characterStats.currentHealth = MaxHealth();
-		characterStats.currentMana = MaxMana();
-		characterStats.currentStamina = MaxStamina();
-		UpdateHealthGUI();
-		UpdateManaGUI();
-		UpdateStaminaGUI();
+		playerIsFatigued = false;
+		if (characterStats == null) return;
+		characterStats.currentHealth = StatVal(characterStats.maxHealth);
+		characterStats.currentMana = StatVal(characterStats.maxMana);
+		characterStats.currentStamina = StatVal(characterStats.maxStamina);
+		UpdateCharacterGUI();
 	}
 
 	public void RestoreHalfStats()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.currentHealth = MaxHealth() * 0.5f;
-		characterStats.currentMana = MaxMana() * 0.5f;
-		characterStats.currentStamina = MaxStamina() * 0.5f;
-		UpdateHealthGUI();
-		UpdateManaGUI();
-		UpdateStaminaGUI();
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.buffData != null) buffs.buffData.RemoveFatigue();
+		playerIsFatigued = false;
+		if (characterStats == null) return;
+		characterStats.currentHealth = StatVal(characterStats.maxHealth) / 2;
+		characterStats.currentMana = StatVal(characterStats.maxMana) / 2;
+		characterStats.currentStamina = StatVal(characterStats.maxStamina) / 2;
+		UpdateCharacterGUI();
 	}
 
 	public int CheckDeaths()
@@ -850,16 +868,11 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ResetHealthOnDeath()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.currentHealth = MaxHealth();
-		characterStats.currentMana = MaxMana();
-		characterStats.currentStamina = MaxStamina();
-		UpdateHealthGUI();
-		UpdateManaGUI();
-		UpdateStaminaGUI();
+		if (characterStats == null) return;
+		characterStats.timesDied += 1;
+		float hp = StatVal(characterStats.maxHealth) * 0.4f;
+		characterStats.currentHealth = Mathf.Clamp(hp, 1f, StatVal(characterStats.maxHealth));
+		UpdateCharacterGUI();
 	}
 
 	public void ChangeMana(int amount)
@@ -879,32 +892,28 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void StaminaThresholdMaxed(bool isMaxed)
 	{
-		if (characterStats == null)
-		{
+		var buffs = DelusionBuffs.Instance;
+		if (buffs == null || buffs.buffData == null) return;
+		if (!isMaxed)
+	{
+			buffs.buffData.RemoveFatigue();
 			return;
 		}
-		characterStats.staminaThreshold = isMaxed ? MaxStamina() : MaxStamina() * 0.25f;
-		UpdateStaminaGUI();
+		if (!playerIsFatigued) buffs.buffData.ApplyFatigue();
 	}
 
 	public void SetThresholdToHalfStam()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.staminaThreshold = MaxStamina() * 0.5f;
-		UpdateStaminaGUI();
+		if (characterStats == null || characterStats.maxStamina == null) return;
+		characterStats.staminaThreshold = characterStats.maxStamina.GetValue() * 0.5f;
 	}
 
 	public void SetStamThresholdByPercentage(float percentOutOf1)
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.staminaThreshold = MaxStamina() * Mathf.Clamp01(percentOutOf1);
-		UpdateStaminaGUI();
+		float pct = Mathf.Clamp01(percentOutOf1);
+		if (characterStats == null || characterStats.maxStamina == null) return;
+		int amount = (int)Math.Round(characterStats.maxStamina.GetValue() * pct);
+		ChangeStaminaThreshold(amount);
 	}
 
 	public void ChangeStaminaThreshold(int amount)
@@ -942,7 +951,7 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void DelayStaminaRegen()
 	{
-		staminaRegenDelayCounter = staminaDelayTime > 0f ? staminaDelayTime : 1f;
+		staminaRegenDelayCounter = staminaDelayTime;
 	}
 
 	public bool ChangeStamina(int amount, bool canFail, float staminaDelayMultiplier = 1f)
@@ -1063,7 +1072,19 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void IncreaseLockpics(int amount, bool hasPopup)
 	{
-		ChangePicks(amount);
+		if (characterStats == null) return;
+		characterStats.picks += amount;
+		var display = FindObjectOfType<LockpickCounterDisplay>();
+		if (display != null) display.RevealPickDisplay(1f);
+		RefreshStats();
+		if (!hasPopup) return;
+		var note = DelusionNote.Instance;
+		var db = DelusionItemDatabase.Instance;
+		var textFiles = DelusionTextFiles.Instance;
+		if (note == null || db == null || textFiles == null) return;
+		var sprite = db.ReturnSprite("EmblemLockpicks");
+		string text = textFiles.GenerateStringForStackablesFormat(amount, "NOTE_PILFERED_PICK", "NOTE_PILFERED_PICKS");
+		note.StartNewNote(sprite, text, true);
 	}
 
 	public void AddToMapList(string stringToAdd)
@@ -1115,21 +1136,31 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ChangeFactionAllegiance(Factions factionToChange, int changeAmount)
 	{
-		string name = factionToChange.ToString();
-		int current = GetFactionValue(name);
-		UpdateFactionInList(name, current + changeAmount);
-		Debug.Log($"[DelusionStats] faction '{name}' {changeAmount:+#;-#;0} -> {current + changeAmount}");
+		string fname = factionToChange.ToString();
+		int current = GetFactionValue(fname);
+		int newVal = current + changeAmount;
+		var regions = DelusionRegions.Instance;
+		int cap = regions != null ? regions.maxReputation : 0;
+		newVal = Mathf.Clamp(newVal, -cap, cap);
+		UnityEngine.Debug.Log("[FACTION] " + fname + " new value: " + newVal);
+		regions?.CheckIfReputationChanged(factionToChange, current, newVal);
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null) save.Facts.SetFact("Faction" + fname, newVal);
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine(fname + " has changed rep to: " + newVal);
+		UpdateFactionInList(fname, newVal);
 	}
 
 	private int GetFactionValue(string factionAsString)
 	{
-		var save = DelusionSave.Instance;
-		if (save == null || save.Facts == null || string.IsNullOrEmpty(factionAsString))
-		{
-			return 0;
+		if (characterStats == null || characterStats.factionList == null) return 0;
+		foreach (var entry in characterStats.factionList)
+	{
+			if (string.IsNullOrEmpty(entry)) continue;
+			var parts = entry.Split(',');
+			if (parts.Length > 1 && parts[0].Trim() == factionAsString && int.TryParse(parts[1].Trim(), out int v)) return v;
 		}
-		int value;
-		return save.Facts.GetFact("faction_" + factionAsString, out value) ? value : 0;
+		return 0;
 	}
 
 	public bool CheckFactionAltered(string factionAsString)
@@ -1139,22 +1170,20 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void UpdateFactionInList(string newFactionAsString, int newValue)
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null && !string.IsNullOrEmpty(newFactionAsString))
-		{
-			save.Facts.SetFact("faction_" + newFactionAsString, newValue);
-		}
-		if (characterStats != null && newValue != 0 && !string.IsNullOrEmpty(newFactionAsString))
-		{
-			if (characterStats.factionList == null)
-			{
-				characterStats.factionList = new System.Collections.Generic.List<string>();
-			}
-			if (!characterStats.factionList.Contains(newFactionAsString))
-			{
-				characterStats.factionList.Add(newFactionAsString);
+		if (characterStats == null) return;
+		if (characterStats.factionList == null) characterStats.factionList = new System.Collections.Generic.List<string>();
+		string entry = newFactionAsString + "," + newValue;
+		bool found = false;
+		for (int i = 0; i < characterStats.factionList.Count; i++)
+	{
+			var parts = characterStats.factionList[i].Split(',');
+			if (parts.Length > 0 && parts[0].Trim() == newFactionAsString)
+	{
+				characterStats.factionList[i] = entry;
+				found = true;
 			}
 		}
+		if (!found) characterStats.factionList.Add(entry);
 	}
 
 	public int CheckFactionRepAsInt(Factions factionToCheck)
@@ -1259,17 +1288,20 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public int CaluclateGlimmersNeeded()
 	{
-		int needed = baseGlimmersNeeded > 0 ? baseGlimmersNeeded : 10;
-		if (characterStats != null && delusionThresholds != null && delusionThresholds.Length > 0)
-		{
-			int idx = Mathf.Clamp(characterStats.totalDelusions, 0, delusionThresholds.Length - 1);
-			if (delusionThresholds[idx] > 0)
-			{
-				needed = delusionThresholds[idx];
-			}
+		int needed = baseGlimmersNeeded + 1;
+		var cs = characterStats;
+		if (delusionThresholds != null && delusionThresholds.Length > 0 && cs != null)
+	{
+			int total = cs.totalGlimmersGained;
+			if (total > delusionThresholds[delusionThresholds.Length - 1]) needed = baseGlimmersNeeded + 4;
+			else if (delusionThresholds.Length > 2 && total > delusionThresholds[2]) needed = baseGlimmersNeeded + 3;
+			else if (delusionThresholds.Length > 1 && total > delusionThresholds[1]) needed = baseGlimmersNeeded + 2;
+			else if (total > delusionThresholds[0]) needed = baseGlimmersNeeded + 1;
 		}
 		totalGlimmersNeeded = needed;
-		glimmersAsPercentage = characterStats != null && needed > 0 ? (float)characterStats.glimmers / needed : 0f;
+		float pct = cs != null && needed != 0 ? cs.glimmers / (float)needed : 0f;
+		glimmersAsPercentage = pct;
+		if (pct != 1f) UnityEngine.Debug.LogError("actualGlimmersNeeded is equal to " + needed);
 		return needed;
 	}
 
@@ -1329,32 +1361,44 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void LevelUpCoreStat(CoreStats statToIncrease)
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		CheckSpareDelusions();
-		if (characterStats.delusions <= 0)
-		{
-			Debug.LogWarning($"[DelusionStats] LevelUp {statToIncrease}: no delusions available");
+		var cs = characterStats;
+		if (cs == null) return;
+		if (cs.delusions < 1)
+	{
+			UnityEngine.Debug.LogError("Trying to level up but Delusions are " + cs.delusions);
 			return;
 		}
 		StatCore core = null;
 		switch (statToIncrease)
-		{
-			case CoreStats.Might: core = characterStats.might; break;
-			case CoreStats.Guile: core = characterStats.guile; break;
-			case CoreStats.Wisdom: core = characterStats.wisdom; break;
-			case CoreStats.Persona: core = characterStats.persona; break;
+	{
+			case CoreStats.Might: core = cs.might; break;
+			case CoreStats.Guile: core = cs.guile; break;
+			case CoreStats.Wisdom: core = cs.wisdom; break;
+			case CoreStats.Persona: core = cs.persona; break;
 		}
-		if (core == null)
-		{
+		if (core == null || core.GetValue(false) >= 10)
+	{
+			UnityEngine.Debug.LogError("Failed to level up " + statToIncrease.ToString());
 			return;
 		}
 		core.IncreaseCoreStat();
-		characterStats.delusions--;
-		characterStats.totalAttributePoints++;
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("Stat levelled up: " + statToIncrease.ToString());
+		cs.delusions -= 1;
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.CheckIfBuffPresent("Fatigue"))
+	{
+			if (note != null) note.StartSimpleNote("debuffFatigue", "NOTE_FATIGUE_LEVEL", false);
+		}
+		cs.totalAttributePoints += 1;
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+	{
+			dm.TriggerSteamAchievement_AndFact("31_DELUSION_1", "DelusionAchievement1");
+			if (cs.totalAttributePoints > 35) dm.TriggerSteamAchievement_AndFact("32_DELUSION_2", "DelusionAchievement2");
+		}
 		RefreshStats();
-		Debug.Log($"[DelusionStats] LevelUp {statToIncrease} -> {core.GetValue(true)} (delusions left={characterStats.delusions})");
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.glimmerGet);
 	}
 }

@@ -426,7 +426,7 @@ public class DelusionRegions : MonoSingleton<DelusionRegions>
 		return FactionReputations.Hated;
 	}
 
-	private bool CheckIfReputationChanged(Factions faction, int oldAmount, int newAmount)
+	internal bool CheckIfReputationChanged(Factions faction, int oldAmount, int newAmount)
 	{
 		return CheckReputationAmt(oldAmount) != CheckReputationAmt(newAmount);
 	}
