@@ -1129,9 +1129,4 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 		}
 		ApplyItemStatMod(itemID, item.isEquipped, item.item.skillModifier);
 	}
-	private IEnumerator ItemEffectDuration(Callback callback, float duration)
-	{
-		return null;
-	}
-
 }
