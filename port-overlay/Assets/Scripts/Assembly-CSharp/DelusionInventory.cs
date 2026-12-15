@@ -309,26 +309,13 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 	private ItemInstance GetItemFromInv(string itemID, ItemRarity rarity, bool rarityMatters)
 	{
 		var list = InvList();
-		if (list == null || string.IsNullOrEmpty(itemID))
-		{
-			return null;
-		}
+		if (list == null) return null;
 		foreach (var it in list)
-		{
-			if (it == null || it.item == null)
-			{
-				continue;
-			}
-			string id = !string.IsNullOrEmpty(it.itemInstanceID) ? it.itemInstanceID : it.item.itemID;
-			if (id != itemID)
-			{
-				continue;
-			}
-			if (rarityMatters && it.item.hasRarity && it.rarity != rarity)
-			{
-				continue;
-			}
-			return it;
+	{
+			if (it == null || it.item == null) continue;
+			if (!it.item.itemID.Contains(itemID)) continue;
+			if (!rarityMatters) return it;
+			if (it.rarity == rarity) return it;
 		}
 		return null;
 	}
@@ -396,44 +383,71 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public bool StoreItem(ItemInstance itemInstance, ItemPopupMode itemPopupMode, int itemAmountOverride, bool saveAfter = true)
 	{
-		var list = InvList();
-		if (CheckItemNull(itemInstance) || list == null)
-		{
-			UnityEngine.Debug.LogWarning("[DelusionInventory] StoreItem (port): null item or no storage");
-			return false;
+		if (itemInstance == null || !itemInstance.CalculateItemInstance()) return false;
+		if (itemAmountOverride <= 0)
+	{
+			itemAmountOverride = itemInstance.amount;
+			if (itemAmountOverride < 1) itemAmountOverride = 1;
+			else if (itemAmountOverride > inventoryItemCap) itemAmountOverride = inventoryItemCap;
 		}
-		if (itemAmountOverride > 0)
-		{
-			itemInstance.amount = itemAmountOverride;
+		itemInstance.amount = itemAmountOverride;
+		if (itemInstance.item != null && itemInstance.item.itemID.Contains("journal"))
+	{
+			var ds0 = DelusionStats.Instance;
+			if (ds0 != null && ds0.characterStats != null) ds0.characterStats.playerHasInvJournal = true;
 		}
-		// Стакающиеся предметы с тем же ID+rarity суммируются в существующий стек.
-		if (itemInstance.item.isStackable)
-		{
-			var existing = GetItemFromInv(itemInstance.itemInstanceID, itemInstance.rarity, itemInstance.item.hasRarity);
-			if (existing != null && !ReferenceEquals(existing, itemInstance))
-			{
-				existing.amount += itemInstance.amount;
-				ValidateItemFact(existing);
-				UnityEngine.Debug.Log($"[DelusionInventory] StoreItem stacked '{itemInstance.itemInstanceID}' -> x{existing.amount}");
-				if (saveAfter)
-				{
-					SaveInventoryToPrefs();
+		if (itemInstance.item != null && itemInstance.item.isStackable)
+	{
+			var list = InvList();
+			for (int i = 0; i < list.Count; i++)
+	{
+				var existing = list[i];
+				if (existing == null || existing.item == null) continue;
+				if (!existing.item.itemID.Contains(itemInstance.item.itemID)) continue;
+				if (existing.item.hasRarity && existing.rarity != itemInstance.rarity) continue;
+				if (existing.amount >= inventoryItemCap)
+	{
+					UnityEngine.Debug.Log("inventoryData.inventoryDataList[i].amount: " + existing.amount + " is more than inventoryItemCap : " + inventoryItemCap);
+					var note0 = DelusionNote.Instance;
+					var textFiles0 = DelusionTextFiles.Instance;
+					if (note0 != null && textFiles0 != null) note0.StartNewNote(null, textFiles0.GetText("NOTE_CANT_STORE"), false);
+					return false;
 				}
+				if (existing.amount + itemAmountOverride > inventoryItemCap)
+	{
+					UnityEngine.Debug.LogWarning(itemInstance.ReturnItemName() + " was over the item cap limit; some of its amount was trimmed.");
+				}
+				if (itemPopupMode == ItemPopupMode.ForcePopup)
+	{
+					ShowItemTooltip(itemInstance);
+				}
+				else if (itemPopupMode != ItemPopupMode.NoNote)
+	{
+					var textFiles = DelusionTextFiles.Instance;
+					var note = DelusionNote.Instance;
+					if (textFiles != null && note != null)
+	{
+						string text = textFiles.GetText("NOTE_GAINED") + " " + itemInstance.ReturnItemName();
+						note.StartNewNote(itemInstance.ReturnItemSprite(), text, true);
+					}
+				}
+				existing.amount += itemAmountOverride;
+				ChangeItemFact(existing, true, true);
+				var equip = DelusionEquipment.Instance;
+				if (equip != null) equip.RefreshEquipment();
 				return true;
 			}
 		}
-		if (inventoryItemCap > 0 && list.Count >= inventoryItemCap)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionInventory] StoreItem (port): inventory full (cap={inventoryItemCap}), item '{itemInstance.itemInstanceID}' not stored");
-			return false;
-		}
-		list.Add(itemInstance);
-		itemInstance.CalculateItemInstance();
-		ValidateItemFact(itemInstance);
-		UnityEngine.Debug.Log($"[DelusionInventory] StoreItem '{itemInstance.ReturnItemName()}' x{itemInstance.amount} rarity={itemInstance.rarity} total={list.Count}");
-		if (saveAfter)
-		{
-			SaveInventoryToPrefs();
+		AddItem(itemInstance, itemPopupMode);
+		ChangeItemFact(itemInstance, true, false);
+		var equip2 = DelusionEquipment.Instance;
+		if (equip2 != null) equip2.RefreshEquipment();
+		CheckInventoryForAchievements();
+		var dm = DelusionManager.Instance;
+		if (saveAfter && (dm == null || !dm.debugMode))
+	{
+			var saveInst = DelusionSave.Instance;
+			if (saveInst != null) saveInst.Save();
 		}
 		return true;
 	}
@@ -502,55 +516,96 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 	public ItemInstance CreateItem(string itemID, ItemRarity quality, int amount)
 	{
 		var db = DelusionItemDatabase.Instance;
-		if (db == null)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionInventory] CreateItem (port): no DelusionItemDatabase for '{itemID}'");
+		Item proto = new Item();
+		Item found = db != null ? db.GetItem(itemID) : null;
+		if (found != null)
+	{
+			proto = found.CloneItemIdentical(found);
+			UnityEngine.Debug.Log("newItem = " + proto.itemID);
+		}
+		else
+	{
+			UnityEngine.Debug.LogError("Cannot find Item in database: " + itemID);
 			return null;
 		}
-		var dbItem = db.GetItem(itemID);
-		if (dbItem == null)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionInventory] CreateItem (port): item '{itemID}' not in database");
-			return null;
-		}
-		var inst = new ItemInstance(dbItem.CloneItemIdentical(dbItem), quality, amount > 0 ? amount : 1);
-		inst.CalculateItemInstance();
-		return inst;
+		return new ItemInstance(proto, quality, amount);
 	}
 
 	private void AddItem(ItemInstance itemInstance, ItemPopupMode itemPopupMode)
 	{
-		StoreItem(itemInstance, itemPopupMode, 0, true);
+		InvList().Add(itemInstance);
+		var save = DelusionSave.Instance;
+		bool known = false;
+		if (save != null && save.Facts != null) save.Facts.GetFact(itemInstance.itemInstanceID, out known);
+		if (!known)
+	{
+			if (itemPopupMode != ItemPopupMode.NoNote) ShowItemTooltip(itemInstance);
+		}
+		else if (itemPopupMode != ItemPopupMode.NoNote)
+	{
+			var textFiles = DelusionTextFiles.Instance;
+			var note = DelusionNote.Instance;
+			if (textFiles != null && note != null)
+	{
+				string text = textFiles.GetText("NOTE_ITEM_GAINED") + " " + itemInstance.ReturnItemName();
+				note.StartNewNote(itemInstance.ReturnItemSprite(), text, true);
+			}
+		}
+		UnityEngine.Debug.Log("[INVENTORY] Added item to inventory: " + itemInstance.ReturnItemName() + " , rarity: " + itemInstance.rarity);
 	}
 
 	public bool RemoveItem(ItemInstance itemInstance, int amountToRemove, bool hasNote)
 	{
 		var list = InvList();
-		if (itemInstance == null || list == null)
-		{
-			return false;
+		if (list == null || itemInstance == null) return false;
+		bool removedAny = false;
+		for (int i = list.Count - 1; i >= 0; i--)
+	{
+			if (list[i] != itemInstance) continue;
+			if (itemInstance.isEquipped) itemInstance.OnUnequip();
+			bool isStackable = itemInstance.item != null && itemInstance.item.isStackable;
+			if (!isStackable)
+	{
+				list.Remove(itemInstance);
+			}
+			else
+	{
+				if (itemInstance.ReduceAmount_TrueIfDepleted(amountToRemove, false)) list.Remove(itemInstance);
+			}
+			ChangeItemFact(itemInstance, false, isStackable);
+			UnityEngine.Debug.Log("[INVENTORY] Removed item from inventory: " + itemInstance.ReturnItemName() + " , rarity: " + itemInstance.rarity);
+			removedAny = true;
 		}
-		var owned = list.Contains(itemInstance)
-			? itemInstance
-			: GetItemFromInv(itemInstance.itemInstanceID, itemInstance.rarity, false);
-		if (owned == null)
-		{
-			return false;
+		var equip = DelusionEquipment.Instance;
+		if (equip != null) equip.RefreshEquipment();
+		if (!hasNote && removedAny)
+	{
+			var note = DelusionNote.Instance;
+			var textFiles = DelusionTextFiles.Instance;
+			if (note != null && textFiles != null)
+	{
+				string text = textFiles.GetText("NOTE_ITEM_REMOVED") + " " + itemInstance.ReturnItemName();
+				note.StartNewNote(itemInstance.ReturnItemSprite(), text, true);
+			}
 		}
-		bool depleted = owned.ReduceAmount_TrueIfDepleted(amountToRemove > 0 ? amountToRemove : 1, false);
-		if (depleted)
-		{
-			list.Remove(owned);
-			UnityEngine.Debug.Log($"[DelusionInventory] RemoveItem '{owned.itemInstanceID}' depleted, total={list.Count}");
-		}
-		ChangeItemFact(owned, false, owned.item != null && owned.item.isStackable);
-		SaveInventoryToPrefs();
-		return depleted;
+		return removedAny;
 	}
 
 	public bool DepleteStackableItem(ItemInstance stackable, int amount)
 	{
-		return RemoveItem(stackable, amount, false);
+		if (stackable == null || stackable.item == null || !stackable.item.isStackable) return true;
+		var list = InvList();
+		if (list == null) return true;
+		ItemInstance found = null;
+		foreach (var it in list)
+	{
+			if (it != null && it.item != null && it.item.itemID == stackable.item.itemID && it.rarity == stackable.rarity) { found = it; break; }
+		}
+		if (found == null) return true;
+		if (!found.ReduceAmount_TrueIfDepleted(amount)) return true;
+		list.Remove(found);
+		list.TrimExcess();
+		return false;
 	}
 
 	public void StoreItemInShop(ItemInstance itemInstance, int amountToAdd)
