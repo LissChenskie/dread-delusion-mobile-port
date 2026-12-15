@@ -113,7 +113,8 @@ public class AINodeGraph : NodeGraph
 	public void ReceiveMessage(Message.Type type, TransitionData data)
 	{
 		// Оригинал (batch109): лог "{0}, {1}" -> ignore-гард -> receivers lookup -> MAX_QUEUE_LENGTH=6 -> CanQueue -> "queued!" + SetQueued + Enqueue.
-		UnityEngine.Debug.Log(string.Format("{0}, {1}", (object)type, data));
+		// Порт (batch119): оригинальный Debug.Log("{0}, {1}") заглушён — на мобильном logcat на каждое сообщение крадёт кадры.
+		//UnityEngine.Debug.Log(string.Format("{0}, {1}", (object)type, data));
 		if (ignore != null && ignore.Contains(type))
 		{
 			return;
@@ -131,7 +132,8 @@ public class AINodeGraph : NodeGraph
 		{
 			return;
 		}
-		UnityEngine.Debug.Log("queued!");
+		// Порт (batch119): оригинальный лог "queued!" заглушён (perf).
+		//UnityEngine.Debug.Log("queued!");
 		listen.SetQueued(data);
 		listenQueue.Enqueue(listen);
 	}
@@ -165,7 +167,8 @@ public class AINodeGraph : NodeGraph
 		{
 			var listen = listenQueue.Dequeue();
 			var result = listen.Evaluate(listen.incomingData);
-			UnityEngine.Debug.Log(string.Format("message {0}:{1} for {2} wow!", listen.type, listen.input.target, agent != null ? agent.gameObject.name : "null"));
+				// Порт (batch119): оригинальный лог "message {0}:{1} for {2} wow!" заглушён (perf на мобильном).
+			//UnityEngine.Debug.Log(string.Format("message {0}:{1} for {2} wow!", listen.type, listen.input.target, agent != null ? agent.gameObject.name : "null"));
 			if (result != null)
 			{
 				Transition(result);
