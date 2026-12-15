@@ -335,7 +335,7 @@ public class PlantPickup : UsableBase, ISaveable
 	[IteratorStateMachine(typeof(_003CDelayedRespawn_003Ed__28))]
 	private IEnumerator DelayedRespawn()
 	{
-		return null;
+	yield return null;
 	}
 
 	private void NullifyItem()
