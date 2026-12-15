@@ -407,43 +407,70 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private void PlayDialogueAudioClip()
 	{
+		// Порт (batch108): оригинал играет клип узла; ExtendedTreeTextProgression (тайпрайтинг) в порте не используется — текст сразу.
+		if (audioSource == null || currentNode == null || currentNode.Text == null || currentNode.Text.audioClips == null || currentNode.Text.audioClips.Length == 0)
+		{
+			return;
+		}
+		var clip = currentNode.Text.audioClips[0];
+		if (clip != null)
+		{
+			audioSource.PlayOneShot(clip);
+		}
 	}
 
 	public void ActivateTreeNode(DialogueGraphNode node)
 	{
-		if (node == null)
+		// Оригинал (batch108, декомпиляция): StopAllCoroutines -> previous/current -> кэш аудио узла -> speaker -> CalculateCharName -> DoNodeAction -> empty-text skip -> audio/process.
+		StopAllCoroutines();
+		previousNode = currentNode;
+		m_textProgressionDone = true;
+		currentNode = node;
+		if (currentNode != null)
+		{
+			var textData = currentNode.Text;
+			if (textData != null)
+			{
+				currentNodeAudioClips = textData.audioClips;
+				currentNodeAudioAutoSkips = textData.skipAfterAudio;
+			}
+			else
+			{
+				currentNodeAudioClips = null;
+				currentNodeAudioAutoSkips = false;
+			}
+		}
+		if (currentNode == null)
 		{
 			EndDialogue();
 			return;
 		}
-		previousNode = currentNode;
-		currentNode = node;
+		if (!string.IsNullOrEmpty(currentNode.SpeakerTag))
+		{
+			Speaker = GetNewSpeakerByTag(currentNode.SpeakerTag);
+		}
+		if (Speaker != null)
+		{
+			Speaker.CalculateCharName();
+		}
+		var actionResult = DoNodeAction(currentNode.OnNodeEnter);
+		if (actionResult == EDialogueActionType.EndDialogue)
+		{
+			return;
+		}
+		if (currentNode == null)
+		{
+			return;
+		}
+		var td = currentNode.Text;
+		if (td != null && string.IsNullOrEmpty(td.Default) && currentNode.Type != EDialogueTransitionType.Branch)
+		{
+			m_textProgressionDone = false;
+			SkipToNextTreeNode();
+			return;
+		}
+		PlayDialogueAudioClip();
 		ProcessCurrentTreeTextData();
-		// SpeakerTag узла может переключать говорящего (OverrideSpeaker).
-		if (node.OverrideSpeaker && !string.IsNullOrEmpty(node.SpeakerTag))
-		{
-			var found = GetNewSpeakerByTag(node.SpeakerTag);
-			if (found != null)
-			{
-				Speaker = found;
-			}
-		}
-		// Batch44: действие входа в узел (SetFact/CallOnSpeaker/CallOnPlayer/EndDialogue...).
-		// Статистика ассетов: CallOnSpeaker ~574, SetFact ~566 на входах узлов.
-		if (node.OnNodeEnter != null && node.OnNodeEnter.Type != EDialogueActionType.None)
-		{
-			DoNodeAction(node.OnNodeEnter);
-			if (currentNode != node)
-			{
-				// Действие завершило диалог (EndDialogue) — панель уже переключена.
-				return;
-			}
-		}
-		UpdatePanelText();
-		string line = m_curNodeText != null && m_curNodeText.Length > 90 ? m_curNodeText.Substring(0, 90) + "..." : m_curNodeText;
-		UnityEngine.Debug.Log($"[DialogueController] node '{node.Title}' speaker='{GetNPCName()}' text='{line}' choices={CurrentChoicesNum}");
-		try { m_OnDialogueChanged?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueChanged failed: {ex.Message}"); }
-		try { m_OnDialogueTextUpdate?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueTextUpdate failed: {ex.Message}"); }
 	}
 
 	[IteratorStateMachine(typeof(_003CExtendedTreeTextProgression_003Ed__50))]
@@ -454,13 +481,27 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private void ProcessCurrentTreeTextData()
 	{
+		// Оригинал (batch108): текст узла + видимые выборы (HideCondition через ValidateFactCondition + дедуп hiddenAfterSelect), затем события и прогрессия.
 		m_curNodeText = GetDialogueText(currentNode != null ? currentNode.Text : null);
 		m_curNodeChoicesText = new List<string>();
 		if (currentNode != null && currentNode.Choices != null)
 		{
 			foreach (var choice in currentNode.Choices)
 			{
-				if (choice != null && choice.IsHidden)
+				if (choice == null)
+				{
+					continue;
+				}
+				var hide = choice.HideCondition;
+				if (hide != null && !string.IsNullOrEmpty(hide.FactKey))
+				{
+					bool hidden = FactDB.ValidateFactCondition(hide.FactKey, hide.FactValue, hide.Condition, (int)hide.IfFactIsNull == 0);
+					if (hidden)
+					{
+						continue;
+					}
+				}
+				if (hiddenAfterSelect != null && hiddenAfterSelect.Contains(choice))
 				{
 					continue;
 				}
@@ -468,6 +509,9 @@ public class DelusionDialogueController : MonoBehaviour
 			}
 		}
 		m_textProgressionDone = true;
+		try { m_OnDialogueChanged?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueChanged failed: {ex.Message}"); }
+		try { m_OnDialogueTextUpdate?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueTextUpdate failed: {ex.Message}"); }
+		UpdatePanelText();
 	}
 
 	public AudioClip GetCurrentNodeAudio()
@@ -477,18 +521,52 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public void TransitionToTreeChoice(int iChoice)
 	{
-		// Batch44: действие выбора (OnChoice) перед переходом по связи.
-		if (currentNode != null && currentNode.OnChoice != null && iChoice >= 0 && iChoice < currentNode.OnChoice.Count)
+		// Оригинал (batch108): ре-валидация hide-условия и hiddenAfterSelect, DoNodeAction(OnChoice), hideIfSelectedOnce -> в hiddenAfterSelect, branching -> SkipToNext, иначе переход по связи.
+		if (currentNode == null)
 		{
-			var choiceAction = currentNode.OnChoice[iChoice];
-			if (choiceAction != null && choiceAction.Type != EDialogueActionType.None)
+			return;
+		}
+		if (currentNode.Choices != null && iChoice >= 0 && iChoice < currentNode.Choices.Count)
+		{
+			var choice = currentNode.Choices[iChoice];
+			if (choice != null)
 			{
-				DoNodeAction(choiceAction);
-				if (currentNode == null)
+				var hide = choice.HideCondition;
+				if (hide != null && !string.IsNullOrEmpty(hide.FactKey)
+					&& FactDB.ValidateFactCondition(hide.FactKey, hide.FactValue, hide.Condition, (int)hide.IfFactIsNull == 0))
 				{
 					return;
 				}
+				if (hiddenAfterSelect != null && hiddenAfterSelect.Contains(choice))
+				{
+					return;
+				}
+				if (currentNode.OnChoice != null && iChoice < currentNode.OnChoice.Count)
+				{
+					var choiceAction = currentNode.OnChoice[iChoice];
+					if (choiceAction != null && choiceAction.Type != EDialogueActionType.None)
+					{
+						DoNodeAction(choiceAction);
+						if (currentNode == null)
+						{
+							return;
+						}
+					}
+				}
+				if (hide != null && hide.hideIfSelectedOnce)
+				{
+					if (hiddenAfterSelect == null)
+					{
+						hiddenAfterSelect = new HashSet<DialogueNodeTextData>();
+					}
+					hiddenAfterSelect.Add(choice);
+				}
 			}
+		}
+		if (HasBranchingData(currentNode))
+		{
+			SkipToNextTreeNode();
+			return;
 		}
 		var next = FollowOutput(iChoice);
 		if (next == null)
@@ -532,19 +610,34 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public void EndDialogue()
 	{
-		try { m_OnDialogueFinished?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueFinished failed: {ex.Message}"); }
+		// Оригинал (batch108): лог -> стоп аудио -> ClearData -> FinishTalking -> ExitForcedLook -> EndDialogueCinematic -> OnDialogueFinished.
+		UnityEngine.Debug.Log("Dialogue ended");
+		if (audioSource != null)
+		{
+			audioSource.Stop();
+		}
 		var speaker = Speaker;
 		ClearData();
 		if (speaker != null)
 		{
 			speaker.FinishTalking();
 		}
+		var pm = PlayerMove.instance;
+		if (pm != null && pm.playerLook != null)
+		{
+			pm.playerLook.ExitForcedLook();
+		}
+		var cinematics = DelusionCinematics.Instance;
+		if (cinematics != null)
+		{
+			cinematics.EndDialogueCinematic();
+		}
 		var gui = DelusionGUI.instance;
 		if (gui != null)
 		{
 			gui.ToggleCharPanelCanvas(DelusionGUI.GamePanelState.inactive);
 		}
-		UnityEngine.Debug.Log("[DialogueController] EndDialogue");
+		try { m_OnDialogueFinished?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueFinished failed: {ex.Message}"); }
 	}
 
 	// Порт (batch44): исполнение действий узлов диалогов.
@@ -552,68 +645,54 @@ public class DelusionDialogueController : MonoBehaviour
 	// Param="аргумент" (Task "academyGod,20", GiveItem "aphraNote", ChangePlayerCoin "20"...).
 	private EDialogueActionType DoNodeAction(DialogueNodeActionData iActionData)
 	{
-		if (iActionData == null || iActionData.Type == EDialogueActionType.None)
+		// Оригинал (batch108): EndDialogue / SendMessage спикеру / SendMessage игроку по тегу Player / SetFact int-then-bool.
+		if (iActionData == null)
 		{
 			return EDialogueActionType.None;
 		}
-		try
+		switch (iActionData.Type)
 		{
-			switch (iActionData.Type)
+			case EDialogueActionType.EndDialogue:
+				EndDialogue();
+				break;
+			case EDialogueActionType.CallOnSpeaker:
+				if (Speaker != null)
+				{
+					Speaker.gameObject.SendMessage(iActionData.Name, iActionData.Param, SendMessageOptions.DontRequireReceiver);
+				}
+				break;
+			case EDialogueActionType.CallOnPlayer:
 			{
-				case EDialogueActionType.SetFact:
+				var playerObj = GameObject.FindGameObjectWithTag("Player");
+				if (playerObj != null)
 				{
-					var save = DelusionSave.Instance;
-					if (save != null && !string.IsNullOrEmpty(iActionData.Name))
-					{
-						bool b;
-						int n;
-						if (bool.TryParse(iActionData.Param, out b))
-						{
-							save.Facts.SetFact(iActionData.Name, b);
-						}
-						else if (int.TryParse(iActionData.Param, out n))
-						{
-							save.Facts.SetFact(iActionData.Name, n);
-						}
-						else
-						{
-							save.Facts.SetFact(iActionData.Name, true);
-							UnityEngine.Debug.LogWarning($"[DialogueController] SetFact '{iActionData.Name}' with non-bool/int param '{iActionData.Param}', set true");
-						}
-						save.TriggerFactEvent();
-						UnityEngine.Debug.Log($"[DialogueController] SetFact '{iActionData.Name}' = '{iActionData.Param}'");
-					}
-					break;
+					playerObj.SendMessage(iActionData.Name, iActionData.Param, SendMessageOptions.DontRequireReceiver);
 				}
-				case EDialogueActionType.CallOnPlayer:
-				{
-					var pm = PlayerMove.instance;
-					if (pm == null || !InvokeNamedAction(pm.gameObject, iActionData.Name, iActionData.Param))
-					{
-						UnityEngine.Debug.LogWarning($"[DialogueController] CallOnPlayer '{iActionData.Name}'('{iActionData.Param}') not found on player");
-					}
-					break;
-				}
-				case EDialogueActionType.CallOnSpeaker:
-				{
-					if (Speaker == null || !InvokeNamedAction(Speaker.gameObject, iActionData.Name, iActionData.Param))
-					{
-						UnityEngine.Debug.LogWarning($"[DialogueController] CallOnSpeaker '{iActionData.Name}'('{iActionData.Param}') not found on speaker");
-					}
-					break;
-				}
-				case EDialogueActionType.EndDialogue:
-					EndDialogue();
-					break;
-				case EDialogueActionType.RefreshHiddenChoices:
-					ProcessCurrentTreeTextData();
-					UpdatePanelText();
-					break;
+				break;
 			}
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DialogueController] DoNodeAction {iActionData.Type} '{iActionData.Name}' failed: {ex.Message}");
+			case EDialogueActionType.SetFact:
+			{
+				var save = DelusionSave.Instance;
+				if (save != null && save.Facts != null && !string.IsNullOrEmpty(iActionData.Name))
+				{
+					int n;
+					bool b;
+					if (int.TryParse(iActionData.Param, out n))
+					{
+						save.Facts.SetFact(iActionData.Name, n);
+					}
+					else if (bool.TryParse(iActionData.Param, out b))
+					{
+						save.Facts.SetFact(iActionData.Name, b);
+					}
+					save.TriggerFactEvent();
+				}
+				break;
+			}
+			case EDialogueActionType.RefreshHiddenChoices:
+				ProcessCurrentTreeTextData();
+				UpdatePanelText();
+				break;
 		}
 		return iActionData.Type;
 	}
@@ -713,13 +792,23 @@ public class DelusionDialogueController : MonoBehaviour
 		return next;
 	}
 
+	private string ResolveDialogueTag(string text)
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			return text ?? "";
+		}
+		var tf = DelusionTextFiles.Instance;
+		return tf != null ? tf.GetTextByTags(text) : text;
+	}
+
 	private string GetDialogueText(DialogueNodeTextData iTextData)
 	{
 		if (iTextData == null)
 		{
 			return "";
 		}
-		// Batch44: факт-зависимые тексты — первый совпавший по условию факта (иначе дефолт).
+		// Оригинал (batch108): факт-зависимые тексты через ValidateFactCondition, результат — GetTextByTags.
 		if (iTextData.FactBasedConditions != null)
 		{
 			foreach (var condText in iTextData.FactBasedConditions)
@@ -732,18 +821,17 @@ public class DelusionDialogueController : MonoBehaviour
 				{
 					if (condText.ExtendedText != null && condText.ExtendedText.Count > 0 && !string.IsNullOrEmpty(condText.ExtendedText[0]))
 					{
-						return condText.ExtendedText[0];
+						return ResolveDialogueTag(condText.ExtendedText[0]);
 					}
-					return condText.Text ?? "";
+					return ResolveDialogueTag(condText.Text ?? "");
 				}
 			}
 		}
-		// Расширенный текст (ExtendedDefault) — первая строка.
 		if (iTextData.ExtendedDefault != null && iTextData.ExtendedDefault.Count > 0 && !string.IsNullOrEmpty(iTextData.ExtendedDefault[0]))
 		{
-			return iTextData.ExtendedDefault[0];
+			return ResolveDialogueTag(iTextData.ExtendedDefault[0]);
 		}
-		return iTextData.Default ?? "";
+		return ResolveDialogueTag(iTextData.Default ?? "");
 	}
 
 	private void SkipManually()
