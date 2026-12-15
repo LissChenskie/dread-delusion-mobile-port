@@ -786,7 +786,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		if (teleportBlocked) return false;
 		var tasks = DelusionTasks.Instance;
 		var task = tasks != null ? tasks.GetPlayerTask("mainQuest") : null;
-		if (task != null && task.activeStage != null && task.activeStage.stage == 30) return false;
+		if (task != null && task.activeStage != null && task.activeStage.stageID == 30) return false;
 		return true;
 	}
 
@@ -838,9 +838,9 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 				if (spawner == null || spawner.SpawnedInstanceForSpell == null) continue;
 				if (!spawner.SpawnedInstanceForSpell.activeInHierarchy) continue;
 				var ctrl = spawner.SpawnedInstanceForSpell.GetComponentInParent<EnemyController>();
-				if (ctrl != null)
+				if (ctrl != null && ctrl.myStats != null)
 	{
-					ctrl.Die(false);
+					ctrl.myStats.Die(false);
 					kills++;
 				}
 			}
@@ -930,7 +930,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 	{
 		var ds = DelusionStats.Instance;
 		var cs = ds != null ? ds.characterStats : null;
-		int power = cs != null && cs.charm != null ? (int)Math.Round(cs.charm.GetValue()) : 0;
+		int power = cs != null && cs.charm != null ? cs.charm.GetValue() : 0;
 		var buffs = DelusionBuffs.Instance;
 		if (buffs != null)
 	{
@@ -990,8 +990,8 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 	{
 			var refs = summons[type];
 			var go = Instantiate(refs.summonPrefab, player.transform.position, Quaternion.identity);
-			var spawner = go.GetComponentInParent<EnemySpawner>();
-			summonSpawners.Add(spawner);
+			var newSpawner = go.GetComponentInParent<EnemySpawner>();
+			summonSpawners.Add(newSpawner);
 			index = summonSpawners.Count - 1;
 		}
 		else
@@ -1089,7 +1089,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 			if (spawner == null || spawner.SpawnedInstanceForSpell == null) continue;
 			if (!spawner.SpawnedInstanceForSpell.activeInHierarchy) continue;
 			var ctrl = spawner.SpawnedInstanceForSpell.GetComponentInParent<EnemyController>();
-			if (ctrl != null) ctrl.Die(false);
+			if (ctrl != null && ctrl.myStats != null) ctrl.myStats.Die(false);
 		}
 	}
 
