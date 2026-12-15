@@ -378,26 +378,10 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 
 	public void StartNewNote(Sprite newSprite, string newText, bool isStackable)
 	{
-		if (string.IsNullOrEmpty(newText))
-		{
-			return;
-		}
-		if (noteQueue == null)
-		{
-			noteQueue = new Queue<Notification>();
-		}
+		if (!isStackable && noteIsDisplaying) return;
+		if (noteQueue == null) noteQueue = new Queue<Notification>();
 		var note = CreateNotification(newSprite, newText);
-		if (isStackable)
-		{
-			foreach (var queued in noteQueue)
-			{
-				if (queued != null && queued.noteText == newText)
-				{
-					return;
-				}
-			}
-		}
-		noteQueue.Enqueue(note);
+		if (!noteQueue.Contains(note)) noteQueue.Enqueue(note);
 		CheckQueue();
 	}
 
