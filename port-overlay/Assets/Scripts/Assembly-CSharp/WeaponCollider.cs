@@ -59,34 +59,50 @@ public class WeaponCollider : WeaponColliderBase
 
 	private void EnemyHit(Collider other)
 	{
-		if (weaponOwner == WeaponOwner.Enemy && !friendlyFire)
-		{
-			return;
-		}
-		var stats = other.GetComponentInParent<EnemyStats>();
-		if (stats == null)
-		{
-			return;
-		}
-		bool byPlayer = weaponOwner == WeaponOwner.Player || weaponOwner == WeaponOwner.Ally;
-		stats.EnemyTakesDamage(damage, 0f, true, byPlayer, null, staggerLevel);
-		// Batch65: слоу-эффект взрывов (ExplosionPool).
-		if (canSlow && slowMultiplier > 0f)
-		{
-			stats.ApplySlow(slowMultiplier);
-		}
-		if (poisonTimer > 0)
-		{
-			stats.ApplyPoison(poisonTimer);
-		}
-		if (burnTimer > 0)
-		{
-			stats.ApplyBurn(burnTimer);
-		}
-		if (charmPower > 0)
-		{
-			stats.ApplyCharm(charmPower);
-		}
+	if (other == null) return;
+	var trigger = other.gameObject.GetComponent<EnemyDamageTrigger>();
+	if (trigger == null)
+	{
+		UnityEngine.Debug.LogError("Couldn't find enemy damage trigger.");
+		return;
+	}
+	if (trigger.myController != null && trigger.myController.hostileType == EnemyController.HostileType.CannotFight) return;
+	if (!canSlow) slowMultiplier = 0f;
+	bool isPlayer = weaponOwner == WeaponOwner.Player;
+	if (isPlayer)
+	{
+		var buffs = DelusionBuffs.Instance;
+		if (buffs == null || !buffs.CheckIfBuffPresent("Poisoned Weapons")) poisonTimer = 0;
+		else { var b = buffs.GetBuff("Poisoned Weapons"); if (b != null) poisonTimer = b.buffValue; }
+	}
+	int dealt = trigger.ApplyDamage(damage, poisonTimer, burnTimer, charmPower, slowMultiplier, true, isPlayer, null, staggerLevel);
+	if (dealt <= 0) return;
+	var audio = DelusionAudio.Instance;
+	if (audio != null && trigger.myStats != null)
+	{
+		// Выбор клипа по полю myStats+72 (attackStaminaCost в дампе) — буквально по ISIL.
+		if (trigger.myStats.attackStaminaCost == 2f) audio.PlayAudio(audio.swordFleshHits);
+		else if (trigger.myStats.attackStaminaCost == 1f) audio.PlayAudio(audio.weaponClash);
+		else if (trigger.myStats.attackStaminaCost == 3f) audio.PlayAudio(audio.boneCrunch);
+		else audio.PlayAudio(audio.bluntFleshHits);
+	}
+	if (!isPlayer) return;
+	var buffs2 = DelusionBuffs.Instance;
+	var ds = DelusionStats.Instance;
+	if (buffs2 != null && ds != null && buffs2.CheckItemBuffs("vampiricAmulet"))
+	{
+		int amt = dealt / 10;
+		if (amt < 1) amt = 1; else if (amt > 50) amt = 50;
+		ds.ChangeHealth(amt, false);
+		UnityEngine.Debug.Log("Vampire damage stolen: " + amt);
+	}
+	if (buffs2 != null && ds != null && buffs2.CheckItemBuffs("manaSyphon"))
+	{
+		int amt = dealt / 20;
+		if (amt < 1) amt = 1; else if (amt > 50) amt = 50;
+		ds.ChangeMana(amt);
+		UnityEngine.Debug.Log("Mana draculafied: " + amt);
+	}
 	}
 
 	private void SmashHit(Collider other)
@@ -101,37 +117,40 @@ public class WeaponCollider : WeaponColliderBase
 
 	private void PlayerHit(Collider other)
 	{
-		if (weaponOwner != WeaponOwner.Enemy && weaponOwner != WeaponOwner.Explosion)
-		{
-			return;
-		}
-		TryPlayerBlock();
-		// Batch55: блок/парирование игрока.
-		var weapons = DelusionPlayerWeapons.Instance;
-		int dmg = damage;
-		if (weapons != null && weapons.TryBlockEnemy(false))
-		{
-			int reduced = weapons.ReduceBlockDamage(dmg);
-			if (reduced <= 0)
-			{
-				return;
-			}
-			dmg = reduced;
-		}
-		DamagePlayer(dmg, false);
+	if (weaponOwner != WeaponOwner.Enemy && weaponOwner != WeaponOwner.Explosion) return;
+	TryPlayerBlock();
 	}
 
 	private void TryPlayerBlock()
 	{
-		// Блок игрока — позже в PlayerMove.
+	var weapons = DelusionPlayerWeapons.Instance;
+	if (weapons == null) return;
+	if (weapons.CheckCanParry())
+	{
+		if (weapons.TryBlockEnemy(true))
+		{
+			var note = DelusionNote.Instance;
+			if (note != null) note.ConsoleLine("[PARRY] Success");
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null) actions.ParriedEnemy();
+		}
+		else DamagePlayer(damage, false);
+		return;
+	}
+	if (weapons.TryBlockEnemy(false))
+	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("[BLOCK] Success");
+		DamagePlayer(weapons.ReduceBlockDamage(damage), true);
+	}
+	else DamagePlayer(damage, false);
 	}
 
 	private void DamagePlayer(int newDamage, bool isBlocked)
 	{
-		if (isBlocked)
-		{
-			return;
-		}
-		PortBootstrap.DamagePlayer(Mathf.Max(1, newDamage));
+	var ds = DelusionStats.Instance;
+	if (ds != null) ds.TakeDamage(newDamage, !isBlocked, true, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.weaponClash);
 	}
 }
