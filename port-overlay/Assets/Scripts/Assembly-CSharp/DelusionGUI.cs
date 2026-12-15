@@ -138,40 +138,29 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public static readonly bool UseConsoleLayout;
 
+	// Порт (batch48): рабочие аксессоры событий (в базе были пусты — подписчики терялись).
 	public event Action OnGUIExit
 	{
 		[CompilerGenerated]
-		add
-		{
-		}
+		add { m_OnGUIExit += value; }
 		[CompilerGenerated]
-		remove
-		{
-		}
+		remove { m_OnGUIExit -= value; }
 	}
 
 	public event Action OnScreenFadeComplete
 	{
 		[CompilerGenerated]
-		add
-		{
-		}
+		add { m_OnScreenFadeComplete += value; }
 		[CompilerGenerated]
-		remove
-		{
-		}
+		remove { m_OnScreenFadeComplete -= value; }
 	}
 
 	public event Action OnGUIChange
 	{
 		[CompilerGenerated]
-		add
-		{
-		}
+		add { m_OnGUIChange += value; }
 		[CompilerGenerated]
-		remove
-		{
-		}
+		remove { m_OnGUIChange -= value; }
 	}
 
 	private void OnEnable()
@@ -208,14 +197,29 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void Restart()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+		{
+			dm.GameReset();
+		}
 	}
 
 	public void ScreenFadeCompleted()
 	{
+		try
+		{
+			m_OnScreenFadeComplete?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionGUI] OnScreenFadeComplete failed: {ex.Message}");
+		}
 	}
 
 	private void CancelInput()
 	{
+		// Отмена ввода — сброс залипших осей тача (SimpleInput/PortTouchUI на стороне PortBootstrap).
+		UnityEngine.Debug.Log("[DelusionGUI] CancelInput (port)");
 	}
 
 	private bool TryCloseConfirmScreen()
@@ -225,19 +229,49 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private void MenuInput(bool fromSystem = false)
 	{
+		// Порт (batch48): пауза-меню по кнопке Pause (SimpleInput) / системному событию.
+		if (menuState == MenuState.pause)
+		{
+			ToggleMenuCanvas(MenuState.inactive, false);
+			UpdateMainGameState();
+		}
+		else if (menuState == MenuState.inactive)
+		{
+			ToggleMenuCanvas(MenuState.pause, true);
+			UpdateMainGameState();
+		}
 	}
 
 	public void TriggerInventory()
 	{
+		// Порт (batch48): открыть/закрыть журнал инвентаря (панель — авторская сцена, наполнение — DelusionCharPanels).
+		if (InventoryIsActive())
+		{
+			CloseCharacterPanels();
+			return;
+		}
+		ToggleCharPanelCanvas(GamePanelState.activePanel);
+		UpdateMainGameState();
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.StartInventoryDisplay();
+		}
+		var audio = DelusionAudio.Instance;
+		if (audio != null)
+		{
+			audio.PlayAudio(audio.journalOpen);
+		}
 	}
 
 	private bool InventoryIsActive()
 	{
-		return false;
+		return gamePanelState == GamePanelState.activePanel;
 	}
 
 	private void InventoryInput()
 	{
+		TriggerInventory();
 	}
 
 	private void PlayAudioJournalOpen()
@@ -269,6 +303,20 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ShowHUDWhileOnAirship(bool show)
 	{
+		if (hudCanvas != null)
+		{
+			hudCanvas.SetActive(show && menuState == MenuState.inactive);
+		}
+		if (hideWhileOnAirship != null)
+		{
+			foreach (var go in hideWhileOnAirship)
+			{
+				if (go != null)
+				{
+					go.SetActive(!show);
+				}
+			}
+		}
 	}
 
 	public void ToggleCharPanelCanvas(GamePanelState newGamePanelState)
@@ -283,10 +331,20 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void GUIChangeEvent()
 	{
+		try
+		{
+			m_OnGUIChange?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionGUI] OnGUIChange failed: {ex.Message}");
+		}
 	}
 
 	public void DelayedGUIChangeEvent()
 	{
+		// DelayedGUIChange — заглушка-итератор базы; событие шлём сразу.
+		GUIChangeEvent();
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedGUIChange_003Ed__47))]
@@ -315,6 +373,10 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void OpenMap()
 	{
+		// Порт (batch48): панель карты — авторский MapUserInterface в панели; сама карта — отдельный батч.
+		ToggleCharPanelCanvas(GamePanelState.activePanel);
+		UpdateMainGameState();
+		UnityEngine.Debug.Log("[DelusionGUI] OpenMap (port): map UI port pending");
 	}
 
 	public void ActivateDialogueSpeech()
@@ -329,6 +391,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ActivateItem()
 	{
+		UnityEngine.Debug.Log("[DelusionGUI] ActivateItem (port): item confirm flow pending");
 	}
 
 	public void ActivateShopCanvas(List<ItemInstance> buyList, SellCategory[] sellCats)
@@ -377,38 +440,93 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void AcceptItem()
 	{
+		UnityEngine.Debug.Log("[DelusionGUI] AcceptItem (port): item confirm flow pending");
 	}
 
 	public void CloseCharacterPanels()
 	{
+		ToggleCharPanelCanvas(GamePanelState.inactive);
+		UpdateMainGameState();
+		var audio = DelusionAudio.Instance;
+		if (audio != null)
+		{
+			audio.PlayAudio(audio.journalClose);
+		}
 	}
 
 	public void ClearSelectedObject()
 	{
+		UnityEngine.Debug.Log("[DelusionGUI] ClearSelectedObject (port)");
 	}
 
 	public void ChangeControlInput()
 	{
+		UnityEngine.Debug.Log("[DelusionGUI] ChangeControlInput (port): touch controls are SimpleInput-backed");
 	}
 
 	private void MouseDeactivate()
 	{
+		cursorEnabled = false;
+		Cursor.visible = false;
+		Cursor.lockState = CursorLockMode.Locked;
 	}
 
 	private void MouseActivate()
 	{
+		cursorEnabled = true;
+		Cursor.visible = true;
+		Cursor.lockState = CursorLockMode.None;
 	}
 
 	private void Update()
 	{
+		// Порт (batch48): Pause/Inventory с SimpleInput (тач-кнопки появятся с CharPanels;
+		// сейчас работает клавиатура эмулятора/редактора и авторские HUD-кнопки сцены).
+		if (SimpleInput.GetButtonDown("Pause"))
+		{
+			MenuInput();
+		}
+		else if (SimpleInput.GetButtonDown("Cancel") && menuState == MenuState.pause)
+		{
+			MenuInput();
+		}
+		else if (SimpleInput.GetButtonDown("Inventory"))
+		{
+			InventoryInput();
+		}
 	}
 
 	public void UpdateMainGameState()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm == null)
+		{
+			return;
+		}
+		if (menuState == MenuState.pause)
+		{
+			dm.UpdateState(DelusionManager.GameState.PAUSED);
+		}
+		else if (gamePanelState == GamePanelState.activeSpeech || gamePanelState == GamePanelState.activeChoice)
+		{
+			dm.UpdateState(DelusionManager.GameState.SPEECH);
+		}
+		else if (gamePanelState != GamePanelState.inactive)
+		{
+			dm.UpdateState(DelusionManager.GameState.CHARPANELS);
+		}
+		else if (dm.CurrentGameState == DelusionManager.GameState.PAUSED || dm.CurrentGameState == DelusionManager.GameState.CHARPANELS || dm.CurrentGameState == DelusionManager.GameState.SPEECH)
+		{
+			dm.UpdateState(DelusionManager.GameState.RUNNING);
+		}
 	}
 
 	public void ToggleScopeScreen(bool isActive)
 	{
+		if (scopeScreen != null)
+		{
+			scopeScreen.SetActive(isActive);
+		}
 	}
 
 	public void FlashRedScreen()
@@ -430,14 +548,26 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void DisplayEnemyHealth(EnemyStats enemyStats)
 	{
+		if (enemyHealthBar != null)
+		{
+			enemyHealthBar.DisplayEnemyHealthBar(enemyStats);
+		}
 	}
 
 	public void DisplayEnemyHealth_BuffDamage(EnemyStats enemyStats)
 	{
+		if (enemyHealthBar != null)
+		{
+			enemyHealthBar.DisplayEnemyHealthBar_BuffDamage(enemyStats);
+		}
 	}
 
 	public void DisplayEnemyHealth_BuffRecover(EnemyStats enemyStats)
 	{
+		if (enemyHealthBar != null)
+		{
+			enemyHealthBar.DisplayEnemyHealthBar_BuffRecover(enemyStats);
+		}
 	}
 
 	public void GeneralScreenFade(float timer, bool hasArtwork)
