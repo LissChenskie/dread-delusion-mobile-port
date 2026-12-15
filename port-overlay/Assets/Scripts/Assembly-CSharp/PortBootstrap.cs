@@ -147,7 +147,6 @@ public class PortBootstrap : MonoBehaviour
 			{
 				save.Save();
 			}
-			}
 		}
 	}
 
