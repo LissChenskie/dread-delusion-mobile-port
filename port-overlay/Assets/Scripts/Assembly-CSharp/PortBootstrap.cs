@@ -710,6 +710,12 @@ public class PortBootstrap : MonoBehaviour
 		{
 			rsm.AllowLoadingRegions(true);
 			rsm.LoadRegion(DreadMasterRegions.Starting);
+			// Batch73: трекинг мастер-региона.
+			var regionsStart = DelusionRegions.Instance;
+			if (regionsStart != null)
+			{
+				regionsStart.RegisterMasterRegion(DreadMasterRegions.Starting);
+			}
 			// Batch59: стартовая музыка региона Starting (индексы DreadMasterRegions совпадают с MusicMommy).
 			if (MusicMommy.instance != null)
 			{
@@ -932,6 +938,12 @@ public class PortBootstrap : MonoBehaviour
 			streamedLoaded.Add(d.Item1.scene);
 			Debug.Log($"[PortBoot] stream LOAD {d.Item1.scene} dist={d.Item3:F0} r={d.Item1.r:F0}");
 			rsm.LoadRegion(d.Item2);
+			// Batch73: трекинг мастер-региона при стриминге.
+			var regionsNow = DelusionRegions.Instance;
+			if (regionsNow != null)
+			{
+				regionsNow.RegisterMasterRegion(d.Item2);
+			}
 			// Batch59: музыка нового региона (ближайший загруженный — в PeriodicStream выше).
 			if (MusicMommy.instance != null)
 			{
