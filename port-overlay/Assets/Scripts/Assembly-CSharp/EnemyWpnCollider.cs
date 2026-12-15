@@ -188,55 +188,46 @@ public class EnemyWpnCollider : MonoBehaviour
 
 	private void PlayerHit(Collider other)
 	{
-		TryPlayerBlock();
-		int dmg = damage;
-		// Batch55: блок/парирование игрока через DelusionPlayerWeapons.
-		var weapons = DelusionPlayerWeapons.Instance;
-		if (weapons != null && weapons.TryBlockEnemy(false))
-		{
-			int reduced = weapons.ReduceBlockDamage(dmg > 0 ? dmg : 8);
-			if (reduced <= 0)
-			{
-				return;
-			}
-			dmg = reduced;
-		}
-		if (dmg <= 0 && myController != null)
-		{
-			var stats = myController.GetComponent<EnemyStats>();
-			if (stats != null)
-			{
-				dmg = stats.enemyDamage;
-			}
-		}
-		if (dmg <= 0)
-		{
-			dmg = 8;
-		}
-		// Batch56: спелл-щит игрока режет урон вдвое.
-		var shield = DelusionPlayerSpell.Instance;
-		if (shield != null && shield.spellShieldActive)
-		{
-			dmg = Mathf.Max(1, dmg / 2);
-			UnityEngine.Debug.Log("[EnemyWpnCollider] spell shield halves damage");
-		}
-		DamagePlayer(dmg, false);
+	TryPlayerBlock();
 	}
 
 	private void TryPlayerBlock()
 	{
-		// Блок игрока живёт в PlayerMove-порту позже; сейчас удар всегда проходит.
+	var weapons = DelusionPlayerWeapons.Instance;
+	if (weapons == null) return;
+	if (weapons.CheckCanParry())
+	{
+		if (weapons.TryBlockEnemy(true))
+		{
+			var note = DelusionNote.Instance;
+			if (note != null) note.ConsoleLine("[PARRY] Success");
+			if (myController != null) myController.AttackParried();
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null) actions.ParriedEnemy();
+		}
+		else DamagePlayer(damage, false);
+		return;
+	}
+	if (weapons.TryBlockEnemy(false))
+	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("[BLOCK] Success");
+		DamagePlayer(weapons.ReduceBlockDamage(damage), true);
+	}
+	else DamagePlayer(damage, false);
 	}
 
 	private void DamagePlayer(int newDamage, bool isBlocked)
 	{
-		if (isBlocked)
-		{
-			UnityEngine.Debug.Log("[EnemyWpnCollider] player blocked hit");
-			return;
-		}
-		UnityEngine.Debug.Log($"[EnemyWpnCollider] hit player for {newDamage}");
-		PortBootstrap.DamagePlayer(newDamage);
+	var ds = DelusionStats.Instance;
+	if (ds != null) ds.TakeDamage(newDamage, !isBlocked, true, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(wpnSFX == weaponSoundEffect.Sword ? audio.swordFleshHits : audio.bluntFleshHits);
+	if (chanceOfPoisonDecimal > 0f && UnityEngine.Random.value < chanceOfPoisonDecimal && !isBlocked)
+	{
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && !buffs.CheckItemBuffs("ringPoisonResist") && buffs.buffData != null) buffs.buffData.ApplyPoison(1, poisonTimer, false);
+	}
 	}
 
 	private void OnDrawGizmos()
@@ -245,6 +236,18 @@ public class EnemyWpnCollider : MonoBehaviour
 
 	private void EnemyHit(Collider other)
 	{
-		// Попадания по другим врагам/миру от оружия врага не обрабатываем (friendly-fire выключен).
+	if (other == null) return;
+	var trigger = other.gameObject.GetComponent<EnemyDamageTrigger>();
+	if (trigger == null)
+	{
+		UnityEngine.Debug.LogError("[ERROR - missing component] EnemyWpnCollider '" + name + "' hit the object '" + other.name + "', which has the 'combatant' tag but doesn't have the required EnemyDamageTrigger component attached.");
+		return;
+	}
+	if (trigger.myController == null || myController == null || myController.myDetector == null) return;
+	if (!myController.myDetector.CheckControllerIsEnemy(trigger.myController)) return;
+	if (trigger.myController == myController) return;
+	int poison = RandomPoisonChance() ? poisonTimer : 0;
+	// myFaction==1 в оригинале передаётся как isPlayer (sete по полю 0x8C).
+	trigger.ApplyDamage(damage, poison, 0, 0, 0f, true, myController.myFaction == (Factions)1, myController, staggerLevel);
 	}
 }
