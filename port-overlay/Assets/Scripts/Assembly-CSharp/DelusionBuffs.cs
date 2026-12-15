@@ -747,24 +747,13 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	private void AddRevealTruth()
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("truthRevealed", true);
-			save.TriggerFactEvent();
-		}
-		SimpleBuffAdd("truth");
+		TruthVisualEffect.active = true;
 	}
 
 	private void RemoveRevealTruth()
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("truthRevealed", false);
-			save.TriggerFactEvent();
-		}
-		SimpleBuffRemove("truth");
+		UnityEngine.Debug.Log("removingTruth");
+		TruthVisualEffect.active = false;
 	}
 
 	private void DrunkLogic(bool isActive, int amount)
@@ -897,52 +886,18 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	internal void ItemEquippedOrRemoved(string itemID, ItemRarity rarity, bool isEquipped)
 	{
-		if (string.IsNullOrEmpty(itemID))
-		{
-			return;
-		}
-		string id = itemID.ToLowerInvariant();
-		if (id.Contains("entice") || id.Contains("charm"))
-		{
-			EnticeBuff(itemID, rarity, isEquipped);
-		}
-		else if (id.Contains("threshold"))
-		{
-			StaminaThresholdItem(itemID, isEquipped);
-		}
-		else if (id.Contains("rejuv"))
-		{
-			if (id.Contains("mana")) ManaRejuvination(itemID, rarity, isEquipped);
-			else HealthRejuvination(itemID, rarity, isEquipped);
-		}
-		else if (id.Contains("wizard") && id.Contains("left"))
-		{
-			WizardLeft(itemID, rarity, isEquipped);
-		}
-		else if (id.Contains("wizard") && id.Contains("right"))
-		{
-			WizardRight(itemID, rarity, isEquipped);
-		}
-		else if (id.Contains("lore") || id.Contains("specs") || id.Contains("glasses"))
-		{
-			LoreSpecs(itemID, rarity, isEquipped);
-		}
-		else if (id.Contains("stamina") && id.Contains("charm"))
-		{
-			StaminaCharm(itemID, rarity, isEquipped);
-		}
-		else if (id.Contains("truth"))
-		{
-			TruthItem(itemID, rarity, isEquipped);
-		}
-		else if (id.Contains("teleport"))
-		{
-			SpellTeleport(itemID, rarity, isEquipped);
-		}
-		else
-		{
-			SimpleItemBuff(itemID, rarity, isEquipped);
-		}
+		if (itemID.Contains("accessoryWizardRight")) WizardRight(itemID, rarity, isEquipped);
+		else if (itemID.Contains("accessoryWizardLeft")) WizardLeft(itemID, rarity, isEquipped);
+		else if (itemID.Contains("specs")) LoreSpecs(itemID, rarity, isEquipped);
+		else if (itemID.Contains("paeguthParasite")) TruthItem(itemID, rarity, isEquipped);
+		else if (itemID.Contains("ringRejuvinateWeak")) HealthRejuvination(itemID, rarity, isEquipped);
+		else if (itemID.Contains("rejuv") && itemID.Contains("mana")) ManaRejuvination(itemID, rarity, isEquipped);
+		else if (itemID.Contains("rejuv")) HealthRejuvination(itemID, rarity, isEquipped);
+		else if (itemID.Contains("spellTeleport")) SpellTeleport(itemID, rarity, isEquipped);
+		else if (itemID.Contains("clothesEntice") || itemID.Contains("enticeAmp")) EnticeBuff(itemID, rarity, isEquipped);
+		else if (itemID.Contains("threshold")) StaminaThresholdItem(itemID, isEquipped);
+		else if (itemID.Contains("stamina") && itemID.Contains("charm")) StaminaCharm(itemID, rarity, isEquipped);
+		else SimpleItemBuff(itemID, isEquipped);
 	}
 
 	private ItemInstance FindItemInstance(string itemID)
@@ -982,125 +937,170 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	private void EnticeBuff(string itemID, ItemRarity rarity, bool isEquipped)
 	{
-		ApplyItemStatMod(itemID, isEquipped, SkillType.Charm);
+		SimpleItemBuff(itemID + rarity.ToString(), isEquipped);
 	}
 
 	private void StaminaThresholdItem(string itemID, bool isEquipped)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		if (isEquipped)
-		{
-			ds.SetThresholdToHalfStam();
-		}
-		else if (ds.characterStats != null)
-		{
-			ds.characterStats.staminaThreshold = ds.characterStats.currentStamina * 0.25f;
-		}
+		if (ds == null || ds.characterStats == null) return;
+		ds.stamThresholdBuff = isEquipped;
+		if (!isEquipped) ds.characterStats.simpleBuffs.Remove(itemID);
+		else ds.characterStats.simpleBuffs.Add(itemID);
 	}
 
 	private void HealthRejuvination(string itemID, ItemRarity rarity, bool isEquipped)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.healthRegenerates = isEquipped;
+		if (ds == null || ds.characterStats == null) return;
+		if (!isEquipped)
+	{
+			ds.healthRegenerates = false;
+			ds.characterStats.simpleBuffs.Remove(itemID);
+			return;
 		}
+		ds.healthRegenerates = true;
+		if (itemID.Contains("ringRejuvinateWeak")) ds.healthRegenFactor = 0.333f;
+		ds.characterStats.simpleBuffs.Add(itemID);
 	}
 
 	private void ManaRejuvination(string itemID, ItemRarity rarity, bool isEquipped)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.manaRegenerates = isEquipped;
-		}
+		if (ds == null || ds.characterStats == null) return;
+		ds.manaRegenerates = isEquipped;
+		if (!isEquipped) ds.characterStats.simpleBuffs.Remove(itemID);
+		else ds.characterStats.simpleBuffs.Add(itemID);
 	}
 
 	private void WizardLeft(string itemID, ItemRarity rarity, bool isEquipped)
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("wizardLeft", isEquipped);
-			save.TriggerFactEvent();
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		if (cs == null) return;
+		if (!isEquipped)
+	{
+			cs.casting?.RemoveAllModifiersFromSource(itemID);
+			cs.damage?.RemoveAllModifiersFromSource(itemID);
+			return;
 		}
+		var mod = new StatModifier(33, StatModifier.StatModType.Equipment, itemID);
+		// Порт: негативный мод считается по таблице @FF10 (не разрешена, значение 0).
+		var negMod = new StatModifier(0, StatModifier.StatModType.Equipment, itemID);
+		cs.casting?.AddModifier(mod);
+		cs.damage?.AddModifier(negMod);
 	}
 
 	private void WizardRight(string itemID, ItemRarity rarity, bool isEquipped)
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("wizardRight", isEquipped);
-			save.TriggerFactEvent();
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		if (cs == null) return;
+		if (!isEquipped)
+	{
+			cs.casting?.RemoveAllModifiersFromSource(itemID);
+			cs.defence?.RemoveAllModifiersFromSource(itemID);
+			return;
 		}
+		var mod = new StatModifier(33, StatModifier.StatModType.Equipment, itemID);
+		var negMod = new StatModifier(0, StatModifier.StatModType.Equipment, itemID);
+		cs.casting?.AddModifier(mod);
+		cs.defence?.AddModifier(negMod);
 	}
 
 	private void LoreSpecs(string itemID, ItemRarity rarity, bool isEquipped)
 	{
-		ApplyItemStatMod(itemID, isEquipped, SkillType.Lore);
+		var dm = DelusionManager.Instance;
+		var playerGo = dm != null ? dm.GetPlayer(true) : null;
+		var cam = playerGo != null ? playerGo.GetComponentInParent<Camera>() : null;
+		var ds = DelusionStats.Instance;
+		if (!isEquipped)
+	{
+			if (cam != null) cam.cullingMask &= ~(1 << LayerMask.NameToLayer("LoreSpecs"));
+			if (ds != null && ds.characterStats != null) ds.characterStats.simpleBuffs.Remove(itemID);
+			return;
+		}
+		if (cam != null) cam.cullingMask |= (1 << LayerMask.NameToLayer("LoreSpecs"));
+		if (ds != null && ds.characterStats != null) ds.characterStats.simpleBuffs.Add(itemID);
 	}
 
 	private void StaminaCharm(string itemID, ItemRarity rarity, bool isEquipped)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null && isEquipped)
-		{
-			ds.ChangeStamina(20, false);
-		}
+		if (ds == null || ds.characterStats == null) return;
+		ds.playerManaDrain_Stamina = isEquipped;
+		if (!isEquipped) ds.characterStats.simpleBuffs.Remove(itemID);
+		else ds.characterStats.simpleBuffs.Add(itemID);
 	}
 
 	private void TruthItem(string itemID, ItemRarity rarity, bool isEquipped)
 	{
-		RevealTruthLogic(isEquipped, false);
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null) return;
+		ds.playerManaDrain_Truth = isEquipped;
+		if (!isEquipped)
+	{
+			if (!CheckIfBuffPresent("Reveal Truth"))
+	{
+				UnityEngine.Debug.Log("removingTruth");
+				TruthVisualEffect.active = false;
+			}
+			ds.characterStats.simpleBuffs.Remove(itemID);
+			return;
+		}
+		TruthVisualEffect.active = true;
+		ds.characterStats.simpleBuffs.Add(itemID);
 	}
 
 	private void SpellTeleport(string itemID, ItemRarity rarity, bool isEquipped)
 	{
 		var spellSys = DelusionPlayerSpell.Instance;
-		if (spellSys != null)
-		{
-			spellSys.teleportEquipped = isEquipped;
+		var ds = DelusionStats.Instance;
+		if (!isEquipped)
+	{
+			if (spellSys != null) spellSys.teleportEquipped = false;
+			if (ds != null && ds.characterStats != null) ds.characterStats.simpleBuffs.Remove(itemID);
+			return;
 		}
+		if (spellSys != null) spellSys.teleportEquipped = true;
+		if (ds != null && ds.characterStats != null) ds.characterStats.simpleBuffs.Add(itemID);
 	}
 
-	private void SimpleItemBuff(string itemID, ItemRarity rarity, bool isEquipped)
+	private void SimpleItemBuff(string itemID, bool isEquipped)
 	{
-		var item = FindItemInstance(itemID);
-		if (item != null && item.item != null && item.item.skillModifier != SkillType.None)
-		{
-			CheckBoostItem(itemID, null);
-		}
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || ds.characterStats.simpleBuffs == null) return;
+		if (isEquipped) ds.characterStats.simpleBuffs.Add(itemID);
+		else ds.characterStats.simpleBuffs.Remove(itemID);
 	}
 
 	internal void CheckAllBoostItems()
 	{
+		var sharedMod = new StatModifier(10, StatModifier.StatModType.ItemBoost, this);
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.RemoveItemBoostStatMods();
 		var inv = DelusionInventory.Instance;
 		var list = inv != null ? inv.InvListPublicForWeapons() : null;
-		if (list == null)
-		{
-			return;
-		}
+		if (list == null) return;
 		foreach (var item in list)
-		{
-			if (item != null && item.isEquipped && item.itemInstanceID != null && !m_appliedBoostIds.Contains(item.itemInstanceID))
-			{
-				ItemEquippedOrRemoved(item.itemInstanceID, item.rarity, true);
-			}
+	{
+			if (item == null || item.item == null) continue;
+			CheckBoostItem(item.item.itemID, sharedMod);
 		}
 	}
 
 	private void CheckBoostItem(string itemID, StatModifier mod)
 	{
-		var item = FindItemInstance(itemID);
-		if (item == null || item.item == null)
-		{
-			return;
-		}
-		ApplyItemStatMod(itemID, item.isEquipped, item.item.skillModifier);
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		if (cs == null || mod == null) return;
+		Stat target = null;
+		if (itemID.Contains("spectralFinger")) target = cs.lockpick;
+		else if (itemID.Contains("loreBoost")) target = cs.lore;
+		else if (itemID.Contains("charmBoost")) target = cs.charm;
+		else if (itemID.Contains("barterBoost")) target = cs.barter;
+		else if (itemID.Contains("agilityBoost")) target = cs.agility;
+		else if (itemID.Contains("spellcastBoost")) target = cs.casting;
+		if (target != null) target.AddModifier(mod);
 	}
 }
