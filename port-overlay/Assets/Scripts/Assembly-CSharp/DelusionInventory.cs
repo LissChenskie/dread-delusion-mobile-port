@@ -869,57 +869,121 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 	public void StartUpgradeSelection(ItemInstance itemInst)
 	{
 		itemToUpgrade = itemInst;
+		UnityEngine.Debug.Log("[[1]START UPGRADE SELECTION.");
 		activeSelectionMode = SelectionMode.UpgradeSelect;
-		currentlyShownItemsList = PossibleUpgradeList(itemInst);
-		currentTopRow = 0;
-		RefreshInventory();
-		UnityEngine.Debug.Log($"[DelusionInventory] StartUpgradeSelection '{(itemInst != null ? itemInst.ReturnItemName() : "null")}' options={currentlyShownItemsList.Count}");
+		if (invCategoryTabsParent != null) invCategoryTabsParent.SetActive(false);
+		if (inventoryGridOfTwelve != null) inventoryGridOfTwelve.SetActive(false);
+		if (inventoryGridOfThree != null) inventoryGridOfThree.SetActive(false);
+		if (inventoryGridOfThree != null) inventoryGridOfThree.SetActive(true);
+		gridType = GridType.smallGrid;
+		PopulateCraftingList((CraftType)1);
+		PopulateInventoryListGeneric(PossibleUpgradeList(itemToUpgrade));
+		var es = UnityEngine.EventSystems.EventSystem.current;
+		if (es != null) es.SetSelectedGameObject(firstSelectedSmallGrid);
 	}
 
 	internal void UpgradeSelect(ItemInstance itemInst)
 	{
-		if (itemToUpgrade == null || itemInst == null)
-		{
-			return;
+		UnityEngine.Debug.Log("UPGRADE SELECT");
+		tempUpgradedItem = itemInst;
+		var menu = DelusionMenu.Instance;
+		if (menu != null)
+	{
+			var panel = menu.GetComponent<ConfirmPanel_Upgrade>();
+			if (panel == null) panel = new ConfirmPanel_Upgrade();
+			menu.ActivateConfirmScreen(panel, false);
 		}
-		var db = DelusionItemDatabase.Instance;
-		var mats = db != null ? db.GetUpgradeMatsFor(itemToUpgrade, itemInst.rarity) : null;
-		if (!HasUpgradeMats(mats))
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionInventory] UpgradeSelect: not enough mats for '{itemToUpgrade.ReturnItemName()}' -> {itemInst.rarity}");
-			return;
-		}
-		ConsumeUpgradeMats(mats);
-		itemToUpgrade.rarity = itemInst.rarity;
-		itemToUpgrade.CalculateItemInstance();
-		SaveInventoryToPrefs();
-		UnityEngine.Debug.Log($"[DelusionInventory] upgraded '{itemToUpgrade.ReturnItemName()}' to {itemInst.rarity}");
-		FinishUpgradeSelection();
 	}
 
 	public void FinishUpgradeSelection()
 	{
-		itemToUpgrade = null;
-		tempUpgradedItem = null;
-		activeSelectionMode = SelectionMode.defaultInventory;
-		RefreshInventory();
+		var wpn = DelusionPlayerWeapons.Instance;
+		if (wpn != null) wpn.InstantHolster();
+		if (tempUpgradedItem == null || itemToUpgrade == null) return;
+		var matsNeeded = tempUpgradedItem.ReturnUpgradeMatsNeeded();
+		if (matsNeeded == null) return;
+		if (matsNeeded.noItem)
+	{
+			UnityEngine.Debug.Log("[NULL ITEM]");
+			return;
+		}
+		var list = InvList();
+		if (list != null)
+	{
+			for (int i = list.Count - 1; i >= 0; i--)
+	{
+				var entry = list[i];
+				if (entry == null || entry.item == null) continue;
+				if (!entry.item.itemID.Contains(matsNeeded.itemID)) continue;
+				if (entry.rarity != matsNeeded.rarity) continue;
+				if (entry.amount < matsNeeded.amount) continue;
+				RemoveItem(entry, matsNeeded.amount, false);
+			}
+		}
+		itemToUpgrade.rarity = tempUpgradedItem.rarity;
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.CheckUpgradeIsAchievement(itemToUpgrade);
+		if (itemToUpgrade.isEquipped)
+	{
+			itemToUpgrade.OnUnequip();
+			itemToUpgrade.OnEquip();
+		}
+		if (invCategoryTabsParent != null) invCategoryTabsParent.SetActive(true);
+		ShowItemTooltip(itemToUpgrade);
+		var equip = DelusionEquipment.Instance;
+		if (equip != null) equip.RefreshEquipment();
 	}
 
 	public List<ItemInstance> PossibleUpgradeList(ItemInstance upgradeItem)
 	{
+		UnityEngine.Debug.Log("[[5]POSSIBLE UPGRADE LIST:]");
 		var result = new List<ItemInstance>();
-		if (upgradeItem == null)
-		{
-			return result;
+		if (upgradeItem == null || upgradeItem.item == null || !upgradeItem.item.hasRarity) return result;
+		var upgrades = upgradeItem.CalculatePossibleUpgrades();
+		if (upgrades == null) return result;
+		if (upgrades.commonPossible == CraftPossible.Possible)
+	{
+			var c = upgradeItem.CloneItem();
+			c.rarity = ItemRarity.Common;
+			result.Add(c);
 		}
-		for (int r = (int)upgradeItem.rarity + 1; r <= (int)ItemRarity.Emberian; r++)
-		{
-			var dummy = CloneAndUpgradeDummy(upgradeItem, (ItemRarity)r);
-			if (dummy != null)
-			{
-				result.Add(dummy);
-			}
+		else if (upgrades.commonPossible == CraftPossible.NotEnoughMats) result.Add(CloneAndUpgradeDummy(upgradeItem, ItemRarity.Common, true));
+		if (upgrades.finePossible == CraftPossible.Possible)
+	{
+			var c = upgradeItem.CloneItem();
+			c.rarity = ItemRarity.Fine;
+			result.Add(c);
 		}
+		else if (upgrades.finePossible == CraftPossible.NotEnoughMats) result.Add(CloneAndUpgradeDummy(upgradeItem, ItemRarity.Fine, true));
+		if (upgrades.emberianPossible == CraftPossible.Possible)
+	{
+			var c = upgradeItem.CloneItem();
+			c.rarity = ItemRarity.Emberian;
+			result.Add(c);
+		}
+		else if (upgrades.emberianPossible == CraftPossible.NotEnoughMats) result.Add(CloneAndUpgradeDummy(upgradeItem, ItemRarity.Emberian, true));
+		if (upgrades.shroomPossible == CraftPossible.Possible)
+	{
+			var c = upgradeItem.CloneItem();
+			c.rarity = ItemRarity.Shroomweave;
+			result.Add(c);
+		}
+		else if (upgrades.shroomPossible == CraftPossible.NotEnoughMats) result.Add(CloneAndUpgradeDummy(upgradeItem, ItemRarity.Shroomweave, true));
+		if (upgrades.clockPossible == CraftPossible.Possible)
+	{
+			var c = upgradeItem.CloneItem();
+			c.rarity = ItemRarity.Clockwork;
+			result.Add(c);
+		}
+		else if (upgrades.clockPossible == CraftPossible.NotEnoughMats) result.Add(CloneAndUpgradeDummy(upgradeItem, ItemRarity.Clockwork, true));
+		if (upgrades.voidPossible == CraftPossible.Possible)
+	{
+			var c = upgradeItem.CloneItem();
+			c.rarity = ItemRarity.Void;
+			result.Add(c);
+		}
+		else if (upgrades.voidPossible == CraftPossible.NotEnoughMats) result.Add(CloneAndUpgradeDummy(upgradeItem, ItemRarity.Void, true));
+		UnityEngine.Debug.Log("[[5]POSSIBLE UPGRADE LIST LENGTH:]" + result.Count);
 		return result;
 	}
 
@@ -930,17 +994,12 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private ItemInstance CloneAndUpgradeDummy(ItemInstance oldItem, ItemRarity newRarity, bool notEnoughMats)
 	{
-		if (oldItem == null)
-		{
-			return null;
-		}
+		if (oldItem == null) return null;
 		var clone = oldItem.CloneItem();
+		UnityEngine.Debug.Log("Item upgrade possible, but not enough mats.");
+		if (clone == null) return null;
 		clone.rarity = newRarity;
-		clone.isEquipped = false;
-		var db = DelusionItemDatabase.Instance;
-		var mats = db != null ? db.GetUpgradeMatsFor(oldItem, newRarity) : null;
-		clone.notEnoughUpgradeMats = notEnoughMats || !HasUpgradeMats(mats);
-		clone.CalculateItemInstance();
+		clone.notEnoughUpgradeMats = notEnoughMats;
 		return clone;
 	}
 
