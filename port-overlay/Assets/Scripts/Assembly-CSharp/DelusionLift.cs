@@ -67,6 +67,7 @@ public class DelusionLift : MonoBehaviour, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -129,6 +130,7 @@ public class DelusionLift : MonoBehaviour, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

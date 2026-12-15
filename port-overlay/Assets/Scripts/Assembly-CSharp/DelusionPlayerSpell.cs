@@ -112,6 +112,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -166,6 +167,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -232,6 +234,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -286,6 +289,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

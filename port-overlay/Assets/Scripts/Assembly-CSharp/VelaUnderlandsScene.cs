@@ -58,6 +58,7 @@ public class VelaUnderlandsScene : MonoBehaviour
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

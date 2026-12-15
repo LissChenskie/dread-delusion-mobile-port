@@ -58,6 +58,7 @@ public class SmashableSpawner : MonoBehaviour, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

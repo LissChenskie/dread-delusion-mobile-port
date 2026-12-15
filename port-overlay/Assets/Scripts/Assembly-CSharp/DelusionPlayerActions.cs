@@ -107,6 +107,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -165,6 +166,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -223,6 +225,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -277,6 +280,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -333,6 +337,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -393,6 +398,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -451,6 +457,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -509,6 +516,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -567,6 +575,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -625,6 +634,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -683,6 +693,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -741,6 +752,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -799,6 +811,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -857,6 +870,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -915,6 +929,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -973,6 +988,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -1031,6 +1047,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -1087,6 +1104,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -1145,6 +1163,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -1203,6 +1222,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -1261,6 +1281,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -1319,6 +1340,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -1377,6 +1399,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

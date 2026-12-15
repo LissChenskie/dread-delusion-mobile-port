@@ -56,6 +56,7 @@ public class DelusionDialogueNEW : MonoSingleton<DelusionDialogueNEW>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

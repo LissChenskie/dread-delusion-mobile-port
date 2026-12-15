@@ -58,6 +58,7 @@ public class DisablePropControl : MonoBehaviour
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

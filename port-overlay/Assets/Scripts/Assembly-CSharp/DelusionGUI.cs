@@ -89,6 +89,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

@@ -56,6 +56,7 @@ public class DemoManager : MonoBehaviour
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

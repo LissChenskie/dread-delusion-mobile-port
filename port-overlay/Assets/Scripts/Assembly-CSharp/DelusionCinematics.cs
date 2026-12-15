@@ -72,6 +72,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -126,6 +127,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -182,6 +184,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -236,6 +239,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -294,6 +298,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -348,6 +353,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

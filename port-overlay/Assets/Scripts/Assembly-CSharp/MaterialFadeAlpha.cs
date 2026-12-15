@@ -64,6 +64,7 @@ public class MaterialFadeAlpha : MonoBehaviour
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

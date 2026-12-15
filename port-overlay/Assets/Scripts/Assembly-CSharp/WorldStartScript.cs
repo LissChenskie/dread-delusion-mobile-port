@@ -58,6 +58,7 @@ public class WorldStartScript : MonoBehaviour
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -112,6 +113,7 @@ public class WorldStartScript : MonoBehaviour
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

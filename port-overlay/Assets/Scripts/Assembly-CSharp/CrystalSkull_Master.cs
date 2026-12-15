@@ -67,6 +67,7 @@ public class CrystalSkull_Master : UsableBase, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

@@ -58,6 +58,7 @@ public class ClockworkReplicator : UsableBase
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

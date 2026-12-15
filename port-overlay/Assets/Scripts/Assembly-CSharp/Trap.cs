@@ -59,6 +59,7 @@ public class Trap : UsableBase
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

@@ -58,6 +58,7 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -112,6 +113,7 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -166,6 +168,7 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

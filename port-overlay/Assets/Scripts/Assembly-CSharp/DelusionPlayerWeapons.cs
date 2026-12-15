@@ -94,6 +94,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -148,6 +149,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

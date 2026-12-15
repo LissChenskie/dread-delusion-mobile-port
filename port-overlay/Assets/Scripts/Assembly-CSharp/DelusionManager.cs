@@ -85,6 +85,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -139,6 +140,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

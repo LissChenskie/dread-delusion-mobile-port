@@ -67,6 +67,7 @@ public class DelusionLiftLever : UsableBase
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

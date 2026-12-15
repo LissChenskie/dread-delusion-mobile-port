@@ -59,6 +59,7 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

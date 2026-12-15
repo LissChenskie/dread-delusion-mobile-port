@@ -98,6 +98,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -152,6 +153,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

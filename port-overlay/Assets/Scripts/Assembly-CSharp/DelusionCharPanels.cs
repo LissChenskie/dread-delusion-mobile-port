@@ -89,6 +89,7 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -141,6 +142,7 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

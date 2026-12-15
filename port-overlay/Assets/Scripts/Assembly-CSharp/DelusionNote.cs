@@ -64,6 +64,7 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -120,6 +121,7 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -174,6 +176,7 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

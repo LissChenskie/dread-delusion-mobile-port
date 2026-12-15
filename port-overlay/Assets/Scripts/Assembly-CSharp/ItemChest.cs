@@ -61,6 +61,7 @@ public class ItemChest : UsableBase, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -115,6 +116,7 @@ public class ItemChest : UsableBase, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

@@ -58,6 +58,7 @@ public class DoorsDelusionBridge : UsableBase, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

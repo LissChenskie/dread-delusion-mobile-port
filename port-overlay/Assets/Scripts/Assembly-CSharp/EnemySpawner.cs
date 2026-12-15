@@ -61,6 +61,7 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

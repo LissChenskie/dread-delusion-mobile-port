@@ -94,6 +94,7 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

@@ -58,6 +58,7 @@ public class AirshipAnchor : UsableBase
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

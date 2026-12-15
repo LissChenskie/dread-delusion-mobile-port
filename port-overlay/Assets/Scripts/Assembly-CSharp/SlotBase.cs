@@ -60,6 +60,7 @@ public abstract class SlotBase : MonoBehaviour, IPointerEnterHandler, IEventSyst
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

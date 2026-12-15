@@ -57,6 +57,7 @@ public class DelusionItemDatabase : MonoSingleton<DelusionItemDatabase>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

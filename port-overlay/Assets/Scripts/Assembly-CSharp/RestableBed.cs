@@ -68,6 +68,7 @@ public class RestableBed : UsableBase, ISaveable
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

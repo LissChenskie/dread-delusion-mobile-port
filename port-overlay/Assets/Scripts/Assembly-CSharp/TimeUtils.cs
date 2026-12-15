@@ -57,6 +57,7 @@ public static class TimeUtils
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 

@@ -69,6 +69,7 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
@@ -121,6 +122,7 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 		[DebuggerHidden]
 		void IEnumerator.Reset()
 		{
+			throw new System.NotSupportedException();
 		}
 	}
 
