@@ -611,34 +611,16 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	private void StartAnimation(Animator anim, DelusionGUI.MenuState nextMenuState)
 	{
-		nextState = nextMenuState;
-		if (anim == null)
-		{
-			UnityEngine.Debug.LogWarning("[DelusionCinematics] StartAnimation: null animator");
-			return;
-		}
-		anim.gameObject.SetActive(true);
-		if (anim.runtimeAnimatorController != null)
-		{
-			foreach (var p in anim.parameters)
-			{
-				if (p.name == "Start" && p.type == AnimatorControllerParameterType.Trigger)
-				{
-					anim.SetTrigger("Start");
-					break;
-				}
-			}
-		}
+	StartBootCinematic(nextMenuState);
+	if (anim == null) return;
+	anim.gameObject.SetActive(true);
+	anim.SetTrigger("activate");
+	anim.Play("CinematicStart");
 	}
 
 	public void StartLogoAnimation()
 	{
-	StartBootCinematic(DelusionGUI.MenuState.title);
-	if (startupLogosAnim != null)
-	{
-		startupLogosAnim.gameObject.SetActive(true);
-		startupLogosAnim.SetTrigger("activate");
-		startupLogosAnim.Play("CinematicStart");
+	StartAnimation(startupLogosAnim, DelusionGUI.MenuState.title);
 	}
 	}
 
