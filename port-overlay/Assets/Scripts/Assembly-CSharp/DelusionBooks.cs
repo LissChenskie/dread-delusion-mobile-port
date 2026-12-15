@@ -896,4 +896,98 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 		// Тексты бэкстори — из текстовых таблиц позже; пока конструктор-строка.
 		return storyStage + " — " + statType + " path.";
 	}
+
+	public string GetCoreStatStory(CharBackstoryStat typeToReturn, bool isTitle)
+	{
+		return isTitle ? GetStatTitle(currentCharStoryStage, typeToReturn) : GetStatDescription(currentCharStoryStage, typeToReturn);
+	}
+
+	public string GetActiveSkillStory(CharBackstoryStat typeToReturn, bool isTitle)
+	{
+		return isTitle ? typeToReturn + " Active" : typeToReturn + " active skill.";
+	}
+
+	public string GetPassiveSkillStory(CharBackstoryStat typeToReturn, bool isTitle)
+	{
+		return isTitle ? typeToReturn + " Passive" : typeToReturn + " passive skill.";
+	}
+
+	private void CreateButton(ButtonCharCreation button, string storyTitle, string storyText, string statTitle, string statText, string spriteRef)
+	{
+		if (button == null)
+		{
+			return;
+		}
+		button.UpdateText(storyTitle, storyText, statTitle, statText);
+		var db = DelusionItemDatabase.Instance;
+		button.UpdateImage(db != null ? db.ReturnSprite(spriteRef) : null);
+		button.gameObject.SetActive(true);
+	}
+
+	public void CharStoryBackBtn()
+	{
+		switch (currentCharStoryStage)
+		{
+			case CharStoryStage.Downfall:
+				CharacterCreateCareer();
+				break;
+			case CharStoryStage.Career:
+				CharacterCreateYouth();
+				break;
+			case CharStoryStage.Prelude:
+				CharacterCreateDownfall();
+				break;
+			default:
+				currentCharStoryStage = CharStoryStage.Youth;
+				GenerateCoreButtons();
+				break;
+		}
+	}
+
+	public void CharCreateBtn_One()
+	{
+		ProgressCharacterStoryLogic(CharBackstoryStat.Might);
+	}
+
+	public void CharCreateBtn_Two()
+	{
+		ProgressCharacterStoryLogic(CharBackstoryStat.Guile);
+	}
+
+	public void CharCreateBtn_Three()
+	{
+		ProgressCharacterStoryLogic(CharBackstoryStat.Wisdom);
+	}
+
+	public void CharCreateBtn_Four()
+	{
+		ProgressCharacterStoryLogic(CharBackstoryStat.Persona);
+	}
+
+	private void ProgressCharacterStoryLogic(CharBackstoryStat statToChoose)
+	{
+		switch (currentCharStoryStage)
+		{
+			case CharStoryStage.Youth:
+				m_chosenYouth = statToChoose;
+				CharacterCreateCareer();
+				break;
+			case CharStoryStage.Career:
+				m_chosenCareer = statToChoose;
+				CharacterCreateDownfall();
+				break;
+			case CharStoryStage.Downfall:
+				m_chosenDownfall = statToChoose;
+				currentCharStoryStage = CharStoryStage.Prelude;
+				if (headerText != null)
+				{
+					headerText.text = GetStatTitle(CharStoryStage.Prelude, CharBackstoryStat.None);
+				}
+				UnityEngine.Debug.Log("[DelusionBooks] story choices complete -> Prelude (close note to finish)");
+				break;
+			default:
+				EndCharacterCreation();
+				break;
+		}
+	}
 }
