@@ -1894,22 +1894,39 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void UseItemFromJournal(ItemInstance itemInst)
 	{
-		if (CheckItemNull(itemInst))
-		{
+		itemToUseFromJournal = itemInst;
+		if (itemInst == null || itemInst.item == null) return;
+		var cat = itemInst.item.itemCategory;
+		if (cat == ItemCategory.ACCESSORY || cat == ItemCategory.SPELL)
+	{
+			ActivateEquipItemConfirm();
 			return;
 		}
-		itemToUseFromJournal = itemInst;
-		ConfirmJournalItem();
+		if (cat == ItemCategory.USEABLE && itemInst.item.subItemCategory == SubItemCategory.Useable) ActivateUseItemConfirm();
 	}
 
 	private void ActivateEquipItemConfirm()
 	{
-		UnityEngine.Debug.Log("[DelusionInventory] ActivateEquipItemConfirm (port): direct equip/use without confirm panel");
+		itemToUseFromJournalNote = "CONFIRM_EQUIP_ITEM";
+		var menu = DelusionMenu.Instance;
+		if (menu != null)
+	{
+			var panel = menu.GetComponent<ConfirmPanel_UseItem>();
+			if (panel == null) panel = new ConfirmPanel_UseItem();
+			menu.ActivateConfirmScreen(panel, false);
+		}
 	}
 
 	private void ActivateUseItemConfirm()
 	{
-		UnityEngine.Debug.Log("[DelusionInventory] ActivateUseItemConfirm (port): direct equip/use without confirm panel");
+		itemToUseFromJournalNote = "CONFIRM_USE_ITEM";
+		var menu = DelusionMenu.Instance;
+		if (menu != null)
+	{
+			var panel = menu.GetComponent<ConfirmPanel_UseItem>();
+			if (panel == null) panel = new ConfirmPanel_UseItem();
+			menu.ActivateConfirmScreen(panel, false);
+		}
 	}
 
 	public void ConfirmJournalItem()
@@ -1946,43 +1963,14 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void EquipItemFromJournal(bool switchToEquipment)
 	{
-		var itemInst = itemToUseFromJournal;
-		if (CheckItemNull(itemInst))
-		{
-			return;
-		}
-		if (itemInst.isEquipped)
-		{
-			itemInst.OnUnequip();
-			UnityEngine.Debug.Log($"[DelusionInventory] unequipped '{itemInst.ReturnItemName()}'");
-		}
-		else
-		{
-			// Снять другой предмет того же слота (equippedSlot из базы, если задан).
-			var list = InvList();
-			if (list != null)
-			{
-				foreach (var other in list)
-				{
-					if (other != null && other.isEquipped && other.equippedSlot == itemInst.equippedSlot && !ReferenceEquals(other, itemInst))
-					{
-						other.OnUnequip();
-					}
-				}
-			}
-			itemInst.OnEquip();
-			UnityEngine.Debug.Log($"[DelusionInventory] equipped '{itemInst.ReturnItemName()}' slot={itemInst.equippedSlot}");
-		}
-		SaveInventoryToPrefs();
-		// Batch55: текущее оружие игрока следует за экипированным предметом.
-		var weapons = DelusionPlayerWeapons.Instance;
-		if (weapons != null)
-		{
-			weapons.RestartStates("inventory");
-		}
+		var equip = DelusionEquipment.Instance;
+		if (equip == null) return;
+		var slot = equip.ReturnEmptyEquipSlot(itemToUseFromJournal);
+		equip.EquipItem(itemToUseFromJournal, slot);
 		if (switchToEquipment)
-		{
-			SwitchInventoryCategory(activeInvCat, false);
+	{
+			var panels = DelusionCharPanels.Instance;
+			if (panels != null) panels.ActivateEquipmentSubCat();
 		}
 	}
 }
