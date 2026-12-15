@@ -31,8 +31,7 @@ public class SkyboxOffset : MonoBehaviour
 				}
 				if (cinematicCameraXform != null)
 				{
-					cinematicalFixme = cinematicCameraXform;
-					cinematicalFixme.SetPositionAndRotation(offsetPos, source.rotation);
+					cinematicCameraXform.SetPositionAndRotation(offsetPos, source.rotation);
 				}
 	}
 }
