@@ -138,10 +138,15 @@ public class PortBootstrap : MonoBehaviour
 		if (paused)
 		{
 			PortTouchUI.ResetSticksIfIdle();
-			// Сворачивание на Android может закончиться убийством процесса: фиксируем безопасную позицию сейчас.
 			if (MainReady)
 			{
 				PortPositionStore.TrySave(PlayerMove.instance);
+			}
+			var save = DelusionSave.Instance;
+			if (save != null)
+			{
+				save.Save();
+			}
 			}
 		}
 	}
