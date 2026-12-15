@@ -469,7 +469,7 @@ public class DoorsDelusion : UsableBase, ISaveable
 		if (lookTarget == null) return true;
 		if (t == null) return true;
 		// Порог [0x181DAFCC0] не разрешён; принят 0.
-		return Vector3.Dot(t.position - lookTarget.position, lookTarget.forward) < 0f;
+		return Vector3.Dot(t.position - lookTarget.position, lookTarget.forward) < 90f;
 	}
 
 	private bool IsPlayerInFront()

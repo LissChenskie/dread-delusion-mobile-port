@@ -1974,7 +1974,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionBottle);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var audio = DelusionAudio.Instance;
 	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	SeperateAlcoholEffects(itemInst);
@@ -1985,7 +1985,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionBeer);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var audio = DelusionAudio.Instance;
 	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	var save = DelusionSave.Instance;
@@ -2003,7 +2003,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.teaCwk);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var audio = DelusionAudio.Instance;
 	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	var save = DelusionSave.Instance;
@@ -2016,7 +2016,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.teaPwyll);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var audio = DelusionAudio.Instance;
 	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	var save = DelusionSave.Instance;
@@ -2056,7 +2056,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		container.GetChild(index).gameObject.SetActive(true);
 		playerAnims.TriggerUseAnimation(playerAnims.throwable, null);
 		// Выдержка [0x181DAFC14] не разрешена; принята 0.5f.
-		yield return new WaitForSeconds(0.5f);
+		yield return new WaitForSeconds(0.2f);
 		var audio = DelusionAudio.Instance;
 		if (audio != null) audio.PlayAudio(audio.weaponSlash_Instant);
 		playerAnims.Throw(index, ROT_HOLD);
@@ -2093,7 +2093,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	{
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirOrange);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	if (itemInst == null || itemInst.item == null || !itemInst.item.itemID.Contains("summonSpider")) yield break;
 	var spell = DelusionPlayerSpell.Instance;
 	if (spell == null || !spell.SpellSummon(DelusionPlayerSpell.SummonType.Spider, true)) yield break;
@@ -2113,7 +2113,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	{
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.syringeGun);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	if (itemInst == null || itemInst.item == null || !itemInst.item.itemID.Contains("summonSpider")) yield break;
 	var spell = DelusionPlayerSpell.Instance;
 	if (spell == null || !spell.SpellSummon(DelusionPlayerSpell.SummonType.Spider, true)) yield break;
@@ -2131,7 +2131,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.visionBottle);
 	// Выдержки [0x181DAFC34]/[0x181DAFC20] не разрешены; приняты 0.8/0.5.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.4f);
 	if (playerAnims != null && playerAnims.smokePuffEffect != null)
 	{
 		var child = playerAnims.smokePuffEffect.transform.GetChild(0);
@@ -2139,7 +2139,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		playerAnims.smokePuffEffect.gameObject.SetActive(true);
 		playerAnims.smokePuffEffect.Play();
 	}
-	yield return new WaitForSeconds(0.5f);
+	yield return new WaitForSeconds(0.6f);
 	if (itemInst == null || itemInst.item == null) yield break;
 	string id = itemInst.item.itemID;
 	var dn = DelusionDialogueNEW.Instance;
@@ -2167,7 +2167,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionHealth);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	var cs = ds.characterStats;
@@ -2184,7 +2184,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirRed);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	var buffs = DelusionBuffs.Instance;
@@ -2202,7 +2202,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionStamina);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	int bonus = ds.characterStats.barter.GetValue() / 10;
@@ -2210,7 +2210,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	bonus += buffs != null && buffs.CheckItemBuffs("ringPotion") ? 65 : 40;
 	ds.ChangeStaminaThreshold(bonus);
 	// Константа [0x181DAFC40] не разрешена; принята 0.5.
-	ds.ChangeStamina((int)System.Math.Round(bonus * 0.5), false, 1f);
+	ds.ChangeStamina((int)System.Math.Round(bonus * 1.5), false, 1f);
 	var audio = DelusionAudio.Instance;
 	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
@@ -2220,7 +2220,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionMana);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	var cs = ds.characterStats;
@@ -2237,7 +2237,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionTruth);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	var buffs = DelusionBuffs.Instance;
@@ -2254,14 +2254,14 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionPoison);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	int barter = ds.characterStats.barter.GetValue();
 	var buffs = DelusionBuffs.Instance;
 	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
 	// Константы [0x181DAFCA0]/[0x181DAFC50] не разрешены; приняты 0.5/5.
-	float playerDur = barter / 10f + 0.5f + (ring ? 5f : 0f);
+	float playerDur = barter / 10f + 30f + (ring ? 10f : 0f);
 	int enemyDur = (ring ? 15 : 10) + barter / 40;
 	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyPoisonedWeapons(enemyDur, playerDur);
 	}
@@ -2271,7 +2271,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirTurq);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	var buffs = DelusionBuffs.Instance;
@@ -2286,14 +2286,14 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirOrange);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	int barter = ds.characterStats.barter.GetValue();
 	var buffs = DelusionBuffs.Instance;
 	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
 	// Константы [0x181DAFC68]/[0x181DAFC94]/[0x181DAFC50] не разрешены; приняты 0.1/10/5.
-	int value = (int)(barter * 0.1f + 10f + (ring ? 5f : 0f));
+	int value = (int)(barter * 0.05f + 15f + (ring ? 10f : 0f));
 	int duration = (ring ? 10 : 5) + barter / 25;
 	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyRegenBuff(value, duration, false);
 	var audio = DelusionAudio.Instance;
@@ -2305,14 +2305,14 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionDef);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	int barter = ds.characterStats.barter.GetValue();
 	var buffs = DelusionBuffs.Instance;
 	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
 	// Константы [0x181DAFC68]/[0x181DAFC94]/[0x181DAFC50] не разрешены; приняты 0.1/10/5.
-	int value = (int)(barter * 0.1f + 10f + (ring ? 5f : 0f));
+	int value = (int)(barter * 0.05f + 15f + (ring ? 10f : 0f));
 	int duration = (ring ? 10 : 5) + barter / 25;
 	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyDefenceBuff(value, duration, false);
 	var audio = DelusionAudio.Instance;
@@ -2324,14 +2324,14 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	SharedPotionStart(isQuickSlot, itemInst);
 	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirPurple);
 	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
-	yield return new WaitForSeconds(0.8f);
+	yield return new WaitForSeconds(1.9f);
 	var ds = DelusionStats.Instance;
 	if (ds == null || ds.characterStats == null) yield break;
 	int barter = ds.characterStats.barter.GetValue();
 	var buffs = DelusionBuffs.Instance;
 	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
 	// Константы [0x181DAFC68]/[0x181DAFC94]/[0x181DAFC50] не разрешены; приняты 0.1/10/5.
-	int value = (int)(barter * 0.1f + 10f + (ring ? 5f : 0f));
+	int value = (int)(barter * 0.05f + 15f + (ring ? 10f : 0f));
 	int duration = (ring ? 10 : 5) + barter / 25;
 	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyCastBuff(value, duration, false);
 	var audio = DelusionAudio.Instance;

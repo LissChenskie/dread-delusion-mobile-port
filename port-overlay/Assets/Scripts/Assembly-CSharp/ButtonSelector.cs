@@ -131,7 +131,7 @@ public class ButtonSelector : MonoBehaviour
 	private IEnumerator ItemDialogWorkaround()
 	{
 	// Выдержка [0x181DAFC68] не разрешена; принята 0.1f.
-	yield return new WaitForSecondsRealtime(0.1f);
+	yield return new WaitForSecondsRealtime(0.05f);
 	if (itemDialogWorkaroundCancel) yield break;
 	var input = DelusionInput.Instance;
 	if (input != null && input.CheckGamepadActive()) SelectMe();

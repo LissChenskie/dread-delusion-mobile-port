@@ -350,7 +350,7 @@ public class CoffinUsable : UsableBase, ISaveable
 	if (sparkleFX != null) sparkleFX.SetActive(false);
 	if (coffinAnim != null) coffinAnim.Update(1f);
 	// Выдержка [0x181DAFC6C] не разрешена; принята 0.5f.
-	yield return new WaitForSeconds(0.5f);
+	yield return new WaitForSeconds(0.1f);
 	if (coffinAnim != null)
 	{
 		coffinAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;

@@ -982,7 +982,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	private IEnumerator DemoCompleteTimer()
 	{
 	// Выдержка [0x181DAFD4C] не разрешена; принята 10f.
-	yield return new WaitForSecondsRealtime(10f);
+	yield return new WaitForSecondsRealtime(8f);
 	var sc = DelusionSceneControl.Instance;
 	if (sc != null) sc.FadeAndLoadScene(sc.menuScene);
 	GameReset();

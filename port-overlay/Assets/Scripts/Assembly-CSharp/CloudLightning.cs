@@ -114,7 +114,7 @@ public class CloudLightning : MonoBehaviour
 		if (pitchVariation && lightningAudio != null)
 		{
 			// Границы [0x181DAFDB8]/[0x181DAFC80] не разрешены; приняты 0.85/1.15.
-			lightningAudio.pitch = UnityEngine.Random.Range(0.85f, 1.15f);
+			lightningAudio.pitch = UnityEngine.Random.Range(0.75f, 1.25f);
 		}
 		if (lightningAudio != null) lightningAudio.Play();
 		if (lightningLight != null) lightningLight.enabled = true;

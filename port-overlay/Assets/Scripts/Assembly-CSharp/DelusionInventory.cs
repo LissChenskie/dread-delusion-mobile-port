@@ -434,7 +434,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		if (itemInstance.item.itemID.Contains("lockpick"))
 	{
 			var lcd = LockpickCounterDisplay.instance;
-			if (lcd != null) lcd.RevealPickDisplay(2.5f);
+			if (lcd != null) lcd.RevealPickDisplay(3f);
 			var ds = DelusionStats.Instance;
 			if (ds != null)
 	{
@@ -1821,7 +1821,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 			return basePrice;
 		}
 		// Порог [0x181DAFD44] не разрешён; принят 0.3f (скидка по логу — тоже 0.3f).
-		if (UnityEngine.Random.value >= 0.3f) return basePrice;
+		if (UnityEngine.Random.value >= 0.33f) return basePrice;
 		float discountRemoved = basePrice * 0.3f;
 		UnityEngine.Debug.Log("discountRemoved = basePrice * 0.3f:" + discountRemoved);
 		int discountInt = (int)discountRemoved;

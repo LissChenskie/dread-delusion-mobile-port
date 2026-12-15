@@ -240,7 +240,7 @@ public class SmashableSpawner : MonoBehaviour, ISaveable
 	private IEnumerator DelayedDeactivation()
 	{
 	// Выдержка [0x181DAFDA0] не разрешена; принята 2f.
-	yield return new WaitForSeconds(2f);
+	yield return new WaitForSeconds(4f);
 	NullifyItem();
 	}
 

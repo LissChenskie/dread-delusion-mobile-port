@@ -333,7 +333,7 @@ public class PlayerMove : MonoBehaviour
 		controllerHeight = controller.height;
 		controllerCentre = controller.center;
 		controller.height = 1f;
-		controller.center = new Vector3(0f, 0.5f, 0f);
+		controller.center = new Vector3(0f, -0.5f, 0f);
 		if (playerLook != null) playerLook.Crouch();
 		var actions = DelusionPlayerActions.Instance;
 		if (actions != null) actions.isCrouched = true;
@@ -468,7 +468,7 @@ public class PlayerMove : MonoBehaviour
 		if (agility >= 50) return;
 		ds.ChangeStamina(-1, false, 1f);
 		// Константы [0x181DAFCB0]/[0x181DAFC18]/[0x181DAFC6C] не разрешены; приняты 100/1/0.5.
-		float interval = Mathf.Clamp01(agility / 100f) * 1f + 0.5f;
+		float interval = Mathf.Clamp01(agility / 50f) * 0.4f + 0.1f;
 		DrainTime = Time.time + interval;
 	}
 
@@ -519,9 +519,9 @@ public class PlayerMove : MonoBehaviour
 		var buffs = DelusionBuffs.Instance;
 		bool feather = buffs != null && buffs.CheckItemBuffs("ringFeather");
 		if (feather) threshold *= distanceUntilFallDamage;
-		if (fallDistance > threshold && timeSpentFalling > 0.5f)
+		if (fallDistance > threshold && timeSpentFalling > 1.5f)
 	{
-			int dmg = 5 - (int)(fallDistance * 0.5f);
+			int dmg = 5 - (int)(fallDistance * -1.5f);
 			var audio = DelusionAudio.Instance;
 			if (audio != null) audio.PlayAudio(audio.boneCrunch);
 			if (!feather)
