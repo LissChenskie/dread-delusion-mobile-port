@@ -216,66 +216,37 @@ public class CoffinUsable : UsableBase, ISaveable
 
 	private void CalculateCoffin(CoffinState state)
 	{
-		currentState = state;
-		if (coffinAnim != null && coffinAnim.runtimeAnimatorController != null)
-		{
-			string triggerName = null;
-			switch (state)
+	switch (state)
+	{
+		case CoffinState.InSky:
+			InSky();
+			break;
+		case CoffinState.FallenFromSky:
+			FallingFromSky();
+			break;
+		case CoffinState.Closed:
+			currentState = CoffinState.Closed;
+			if (coffinAnim != null)
 			{
-				case CoffinState.InSky: triggerName = "InSky"; break;
-				case CoffinState.FallenFromSky: triggerName = "Fall"; break;
-				case CoffinState.Open: triggerName = "Open"; break;
-				default: break;
+				coffinAnim.gameObject.SetActive(true);
+				coffinAnim.Play("spiderCoffin_squatIdle");
 			}
-			if (triggerName != null)
-			{
-				foreach (var p in coffinAnim.parameters)
-				{
-					if (p.name == triggerName && p.type == AnimatorControllerParameterType.Trigger)
-					{
-						coffinAnim.SetTrigger(triggerName);
-						break;
-					}
-				}
-			}
-		}
-		if (scorchMark != null)
-		{
-			scorchMark.SetActive(state == CoffinState.FallenFromSky || state == CoffinState.Closed || state == CoffinState.Open);
-		}
-		if (sparkleFX != null)
-		{
-			sparkleFX.SetActive(state == CoffinState.Open);
-		}
+			break;
+		case CoffinState.Open:
+			currentState = CoffinState.Open;
+			StartCoroutine(DelayedOpen());
+			break;
+	}
 	}
 
 	public override void PlayerUse()
 	{
-		if (currentState == CoffinState.InSky)
-		{
-			FallingFromSky();
-			return;
-		}
-		if (currentState == CoffinState.Closed || currentState == CoffinState.FallenFromSky)
-		{
-			currentState = CoffinState.Opening;
-			if (coffinAnim != null && coffinAnim.runtimeAnimatorController != null)
-			{
-				foreach (var p in coffinAnim.parameters)
-				{
-					if (p.name == "Open" && p.type == AnimatorControllerParameterType.Trigger)
-					{
-						coffinAnim.SetTrigger("Open");
-						break;
-					}
-				}
-			}
-			if (coffinAudio != null && openAudio != null)
-			{
-				coffinAudio.PlayOneShot(openAudio);
-			}
-			Invoke(nameof(OpenCoffinNow), 0.4f);
-		}
+	base.PlayerUse();
+	if (currentState == CoffinState.Closed)
+	{
+		currentState = CoffinState.Open;
+		StartCoroutine(DelayedOpen());
+	}
 	}
 
 	private void OpenCoffinNow()
@@ -304,17 +275,24 @@ public class CoffinUsable : UsableBase, ISaveable
 
 	private void InSky()
 	{
-		CalculateCoffin(CoffinState.InSky);
+	if (coffinAnim != null) coffinAnim.Play("spiderCoffin_fallFromSky_inSky");
+	if (coffinAnim != null) coffinAnim.gameObject.SetActive(false);
+	currentState = CoffinState.InSky;
+	if (scorchMark != null) scorchMark.SetActive(false);
+	if (sparkleFX != null) sparkleFX.SetActive(false);
 	}
 
 	private void FallingFromSky()
 	{
-		CalculateCoffin(CoffinState.FallenFromSky);
-		if (coffinAudio != null && crashAudio != null)
-		{
-			coffinAudio.PlayOneShot(crashAudio);
-		}
-		Invoke(nameof(LandCoffin), 0.8f);
+	UnityEngine.Debug.Log("[COFFIN] - FallingFromSky()");
+	if (coffinAnim != null)
+	{
+		coffinAnim.gameObject.SetActive(true);
+		coffinAnim.Play("spiderCoffin_fallFromSky");
+	}
+	StartCoroutine(DelayedFall());
+	currentState = CoffinState.FallenFromSky;
+	if (scorchMark != null) scorchMark.SetActive(false);
 	}
 
 	private void LandCoffin()
@@ -325,17 +303,59 @@ public class CoffinUsable : UsableBase, ISaveable
 	[IteratorStateMachine(typeof(_003CDelayedFall_003Ed__17))]
 	private IEnumerator DelayedFall()
 	{
-		return null;
+	yield return new WaitForSeconds(1f);
+	if (coffinAudio != null && crashAudio != null) coffinAudio.PlayOneShot(crashAudio);
+	currentState = CoffinState.Closed;
+	if (scorchMark != null) scorchMark.SetActive(true);
+	if (sparkleFX != null) sparkleFX.SetActive(true);
+	UnityEngine.Debug.Log("[COFFIN] -  DelayedFall()");
 	}
 
 	private IEnumerator DelayedOpen()
 	{
-		return null;
+	currentState = CoffinState.Opening;
+	if (coffinAnim != null)
+	{
+		coffinAnim.gameObject.SetActive(true);
+		if (coffinAudio != null && openAudio != null) coffinAudio.PlayOneShot(openAudio);
+		coffinAnim.Play("spiderCoffin_squatOpening");
+	}
+	if (scorchMark != null) scorchMark.SetActive(false);
+	yield return new WaitForSeconds(1f);
+	if (enemyLoot != null)
+	{
+		enemyLoot.gameObject.SetActive(true);
+		enemyLoot.SpawnItem();
+	}
+	currentState = CoffinState.Open;
+	if (saveData != null) saveData.ToggleActivate(true);
+	if (sparkleFX != null) sparkleFX.SetActive(false);
+	yield return new WaitForSeconds(1f);
+	if (coffinAnim != null)
+	{
+		coffinAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+		coffinAnim.enabled = false;
+	}
 	}
 
 	private IEnumerator InstantOpen()
 	{
-		return null;
+	currentState = CoffinState.Open;
+	if (coffinAnim != null)
+	{
+		coffinAnim.gameObject.SetActive(true);
+		coffinAnim.Play("spiderCoffin_squatOpen");
+	}
+	if (scorchMark != null) scorchMark.SetActive(true);
+	if (sparkleFX != null) sparkleFX.SetActive(false);
+	if (coffinAnim != null) coffinAnim.Update(1f);
+	// Выдержка [0x181DAFC6C] не разрешена; принята 0.5f.
+	yield return new WaitForSeconds(0.5f);
+	if (coffinAnim != null)
+	{
+		coffinAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+		coffinAnim.enabled = false;
+	}
 	}
 
 	private void CoffinIsClosed()
