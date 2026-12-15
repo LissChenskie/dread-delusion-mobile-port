@@ -7,7 +7,9 @@ public class UsableBase : MonoBehaviour
 
 	public void Start()
 	{
-		OnStart();
+	if (QuestObjectRef == null) QuestObjectRef = GetComponent<QuestObject>();
+	if (QuestObjectRef == null) QuestObjectRef = GetComponentInParent<QuestObject>();
+	OnStart();
 	}
 
 	public virtual void OnStart()
@@ -20,5 +22,7 @@ public class UsableBase : MonoBehaviour
 
 	public virtual void ActivateObject()
 	{
+	if (QuestObjectRef != null) QuestObjectRef.CallUsed();
+	if (QuestObjectRef != null) QuestObjectRef.TriggerTask();
 	}
 }
