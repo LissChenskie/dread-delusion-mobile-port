@@ -345,6 +345,19 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void CheckInventoryForAchievements()
 	{
+		var list = InvList();
+		if (list == null) return;
+		var dm = DelusionManager.Instance;
+		foreach (var item in list)
+	{
+			if (item == null || item.item == null) continue;
+			string id = item.item.itemID;
+			if (dm == null) continue;
+			if (id.Contains("deedManor")) dm.TriggerSteamAchievement("44_THORNWOOD");
+			if (id.Contains("deedSepulchre")) dm.TriggerSteamAchievement("45_HOUSE_SEP");
+			if (id.Contains("deedFerropolis")) dm.TriggerSteamAchievement("46_HOUSE_FER");
+			if (id.Contains("deedAirship")) dm.TriggerSteamAchievement("08_MQ_AIRSHIP");
+		}
 	}
 
 	public bool CheckItemNull(ItemInstance itemInst)
