@@ -7,7 +7,7 @@ public class DeathRespawnPoint : MonoBehaviour, ISaveable
 
 	public Transform spawnPointTransform;
 
-	private bool pointActive;
+	internal bool pointActive;
 
 	[Header("ALWAYS active? This will override everything else.")]
 	public bool alwaysActive;
@@ -15,7 +15,7 @@ public class DeathRespawnPoint : MonoBehaviour, ISaveable
 	[Header("savesActivation will mean this point never deactivates once spawned at (& this is saved).")]
 	public bool savesActivation;
 
-	private bool hasBeenActivated;
+	internal bool hasBeenActivated;
 
 	[Header("Points can also be added to RegionTriggers directly.")]
 	public DreadMasterRegions masterRegionNeeded;
@@ -26,7 +26,7 @@ public class DeathRespawnPoint : MonoBehaviour, ISaveable
 
 	private bool groundHitRegistered;
 
-	private bool playerInside;
+	internal bool playerInside;
 
 	// Порт (batch39): активация точки респауна пишет позицию в PortPositionStore (те же ключи).
 	public bool PointActive()

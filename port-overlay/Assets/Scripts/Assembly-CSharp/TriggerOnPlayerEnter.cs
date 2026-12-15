@@ -97,6 +97,14 @@ public class TriggerOnPlayerEnter : MonoBehaviour
 
 	private void OnTriggerStay(Collider other)
 	{
+	if (!other.CompareTag("Player") && !other.CompareTag("RegionTrigger")) return;
+	ConstantActivateOnStay();
+	if (string.IsNullOrWhiteSpace(needsItemUsedID)) return;
+	if (isListeningToItemUse) return;
+	var actions = DelusionPlayerActions.Instance;
+	if (actions == null) return;
+	actions.OnItemUsed += ItemUsed;
+	isListeningToItemUse = true;
 	}
 
 	private void OnDestroy()
@@ -114,6 +122,14 @@ public class TriggerOnPlayerEnter : MonoBehaviour
 
 	private void ConstantActivateOnStay()
 	{
+	if (deathRespawnPoint == null) return;
+	if (deathRespawnPoint.savesActivation)
+	{
+		deathRespawnPoint.playerInside = true;
+		return;
+	}
+	deathRespawnPoint.pointActive = true;
+	deathRespawnPoint.hasBeenActivated = true;
 	}
 
 	private void Activate()
