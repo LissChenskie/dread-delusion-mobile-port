@@ -487,7 +487,32 @@ public class DelusionDialogueController : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CExtendedTreeTextProgression_003Ed__50))]
 	private IEnumerator ExtendedTreeTextProgression()
 	{
-		return null;
+	m_extendedTextID = -1;
+	m_extendedTextChanged = true;
+	while (true)
+	{
+		if (currentNode != null && currentNode.Text != null && currentNode.Text.ExtendedDefault != null && m_extendedTextID >= currentNode.Text.ExtendedDefault.Count) yield break;
+		if (m_extendedTextChanged)
+		{
+			m_extendedTextChanged = false;
+			var textFiles = DelusionTextFiles.Instance;
+			string text = null;
+			if (textFiles != null && currentNode != null && currentNode.Text != null)
+			{
+				text = textFiles.GetTextByTags(m_extendedTextID < 0 ? currentNode.Text.Default : currentNode.Text.ExtendedDefault[m_extendedTextID]);
+			}
+			m_curNodeProgressingText = text;
+			m_curTxtMaxCharCnt = text != null ? text.Length : 0;
+			m_curTxtCharProgression = 0;
+			if (m_curNodeChoicesText != null) m_curNodeChoicesText.Clear();
+			PlayDialogueAudioClip();
+			if (OnDialogueChanged != null) OnDialogueChanged.Invoke();
+			var dn = DelusionDialogueNEW.Instance;
+			if (dn != null && dn.TextProgression) StartCoroutine(StartTreeTextProgression());
+			else SkipTreeTextProgression();
+		}
+		yield return null;
+	}
 	}
 
 	private void ProcessCurrentTreeTextData()
