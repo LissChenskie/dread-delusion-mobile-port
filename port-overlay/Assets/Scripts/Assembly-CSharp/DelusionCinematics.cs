@@ -869,25 +869,57 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void ContinueDialogueCinematic(string cinemaID)
 	{
-		if (cinemaState != CinemaState.DialogueCinematic)
+	DialogueCinematic found = null;
+	if (dialogueCinematics != null)
+	{
+		foreach (var a in dialogueCinematics)
 		{
-			StartDialogueCinematic(cinemaID);
-			return;
+			if (a != null && a.cinematicID != null && a.cinematicID.Contains(cinemaID)) { found = a; break; }
 		}
-		var assets = GetDialogueCinemaAssets(cinemaID);
-		if (assets != null)
+	}
+	if (found == null)
+	{
+		UnityEngine.Debug.LogError("[DIALOGUE CINEMATIC] - Couldn't find CinemaID: " + cinemaID);
+		return;
+	}
+	cinemaState = CinemaState.DialogueCinematic;
+	if (dialogueCutscenesCanvas != null)
+	{
+		var child = dialogueCutscenesCanvas.transform.GetChild(0);
+		if (child != null) child.gameObject.SetActive(true);
+		dialogueCutscenesCanvas.gameObject.SetActive(true);
+	}
+	if (cinematicBG != null) cinematicBG.sprite = found.backgroundSpite;
+	if (cinematicMG != null) cinematicMG.sprite = found.midgroundSprite != null ? found.midgroundSprite : blankSprite;
+	if (cinematicFG != null) cinematicFG.sprite = found.foregroundSprite != null ? found.foregroundSprite : blankSprite;
+	if (cinematicChar != null)
+	{
+		if (found.characterSprite == null)
 		{
-			if (cinematicBG != null) cinematicBG.sprite = assets.backgroundSpite;
-			if (cinematicMG != null) cinematicMG.sprite = assets.midgroundSprite;
-			if (cinematicFG != null) cinematicFG.sprite = assets.foregroundSprite;
-			if (cinematicChar != null) cinematicChar.sprite = assets.characterSprite;
+			cinematicChar.sprite = found.characterSprite;
+			cinematicChar.gameObject.SetActive(true);
 		}
-		if (dialogueCutscenesAnim != null)
+		else cinematicChar.gameObject.SetActive(false);
+	}
+	if (midgroundGroup != null)
+	{
+		if (!found.offsetMidground)
 		{
-			dialogueCutscenesAnim.time = 0;
-			dialogueCutscenesAnim.Play();
+			midgroundGroup.sizeDelta = fullsizeScale;
+			midgroundGroup.localPosition = fullsizePos;
 		}
-		UnityEngine.Debug.Log($"[DelusionCinematics] ContinueDialogueCinematic '{cinemaID}'");
+		else
+		{
+			midgroundGroup.sizeDelta = smallScale;
+			midgroundGroup.localPosition = smallPos;
+		}
+	}
+	if (dialogueCutscenesCanvas != null)
+	{
+		dialogueCutscenesCanvas.gameObject.SetActive(true);
+		dialogueCutscenesCanvas.alpha = 1f;
+	}
+	if (dialogueCutscenesAnim != null) dialogueCutscenesAnim.Play();
 	}
 
 	private void CalculateAssetPositions(bool isOffset)
