@@ -46,7 +46,7 @@ public class RegionDetector : MonoBehaviour
 				if (subRegions == null) subRegions = new HashSet<DreadSubRegions>();
 				masterRegions.Clear();
 				subRegions.Clear();
-				Collider[] hits = Physics.OverlapBox(transform.position + center, halfExtents.sqrMagnitude > 0f ? halfExtents : Vector3.one * 2f, mask);
+				Collider[] hits = Physics.OverlapBox(transform.position + center, halfExtents.sqrMagnitude > 0f ? halfExtents : Vector3.one * 2f, Quaternion.identity, mask, QueryTriggerInteraction.Collide);
 				if (hits == null)
 				{
 					return;
