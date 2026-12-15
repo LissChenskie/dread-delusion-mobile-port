@@ -1129,12 +1129,12 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 	{
 		switch (diff)
 		{
-			case SkillDifficulty.veryEasy: return 1;
-			case SkillDifficulty.easy: return 3;
-			case SkillDifficulty.medium: return 6;
-			case SkillDifficulty.hard: return 10;
-			case SkillDifficulty.brutal: return 15;
-			default: return 3;
+			case SkillDifficulty.veryEasy: return 5;
+			case SkillDifficulty.easy: return 15;
+			case SkillDifficulty.medium: return 30;
+			case SkillDifficulty.hard: return 50;
+			case SkillDifficulty.brutal: return 70;
+			default: return 15;
 		}
 	}
 
@@ -1148,11 +1148,11 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 	{
 		switch (diff)
 		{
-			case SkillDifficulty.veryEasy: return 5;
+			case SkillDifficulty.veryEasy: return 10;
 			case SkillDifficulty.easy: return 10;
-			case SkillDifficulty.medium: return 20;
-			case SkillDifficulty.hard: return 35;
-			case SkillDifficulty.brutal: return 50;
+			case SkillDifficulty.medium: return 15;
+			case SkillDifficulty.hard: return 20;
+			case SkillDifficulty.brutal: return 25;
 			default: return 10;
 		}
 	}

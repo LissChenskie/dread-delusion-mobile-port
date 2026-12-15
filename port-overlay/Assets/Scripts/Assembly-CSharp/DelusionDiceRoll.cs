@@ -216,69 +216,83 @@ public class DelusionDiceRoll : MonoSingleton<DelusionDiceRoll>
 
 	public DiceResult GenerateDiceRoll(int skillNum, SkillDifficulty diff, bool usesEasyBuff)
 	{
-		DiceNumber required = CalculateRequiredRoll(skillNum, diff);
-				int rolled = (int)SimpleDiceRoll();
-				if (usesEasyBuff && rolled < (int)DiceNumber.six)
-				{
-					rolled++;
-				}
-				var resultNum = (DiceNumber)Mathf.Clamp(rolled, 0, 5);
-				bool success = rolled >= (int)required;
-				bool nearMiss = !success && rolled == (int)required - 1;
-				var result = new DiceResult(required, resultNum, success, nearMiss);
-				result.requiredNumber = required;
-				result.resultNumber = resultNum;
-				result.isSuccess = success;
-				result.isNearMiss = nearMiss;
-				return result;
+		// Оригинал (batch105): buff снижает required через ReduceDiceNumber (не наоборот).
+		DiceNumber requiredNum = CalculateRequiredRoll(skillNum, diff);
+		if (usesEasyBuff)
+		{
+			requiredNum = ReduceDiceNumber(requiredNum);
+		}
+		int rolled = (int)SimpleDiceRoll();
+		var resultNum = (DiceNumber)Mathf.Clamp(rolled, 0, 5);
+		bool success = rolled >= (int)requiredNum;
+		bool nearMiss = !success && rolled + 1 == (int)requiredNum;
+		var result = new DiceResult(requiredNum, resultNum, success, nearMiss);
+		result.requiredNumber = requiredNum;
+		result.resultNumber = resultNum;
+		result.isSuccess = success;
+		result.isNearMiss = nearMiss;
+		return result;
 	}
 
 	private DiceNumber CalculateRequiredRoll(int skillNum, SkillDifficulty diff)
 	{
+		// Оригинал (batch105): таблицы гейтов — элементы [1..4] как gate5..gate2; veryEasy отдельной формулой.
+		// Значения таблиц лежат в field-RVA бинаря оригинала; фолбэки Gate() — наши прежние приближения.
 		switch (diff)
-				{
-					case SkillDifficulty.brutal:
-						return CalcRollBase(skillNum, Gate(BrutalTable, 0, 8), Gate(BrutalTable, 1, 10), Gate(BrutalTable, 2, 12), Gate(BrutalTable, 3, 14));
-					case SkillDifficulty.hard:
-						return CalcRollBase(skillNum, Gate(HardTable, 0, 6), Gate(HardTable, 1, 8), Gate(HardTable, 2, 10), Gate(HardTable, 3, 12));
-					case SkillDifficulty.medium:
-						return CalcRollBase(skillNum, Gate(MediumTable, 0, 4), Gate(MediumTable, 1, 6), Gate(MediumTable, 2, 8), Gate(MediumTable, 3, 10));
-					default:
-						if (EasyTable != null && EasyTable.Length > 0)
-						{
-							return CalcRollBase(skillNum, Gate(EasyTable, 0, 2), Gate(EasyTable, 1, 4), Gate(EasyTable, 2, 6), Gate(EasyTable, 3, 8));
-						}
-						return VeryEasyCalc(skillNum);
-				}
+		{
+			case SkillDifficulty.veryEasy:
+				return VeryEasyCalc(skillNum);
+			case SkillDifficulty.brutal:
+				return CalcRollBase(skillNum, Gate(BrutalTable, 1, 8), Gate(BrutalTable, 2, 10), Gate(BrutalTable, 3, 12), Gate(BrutalTable, 4, 14));
+			case SkillDifficulty.hard:
+				return CalcRollBase(skillNum, Gate(HardTable, 1, 6), Gate(HardTable, 2, 8), Gate(HardTable, 3, 10), Gate(HardTable, 4, 12));
+			case SkillDifficulty.medium:
+				return CalcRollBase(skillNum, Gate(MediumTable, 1, 4), Gate(MediumTable, 2, 6), Gate(MediumTable, 3, 8), Gate(MediumTable, 4, 10));
+			default:
+				return CalcRollBase(skillNum, Gate(EasyTable, 1, 2), Gate(EasyTable, 2, 4), Gate(EasyTable, 3, 6), Gate(EasyTable, 4, 8));
+		}
 	}
 
 	private DiceNumber CalcRollBase(int skillNum, int gate5, int gate4, int gate3, int gate2)
 	{
-		if (skillNum >= gate5) return DiceNumber.five;
-				if (skillNum >= gate4) return DiceNumber.four;
-				if (skillNum >= gate3) return DiceNumber.three;
-				if (skillNum >= gate2) return DiceNumber.two;
-				return DiceNumber.six;
+		// Оригинал (batch105): skill<gate5->six, <gate4->five, <gate3->four, <gate2->three, иначе two.
+		if (skillNum < gate5) return DiceNumber.six;
+		if (skillNum < gate4) return DiceNumber.five;
+		if (skillNum < gate3) return DiceNumber.four;
+		if (skillNum < gate2) return DiceNumber.three;
+		return DiceNumber.two;
 	}
 
 	private DiceNumber VeryEasyCalc(int skillNum)
 	{
-		int req = 3 - skillNum / 3;
-				return (DiceNumber)Mathf.Clamp(req, 0, 5);
+		// Оригинал (batch105): skill<30 -> three, иначе two.
+		return skillNum < 30 ? DiceNumber.three : DiceNumber.two;
 	}
 
 	private DiceNumber ReduceDiceNumber(DiceNumber diceNum)
 	{
-		int value = (int)diceNum - 1;
-				return (DiceNumber)Mathf.Clamp(value, 0, 5);
+		// Оригинал (batch105, jump table в бинаре): 0->0, 1->1, 2->1, 3->2, 4->3, 5->4, >5->2.
+		switch ((int)diceNum)
+		{
+			case 0: return DiceNumber.one;
+			case 1: return DiceNumber.two;
+			case 2: return DiceNumber.two;
+			case 3: return DiceNumber.three;
+			case 4: return DiceNumber.four;
+			case 5: return DiceNumber.five;
+			default: return DiceNumber.three;
+		}
 	}
 
 	public bool CharmLuckySuccess()
 	{
-		var ds = DelusionStats.Instance;
-				int charm = ds != null ? ds.GetCharmSkill() : 0;
-				var result = GenerateDiceRoll(charm, SkillDifficulty.medium, true);
-				return result != null && result.isSuccess;
+		// Оригинал (batch105): только с баффом perfume — 25% шанс (Random.value < 0.25).
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.CheckItemBuffs("perfume"))
+		{
+			return UnityEngine.Random.value < 0.25f;
+		}
+		return false;
 	}
 	private int Gate(int[] table, int index, int fallback)
 	{

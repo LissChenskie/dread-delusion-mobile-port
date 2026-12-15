@@ -414,14 +414,16 @@ public class DelusionRegions : MonoSingleton<DelusionRegions>
 
 	private FactionReputations CheckReputationAmt(int amount)
 	{
-		// Пороги репутации (приблизительные, по шкале -100..100).
-		if (amount <= -75) return FactionReputations.Enemy;
-		if (amount <= -40) return FactionReputations.Hated;
-		if (amount <= -10) return FactionReputations.Disliked;
-		if (amount < 10) return FactionReputations.Neutral;
-		if (amount < 40) return FactionReputations.Accepted;
-		if (amount < 75) return FactionReputations.Friendly;
-		return FactionReputations.Loved;
+		// Оригинал (batch105, декомпиляция): полосы от maxReputation: >=3/4 Loved, >=1/2 Friendly, >=1/4 Accepted, >-1/4 Neutral, >-1/2 Disliked, >-3/4 Enemy, иначе Hated.
+		int max = maxReputation > 0 ? maxReputation : 100;
+		int quarter = max / 4;
+		if (amount >= max - quarter) return FactionReputations.Loved;
+		if (amount >= max / 2) return FactionReputations.Friendly;
+		if (amount >= quarter) return FactionReputations.Accepted;
+		if (amount > -quarter) return FactionReputations.Neutral;
+		if (amount > -(max / 2)) return FactionReputations.Disliked;
+		if (amount > -(max - quarter)) return FactionReputations.Enemy;
+		return FactionReputations.Hated;
 	}
 
 	private bool CheckIfReputationChanged(Factions faction, int oldAmount, int newAmount)
