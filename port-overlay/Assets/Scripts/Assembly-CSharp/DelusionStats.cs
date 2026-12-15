@@ -324,10 +324,12 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void BuffColouredText(StatCore stat, Text text)
 	{
-		if (text != null)
-		{
-			text.color = Color.white;
-		}
+		if (stat == null || text == null) return;
+		int withBuffs = stat.GetValue(true);
+		int raw = stat.GetValue(false);
+		if (withBuffs < raw) text.color = Color.red;
+		else if (withBuffs > raw) text.color = new Color(1f, 235f / 255f, 4f / 255f, 1f);
+		else text.color = Color.white;
 	}
 
 	public void ResetAllStats()
@@ -353,40 +355,75 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void RefreshStats()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		CalulateRegen();
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null) buffs.CheckAllBoostItems();
 		CheckCursed();
-		CalculateMaxPicks();
+		var cs = characterStats;
+		if (cs == null) return;
 		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("charm", GetCharmSkill());
+		var facts = save != null ? save.Facts : null;
+		if (facts != null)
+	{
+			bool picksFull = cs.picks >= cs.maxPicks;
+			facts.SetFact("PicksFull", picksFull);
+			if (oldPicks != cs.picks) facts.SetFact("playerPicks", cs.picks);
+			if (oldCoins != cs.coin) facts.SetFact("playerCoin", cs.coin);
 		}
-		UpdateHealthGUI();
-		UpdateManaGUI();
+		oldPicks = cs.picks;
+		oldCoins = cs.coin;
+		if (coreStatNums != null)
+	{
+			if (coreStatNums.Length > 0 && cs.might != null) coreStatNums[0].text = cs.might.GetValue(true).ToString();
+			if (coreStatNums.Length > 1 && cs.guile != null) coreStatNums[1].text = cs.guile.GetValue(true).ToString();
+			if (coreStatNums.Length > 2 && cs.wisdom != null) coreStatNums[2].text = cs.wisdom.GetValue(true).ToString();
+			if (coreStatNums.Length > 3 && cs.persona != null) coreStatNums[3].text = cs.persona.GetValue(true).ToString();
+		}
+		if (coreStatNums != null)
+	{
+			if (coreStatNums.Length > 0) BuffColouredText(cs.might, coreStatNums[0]);
+			if (coreStatNums.Length > 1) BuffColouredText(cs.guile, coreStatNums[1]);
+			if (coreStatNums.Length > 2) BuffColouredText(cs.wisdom, coreStatNums[2]);
+			if (coreStatNums.Length > 3) BuffColouredText(cs.persona, coreStatNums[3]);
+		}
+		if (coreStatSliders != null)
+	{
+			if (coreStatSliders.Length > 0 && cs.might != null) coreStatSliders[0].normalizedValue = cs.might.GetValue(false) / 10f;
+			if (coreStatSliders.Length > 1 && cs.guile != null) coreStatSliders[1].normalizedValue = cs.guile.GetValue(false) / 10f;
+			if (coreStatSliders.Length > 2 && cs.wisdom != null) coreStatSliders[2].normalizedValue = cs.wisdom.GetValue(false) / 10f;
+			if (coreStatSliders.Length > 3 && cs.persona != null) coreStatSliders[3].normalizedValue = cs.persona.GetValue(false) / 10f;
+		}
 		UpdateCharacterGUI();
-		UpdateStaminaGUI();
+		if (coreStatLvlUpBtns != null)
+	{
+			bool canLevel = cs.delusions >= 1;
+			foreach (var btn in coreStatLvlUpBtns)
+	{
+				if (btn != null) btn.interactable = canLevel;
+			}
+		}
+		CheckStatsFull();
 		try
-		{
+	{
 			m_OnStatsRefreshed?.Invoke();
 		}
 		catch (Exception ex)
-		{
-			Debug.LogWarning($"[DelusionStats] OnStatsRefreshed failed: {ex.Message}");
+	{
+			UnityEngine.Debug.LogWarning($"[DelusionStats] OnStatsRefreshed failed: {ex.Message}");
 		}
 	}
 
 	private void CheckStatsFull()
 	{
-		if (characterStats == null)
-		{
-			return;
+		var cs = characterStats;
+		if (cs == null || coreStatLvlUpBtns == null) return;
+		var cores = new StatCore[] { cs.might, cs.guile, cs.wisdom, cs.persona };
+		for (int i = 0; i < cores.Length && i < coreStatLvlUpBtns.Length; i++)
+	{
+			if (cores[i] != null && cores[i].GetValue(false) >= 10 && coreStatLvlUpBtns[i] != null)
+	{
+				coreStatLvlUpBtns[i].interactable = false;
+			}
 		}
-		bool full = characterStats.currentHealth >= MaxHealth() && characterStats.currentMana >= MaxMana() && characterStats.currentStamina >= MaxStamina();
-		Debug.Log($"[DelusionStats] stats full={full}");
 	}
 
 	private System.Collections.Generic.List<Stat> AllStats()
@@ -480,84 +517,70 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void UpdateHealthGUI()
 	{
-		if (characterStats == null)
-		{
-			return;
+		if (characterStats == null) return;
+		float max = StatVal(characterStats.maxHealth);
+		float frac = max != 0f ? characterStats.currentHealth / max : 0f;
+		if (healthBar != null)
+	{
+			var rt = healthBar.GetComponentInChildren<RectTransform>(true);
+			if (rt != null) rt.sizeDelta = new Vector2(max * statBarSize, defaultHeight);
+			var slider = healthBar.GetComponentInChildren<Slider>(true);
+			if (slider != null) slider.normalizedValue = frac;
 		}
-		SetBarValue(healthBar, MaxHealth() > 0 ? characterStats.currentHealth / MaxHealth() : 0f);
-		if (healthText != null)
-		{
-			healthText.text = $"{Mathf.CeilToInt(characterStats.currentHealth)}/{MaxHealth()}";
-		}
+		if (healthText != null) healthText.text = ((int)characterStats.currentHealth).ToString() + " / " + StatVal(characterStats.maxHealth);
 	}
 
 	private void UpdateManaGUI()
 	{
-		if (characterStats == null)
-		{
-			return;
+		if (characterStats == null) return;
+		float max = StatVal(characterStats.maxMana);
+		float frac = max != 0f ? characterStats.currentMana / max : 0f;
+		if (manaBar != null)
+	{
+			var rt = manaBar.GetComponentInChildren<RectTransform>(true);
+			if (rt != null) rt.sizeDelta = new Vector2(max * statBarSize, defaultHeight);
+			var slider = manaBar.GetComponentInChildren<Slider>(true);
+			if (slider != null) slider.normalizedValue = frac;
 		}
-		SetBarValue(manaBar, MaxMana() > 0 ? characterStats.currentMana / MaxMana() : 0f);
-		if (manaText != null)
-		{
-			manaText.text = $"{Mathf.CeilToInt(characterStats.currentMana)}/{MaxMana()}";
-		}
+		if (manaText != null) manaText.text = ((int)characterStats.currentMana).ToString() + " / " + StatVal(characterStats.maxMana);
 	}
 
 	private void UpdateCharacterGUI()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		if (coinsAmt != null)
-		{
-			coinsAmt.text = characterStats.coin.ToString();
-		}
-		if (delusionAmt != null)
-		{
-			delusionAmt.text = characterStats.delusions.ToString();
-		}
-		if (lockpicksAmt != null)
-		{
-			lockpicksAmt.text = characterStats.picks.ToString();
-		}
+		UpdateHealthGUI();
+		UpdateManaGUI();
+		UpdateStaminaGUI();
+		if (characterStats == null) return;
+		CalculateMaxPicks();
+		if (lockpicksAmt != null) lockpicksAmt.text = characterStats.picks + "/" + characterStats.maxPicks;
+		if (coinsAmt != null) coinsAmt.text = characterStats.coin.ToString();
+		if (delusionAmt != null) delusionAmt.text = characterStats.delusions.ToString();
 		int needed = CaluclateGlimmersNeeded();
-		if (glimmersNeeded != null)
-		{
-			glimmersNeeded.text = $"{characterStats.glimmers}/{needed}";
-		}
-		if (glimmersBar != null)
-		{
-			glimmersBar.normalizedValue = needed > 0 ? Mathf.Clamp01((float)characterStats.glimmers / needed) : 0f;
-		}
-		if (coreStatNums != null)
-		{
-			int[] cores = new[] { CoreVal(characterStats.might), CoreVal(characterStats.guile), CoreVal(characterStats.wisdom), CoreVal(characterStats.persona) };
-			for (int i = 0; i < coreStatNums.Length && i < cores.Length; i++)
-			{
-				if (coreStatNums[i] != null)
-				{
-					coreStatNums[i].text = cores[i].ToString();
-					BuffColouredText(null, coreStatNums[i]);
-				}
-			}
-		}
+		if (glimmersNeeded != null) glimmersNeeded.text = needed.ToString();
+		if (glimmersBar != null) glimmersBar.normalizedValue = glimmersAsPercentage;
 	}
 
 	private void UpdateStaminaGUI()
 	{
-		if (characterStats == null)
-		{
-			return;
+		if (characterStats == null) return;
+		float max = StatVal(characterStats.maxStamina);
+		float frac = max != 0f ? characterStats.currentStamina / max : 0f;
+		float thrFrac = max != 0f ? characterStats.staminaThreshold / max : 0f;
+		if (staminaBar != null)
+	{
+			var rt = staminaBar.GetComponentInChildren<RectTransform>(true);
+			if (rt != null) rt.sizeDelta = new Vector2(max * statBarSize, defaultHeight);
+			var slider = staminaBar.GetComponentInChildren<Slider>(true);
+			if (slider != null) slider.normalizedValue = frac;
 		}
-		SetBarValue(staminaBar, MaxStamina() > 0 ? characterStats.currentStamina / MaxStamina() : 0f);
-		if (stamText != null)
-		{
-			stamText.text = $"{Mathf.CeilToInt(characterStats.currentStamina)}/{MaxStamina()}";
+		if (stamThresholdBar != null)
+	{
+			var rt2 = stamThresholdBar.GetComponentInChildren<RectTransform>(true);
+			if (rt2 != null) rt2.sizeDelta = new Vector2(max * statBarSize, defaultHeight);
+			var slider2 = stamThresholdBar.GetComponentInChildren<Slider>(true);
+			if (slider2 != null) slider2.normalizedValue = thrFrac;
 		}
-		float thresholdNorm = MaxStamina() > 0 ? characterStats.staminaThreshold / MaxStamina() : 0f;
-		SetBarValue(stamThresholdBar, thresholdNorm);
+		if (stamText != null) stamText.text = ((int)characterStats.currentStamina).ToString() + " / " + StatVal(characterStats.maxStamina);
 	}
 
 	public CharWorldState GetWorldState()
@@ -1262,28 +1285,51 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void IncreaseGlimmers(int newGlimmers, bool popupStacks, bool hasAudio)
 	{
-		if (characterStats == null || newGlimmers <= 0)
-		{
-			return;
-		}
-		characterStats.glimmers += newGlimmers;
-		characterStats.totalGlimmersGained += newGlimmers;
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("glimmers", characterStats.glimmers);
-			save.Facts.SetFact("totalGlimmersGained", characterStats.totalGlimmersGained);
-		}
-		if (hasAudio)
-		{
-			var audio = DelusionAudio.Instance;
-			if (audio != null)
-			{
-				audio.PlayAudio(audio.glimmerGet);
+		int needed = CaluclateGlimmersNeeded();
+		var cs = characterStats;
+		if (cs == null) return;
+		cs.totalGlimmersGained += newGlimmers;
+		if (needed < 1) UnityEngine.Debug.LogError("Glimmers Needed should always be 1 or more, but is " + needed);
+		if (newGlimmers < needed)
+	{
+			cs.glimmers += newGlimmers;
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("EmblemGlimmer", "NOTE_GLIMMER", popupStacks);
+			if (hasAudio)
+	{
+				var audio = DelusionAudio.Instance;
+				if (audio != null) audio.PlayAudio(audio.glimmerGet);
 			}
 		}
-		CheckSpareDelusions();
-		UpdateCharacterGUI();
+		else
+	{
+			int remaining = cs.glimmers + newGlimmers;
+			int levels = (int)Math.Ceiling(remaining / (float)needed);
+			cs.delusions += levels;
+			cs.totalDelusions += levels;
+			int gained = (int)Math.Ceiling(levels * (float)totalGlimmersNeeded);
+			remaining -= gained;
+			cs.glimmers = remaining;
+			RefreshStats();
+			var gui = DelusionGUI.Instance;
+			if (gui != null) gui.FlashWhiteScreen();
+			var db = DelusionItemDatabase.Instance;
+			var textFiles = DelusionTextFiles.Instance;
+			var note = DelusionNote.Instance;
+			if (db != null && textFiles != null && note != null)
+	{
+				var sprite = db.ReturnSprite("EmblemDelusion");
+				string text = textFiles.GetText("NOTE_LEVEL_UP");
+				if (hasAudio)
+	{
+					var audio = DelusionAudio.Instance;
+					if (audio != null) audio.PlayAudio(audio.glimmerGet);
+				}
+				note.StartNewNote(sprite, text, true);
+			}
+		}
+		var note2 = DelusionNote.Instance;
+		if (note2 != null) note2.DebugAndConsole("[GLIMMERS GAINED]: " + newGlimmers + " [CURRENT]: " + cs.glimmers + " [TOTAL]: " + cs.totalGlimmersGained + " [NEXT DEL]: " + needed);
 	}
 
 	public int CaluclateGlimmersNeeded()
