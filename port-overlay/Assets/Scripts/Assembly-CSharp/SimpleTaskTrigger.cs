@@ -84,6 +84,12 @@ public class SimpleTaskTrigger : UsableBase
 		}
 		save.Facts.SetFact(taskID, taskStage);
 		save.TriggerFactEvent();
+		// Batch45: движок задач (стадия целиком: награды/предметы/факты таблицы).
+		var tasks = DelusionTasks.Instance;
+		if (tasks != null)
+		{
+			tasks.TaskStageTrigger(taskID, taskStage, hasPopup);
+		}
 		Debug.Log($"[SimpleTask] task '{taskID}' -> stage {taskStage} popup={hasPopup} transition={hasTransition}");
 		if (hasTransition)
 		{

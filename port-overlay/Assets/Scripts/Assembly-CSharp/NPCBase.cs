@@ -433,6 +433,12 @@ public class NPCBase : MonoBehaviour
 			save.Facts.SetFact(key, stage);
 			save.TriggerFactEvent();
 		}
+		// Batch45: полный движок задач (факты стадии/награды/предметы/фракции из таблицы).
+		var tasks = DelusionTasks.Instance;
+		if (tasks != null && !string.IsNullOrEmpty(key))
+		{
+			tasks.TaskStageTrigger(key, stage, hasPopup);
+		}
 		UnityEngine.Debug.Log($"[NPCBase] Task '{key}' -> stage {stage} popup={hasPopup} (popup UI pending)");
 	}
 

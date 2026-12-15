@@ -1,0 +1,376 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
+{
+	[Header("General")]
+	public TextAsset generalTextData_allLanguages;
+
+	[Header("Dialogue")]
+	public TextAsset testDialogue;
+
+	[Header("Books")]
+	public TextAsset bookData_allLanguages;
+
+	[Header("Tasks")]
+	public TextAsset taskData_allLanguages;
+
+	public string defaultTextToLoad;
+
+	private Dictionary<string, string> menuTextData;
+
+	private Dictionary<string, BookTextData> bookTextData;
+
+	private Dictionary<string, Task> taskTextData;
+
+	private bool isReady;
+
+	private static string charmString;
+
+	private static string successString;
+
+	private static string failString;
+
+	[Header("Text Data", order = 0)]
+	public TextDatabase TextDB;
+
+	public static Dictionary<string, string> ParsedTagToText;
+
+	public static Dictionary<string, Dictionary<string, string>> parsedTags;
+
+	[CompilerGenerated]
+	private Action m_RefreshMenuText;
+
+	public event Action RefreshMenuText
+	{
+		[CompilerGenerated]
+		add
+		{
+		}
+		[CompilerGenerated]
+		remove
+		{
+		}
+	}
+
+	// Порт (batch45): парсинг текстовых таблиц. Задачи (delusionTasks_allLanguages.txt, 25 колонок):
+	// parent==ID — корневая задача (40 шт.), иначе стадия (350 шт.). General/Book — позже, пока лог.
+	public override void Init()
+	{
+		ParseAllData();
+	}
+
+	public void ParseAllData()
+	{
+		if (menuTextData == null)
+		{
+			menuTextData = new Dictionary<string, string>();
+		}
+		if (bookTextData == null)
+		{
+			bookTextData = new Dictionary<string, BookTextData>();
+		}
+		if (generalTextData_allLanguages != null)
+		{
+			StartParsingGeneral(generalTextData_allLanguages);
+		}
+		if (taskData_allLanguages != null)
+		{
+			StartParsingTasks(taskData_allLanguages);
+		}
+		else
+		{
+			UnityEngine.Debug.LogWarning("[DelusionTextFiles] ParseAllData (port): taskData_allLanguages not assigned, tasks unavailable");
+		}
+		if (bookData_allLanguages != null)
+		{
+			StartParsingBook(bookData_allLanguages);
+		}
+		isReady = true;
+		UnityEngine.Debug.Log($"[DelusionTextFiles] ParseAllData (port): tasks={(taskTextData != null ? taskTextData.Count : 0)} ready={isReady}");
+	}
+
+	private void LoadTextDBAsset(TagToTextSet txtAsset)
+	{
+	}
+
+	public string GenerateTMPTags(string textString)
+	{
+		return textString ?? "";
+	}
+
+	public string GetTextByTags(string tags)
+	{
+		return tags ?? "";
+	}
+
+	public static string GetTextByTagsStatic(string tags, Dictionary<string, Dictionary<string, string>> dict)
+	{
+		Dictionary<string, string> inner;
+		string text;
+		if (dict != null && tags != null && dict.TryGetValue(tags, out inner) && inner != null && inner.TryGetValue("text", out text))
+		{
+			return text;
+		}
+		return tags ?? "";
+	}
+
+	public string GetTextByTags(string npcTag, string textTag, string languageTag = null, string styleTag = null)
+	{
+		// Tag-система TextDB пока не парсится — отдаём textTag как есть (видимые плейсхолдеры вместо пустоты).
+		return !string.IsNullOrEmpty(textTag) ? textTag : (npcTag ?? "");
+	}
+
+	public string GetText(string key)
+	{
+		string text;
+		if (menuTextData != null && key != null && menuTextData.TryGetValue(key, out text))
+		{
+			return text;
+		}
+		return key ?? "";
+	}
+
+	public string GenerateStringForStackables(string startStringKey, int value, string singleKey, string pluralKey)
+	{
+		string key = value == 1 ? singleKey : pluralKey;
+		return GetText(key).Replace("{0}", value.ToString());
+	}
+
+	public string GenerateStringForStackablesFormat(int value, string singleKey, string pluralKey)
+	{
+		string key = value == 1 ? singleKey : pluralKey;
+		return GetText(key).Replace("{0}", value.ToString());
+	}
+
+	private void PullDataFromLanguageRow(string[] data, int rowNumber)
+	{
+	}
+
+	public void RefreshText()
+	{
+		ParseAllData();
+		try
+		{
+			m_RefreshMenuText?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionTextFiles] RefreshText event failed: {ex.Message}");
+		}
+	}
+
+	public void StartParsingGeneral(TextAsset textAsset)
+	{
+		// Общий текст/теги (TextDB) — отдельный этап; задачи и меню не блокируем.
+		UnityEngine.Debug.Log("[DelusionTextFiles] StartParsingGeneral (port): deferred, menu texts unavailable");
+	}
+
+	private static string Col(string[] row, int i)
+	{
+		return row != null && i >= 0 && i < row.Length ? row[i] : "";
+	}
+
+	private static List<string> SplitCsv(string csv)
+	{
+		var result = new List<string>();
+		if (string.IsNullOrWhiteSpace(csv))
+		{
+			return result;
+		}
+		foreach (var part in csv.Split(','))
+		{
+			string t = part.Trim();
+			if (t.Length > 0)
+			{
+				result.Add(t);
+			}
+		}
+		return result;
+	}
+
+	private static int ParseIntOr(string text, int fallback)
+	{
+		int v;
+		return int.TryParse(text != null ? text.Trim() : "", out v) ? v : fallback;
+	}
+
+	private static bool IsYes(string text)
+	{
+		return string.Equals(text != null ? text.Trim() : "", "Yes", StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static ItemRarity ParseRarityOr(string text)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+		{
+			return ItemRarity.Poor;
+		}
+		int n;
+		if (int.TryParse(text.Trim(), out n))
+		{
+			if (n < 0)
+			{
+				return ItemRarity.Poor;
+			}
+			if (n > (int)ItemRarity.Emberian)
+			{
+				return ItemRarity.Emberian;
+			}
+			return (ItemRarity)n;
+		}
+		ItemRarity parsed;
+		return Enum.TryParse<ItemRarity>(text.Trim(), true, out parsed) ? parsed : ItemRarity.Poor;
+	}
+
+	public void StartParsingTasks(TextAsset textAsset)
+	{
+		if (textAsset == null)
+		{
+			UnityEngine.Debug.LogWarning("[DelusionTextFiles] StartParsingTasks (port): null TextAsset");
+			return;
+		}
+		// Колонка описаний EN = 20 (20 English..24 Italian); другие языки — тем же индексом при смене локали.
+		PullDataFromTasks(textAsset.text.Split('\n'), 20);
+		isReady = true;
+	}
+
+	private void PullDataFromTasks(string[] taskData, int descriptionLanguage)
+	{
+		if (taskData == null)
+		{
+			return;
+		}
+		if (taskTextData == null)
+		{
+			taskTextData = new Dictionary<string, Task>();
+		}
+		foreach (string rawLine in taskData)
+		{
+			string line = rawLine.TrimEnd('\r');
+			if (string.IsNullOrWhiteSpace(line))
+			{
+				continue;
+			}
+			string[] row = line.Split('|');
+			if (row.Length < 21)
+			{
+				continue;
+			}
+			string id = Col(row, 0).Trim();
+			string parent = Col(row, 1).Trim();
+			if (string.IsNullOrEmpty(id) || id == "0: ID" || string.IsNullOrEmpty(parent))
+			{
+				continue;
+			}
+			string description = Col(row, descriptionLanguage);
+			if (string.IsNullOrEmpty(description) && descriptionLanguage != 20)
+			{
+				description = Col(row, 20);
+			}
+			if (parent == id)
+			{
+				var task = new Task();
+				task.taskID = id;
+				task.taskTitle = description;
+				task.taskSpriteID = Col(row, 2).Trim();
+				task.sortNum = ParseIntOr(Col(row, 19), 0);
+				task.stages = new List<TaskStage>();
+				task.isComplete = false;
+				task.activeStage = null;
+				taskTextData[id] = task;
+				continue;
+			}
+			Task parentTask;
+			if (!taskTextData.TryGetValue(parent, out parentTask) || parentTask == null)
+			{
+				UnityEngine.Debug.LogWarning($"[DelusionTextFiles] Could not find parent task for stage: {id} (parent '{parent}')");
+				continue;
+			}
+			var stage = new TaskStage();
+			stage.stageID = ParseIntOr(id, 0);
+			stage.stageDescription = description;
+			stage.canStartTask = IsYes(Col(row, 3));
+			stage.completesQuest = IsYes(Col(row, 4));
+			stage.ignoresStageHeirarchy = IsYes(Col(row, 5));
+			stage.requiresActiveStage = new List<int>();
+			foreach (string req in SplitCsv(Col(row, 6)))
+			{
+				int reqId;
+				if (int.TryParse(req, out reqId))
+				{
+					stage.requiresActiveStage.Add(reqId);
+				}
+			}
+			stage.factsToSetTrue = SplitCsv(Col(row, 7));
+			stage.factsToSetFalse = SplitCsv(Col(row, 8));
+			stage.keyItemsNeeded = SplitCsv(Col(row, 9));
+			stage.itemsGiven = SplitCsv(Col(row, 10));
+			stage.itemRarity = ParseRarityOr(Col(row, 11));
+			stage.coinGiven = ParseIntOr(Col(row, 12), 0);
+			stage.glimmersGiven = ParseIntOr(Col(row, 13), 0);
+			stage.needsItem = IsYes(Col(row, 14));
+			stage.itemsToRemove = SplitCsv(Col(row, 15));
+			stage.itemRemoved = stage.itemsToRemove.Count > 0 ? stage.itemsToRemove[0] : "";
+			stage.removeItemHasRarity = false;
+			stage.removedRarity = ParseRarityOr(Col(row, 16));
+			stage.factionsToChange = new Dictionary<string, int>();
+			var factionNames = SplitCsv(Col(row, 17));
+			var factionInts = SplitCsv(Col(row, 18));
+			if (factionNames.Count != factionInts.Count && (factionNames.Count > 0 || factionInts.Count > 0))
+			{
+				UnityEngine.Debug.LogWarning($"[DelusionTextFiles] Trying to parse Task Factions for {id}: names={factionNames.Count} ints={factionInts.Count}");
+			}
+			for (int i = 0; i < factionNames.Count && i < factionInts.Count; i++)
+			{
+				stage.factionsToChange[factionNames[i]] = ParseIntOr(factionInts[i], 0);
+			}
+			parentTask.stages.Add(stage);
+		}
+	}
+
+	public void StartParsingBook(TextAsset textAsset)
+	{
+		UnityEngine.Debug.Log("[DelusionTextFiles] StartParsingBook (port): deferred, books unavailable");
+	}
+
+	private void PullDataFromBook(string[] bookData, int titleColumn, int textColumn)
+	{
+	}
+
+	public BookTextData ReturnBook(string bookID)
+	{
+		BookTextData book;
+		if (bookTextData != null && bookID != null && bookTextData.TryGetValue(bookID, out book))
+		{
+			return book;
+		}
+		return null;
+	}
+
+	public Task ReturnTask(string taskID)
+	{
+		Task task;
+		if (taskTextData != null && taskID != null && taskTextData.TryGetValue(taskID, out task))
+		{
+			return task;
+		}
+		return null;
+	}
+
+	public List<string> ReturnAllTaskIDs()
+	{
+		if (taskTextData == null)
+		{
+			return new List<string>();
+		}
+		return new List<string>(taskTextData.Keys);
+	}
+
+	public bool GetIsReady()
+	{
+		return isReady;
+	}
+}

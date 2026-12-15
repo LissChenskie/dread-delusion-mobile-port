@@ -202,6 +202,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 	{
 		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
 		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
+		UnityEngine.PlayerPrefs.DeleteKey("PortSaveTasks");
+		var tasksReset = DelusionTasks.Instance;
+		if (tasksReset != null)
+		{
+			tasksReset.Restart();
+		}
 		PortPositionStore.Clear();
 		UnityEngine.PlayerPrefs.Save();
 		Facts.ResetFacts();
@@ -227,6 +233,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		if (invSave != null)
 		{
 			invSave.SaveInventoryToPrefs();
+		}
+		// Batch45: задачи — отдельным ключом PortSaveTasks (DelusionTasks).
+		var tasksSave = DelusionTasks.Instance;
+		if (tasksSave != null)
+		{
+			tasksSave.SaveTasksToPrefs();
 		}
 		// Позиция — только безопасная (на земле, конечные координаты); иначе остаётся прошлая.
 		PortPositionStore.TrySave(PlayerMove.instance, false);
@@ -279,6 +291,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		if (invLoad != null)
 		{
 			invLoad.LoadInventoryFromPrefs();
+		}
+		// Batch45: восстановить задачи (если синглтон уже создан; иначе подхватит его Init).
+		var tasksLoad = DelusionTasks.Instance;
+		if (tasksLoad != null)
+		{
+			tasksLoad.LoadTasksFromPrefs();
 		}
 		try
 		{
