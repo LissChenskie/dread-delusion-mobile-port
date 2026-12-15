@@ -506,7 +506,7 @@ public class DelusionDialogueController : MonoBehaviour
 			m_curTxtCharProgression = 0;
 			if (m_curNodeChoicesText != null) m_curNodeChoicesText.Clear();
 			PlayDialogueAudioClip();
-			if (OnDialogueChanged != null) OnDialogueChanged.Invoke();
+			if (m_OnDialogueChanged != null) m_OnDialogueChanged.Invoke();
 			var dn = DelusionDialogueNEW.Instance;
 			if (dn != null && dn.TextProgression) StartCoroutine(StartTreeTextProgression());
 			else SkipTreeTextProgression();
@@ -642,7 +642,7 @@ public class DelusionDialogueController : MonoBehaviour
 	private IEnumerator OnLateTransition(float Time)
 	{
 	yield return new WaitForSeconds(Time);
-	if (currentNode != null) TransitionToTreeChoice();
+	if (currentNode != null) TransitionToTreeChoice(0);
 	}
 
 	public void EndDialogue()
@@ -873,7 +873,7 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private void SkipManually()
 	{
-	if (SkipTreeTextProgression() && OnDialogueSkip != null) OnDialogueSkip.Invoke();
+	if (SkipTreeTextProgression() && m_OnDialogueSkip != null) m_OnDialogueSkip.Invoke();
 	}
 
 	public bool SkipTreeTextProgression()
@@ -882,7 +882,7 @@ public class DelusionDialogueController : MonoBehaviour
 	if (dm == null || dm.CurrentGameState != DelusionManager.GameState.SPEECH) return false;
 	m_curNodeProgressingText = m_curNodeText;
 	m_curTxtCharProgression = m_curTxtMaxCharCnt;
-	if (OnDialogueTextUpdate != null) OnDialogueTextUpdate.Invoke();
+	if (m_OnDialogueTextUpdate != null) m_OnDialogueTextUpdate.Invoke();
 	StopCoroutine(StartTreeTextProgression());
 	SetTreeTextProgressionDone();
 	return true;
@@ -923,7 +923,7 @@ public class DelusionDialogueController : MonoBehaviour
 	while (!m_textProgressionDone)
 	{
 		m_curTxtCharProgression++;
-		if (OnDialogueTextUpdate != null) OnDialogueTextUpdate.Invoke();
+		if (m_OnDialogueTextUpdate != null) m_OnDialogueTextUpdate.Invoke();
 		var dn = DelusionDialogueNEW.Instance;
 		float speed = dn != null ? dn.TextProgressionSpeed : 0.01f;
 		yield return new WaitForSeconds(speed);

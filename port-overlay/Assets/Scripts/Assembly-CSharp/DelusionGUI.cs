@@ -327,7 +327,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 				int map = actions != null && actions.CheckAirshipActive() ? 2 : 0;
 				input.SwitchActionMap((DelusionInput.ActionMapState)map);
 			}
-			var input0 = DelusionInput.Instance;
+			var panels = DelusionCharPanels.Instance;
 			cursorEnabled = panels != null && panels.playerHousePanel != null && panels.playerHousePanel.gameObject.activeInHierarchy;
 		}
 		else if (gamePanelState == GamePanelState.activeSpeech)
@@ -460,7 +460,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeShop;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var input0 = DelusionInput.Instance;
+	var panels = DelusionCharPanels.Instance;
 	if (panels != null) panels.ActivateShop(buyList, sellCats);
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
@@ -475,7 +475,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeCraft;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var input0 = DelusionInput.Instance;
+	var panels = DelusionCharPanels.Instance;
 	if (panels != null) panels.ActivateEquipCraft(true);
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
@@ -490,7 +490,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeCraft;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var input0 = DelusionInput.Instance;
+	var panels = DelusionCharPanels.Instance;
 	if (panels != null) panels.ActivateAlchemy(true);
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
@@ -505,7 +505,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeCraft;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var input0 = DelusionInput.Instance;
+	var panels = DelusionCharPanels.Instance;
 	if (panels != null) panels.ActivateAirship();
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
