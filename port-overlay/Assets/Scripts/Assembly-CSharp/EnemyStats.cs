@@ -289,7 +289,7 @@ public class EnemyStats : MonoBehaviour
 		maxStamina = (int)LevelMultiplier((float)maxStamina, 1.2f, 1.4f);
 		charmPowerRequired = (int)LevelMultiplier((float)charmPowerRequired, 1.2f, 1.4f);
 		var dm = DelusionManager.Instance;
-		if (dm != null && dm.CheckHardMode() && controller != null && controller.followType == EnemyController.FollowType.NeverFollows)
+		if (dm != null && dm.CheckHardMode() && controller != null && !controller.excludeFromHardMode)
 	{
 			maxHealth = (int)Math.Round(maxHealth * 1.5f);
 			enemyDamage = (int)Math.Round(enemyDamage * 1.5f);

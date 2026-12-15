@@ -388,7 +388,7 @@ public class EnemyController : Agent
 	[Header("Aggro on sight, or when attacked?")]
 	public HostileType hostileType;
 
-	private HostileType defaultHostileType;
+	internal HostileType defaultHostileType;
 
 	public bool hasBeenProvoked;
 
