@@ -33,6 +33,12 @@ Assembly-CSharp) + `il2cpp-dump\dump.cs` (сигнатуры/оффсеты) + `
   сгенерированной таблицы в .rdata. Сейчас стоят правдоподобные приближения (Gate fallback).
 - Таблицы апгрейдов (PlayerHouseUpgradeMats/ItemUpgradeMats конструируются с параметрами —
   найти места конструирования в ISIL и снять значения; CraftingUpgrades — проверить инициализацию).
+  ✅ 2026-12-15 (night run): ItemUpgradeData/CraftingUpgrades закрыты полностью (batch241-242):
+  точная таблица материалов из .ctor ISIL + rarity-switch jump table из дизассемблера
+  (capstone в tools\pylibs). Все .rdata float-константы игры сняты с GameAssembly.dll
+  (SteamLibrary, batch224) — предположений по константам не осталось, кроме FCE0-подобных
+  неиспользуемых. Таблицы кубов остаются приближениями (метаданные/ hands не идентифицированы
+  после перебора CodeRegistration+InitializeArray native lookup).
 
 ### P2. EnemyAnimator — верификация выдуманных тел
 Методы, вызываемые из EnemyCombat/EnemyController: OnAttack/OnAttackTwo/OnAttackStrong/OnAttackTaunt,
@@ -53,6 +59,14 @@ Update оригинала: SteamClient.RunCallbacks, targetFrameRate из нас
 ### P5. Аудит выдуманных тел ранних батчей (41–102)
 Инвентаризация: файлы оверлея с пометками «Порт (batchNN)» без «Оригинал». Для каждого крупного —
 ISIL-скелет, сверка, перепись расхождений. Приоритет: бой/статы/инвентарь/веapons → сюжетные триггеры → UI-утилы.
+✅ 2026-12-15 (night run): tree-sitter аудит всех 5311 методов оверлея vs ISIL (tmp\night_audit3.py):
+кандидатов «большой ISIL + stub ours» не осталось. Закрыты: все Capture/RestoreState ISaveable (226-238,249),
+IEnumerator.Reset x139 (247), resolution-подсистема DelusionSettings (245), Cinematics.Init подписка (246),
+ActionTimer/EquipmentEnd (248), LiftLever bounce-back (252), звуки оружия по @-офсетам (243-244),
+новые оверлеи RandomUtils/ScherasTools/CurrentTarget/EnemyLevel/TargetInRange/TextDatabase (239-240),
+ComponentCache/DialogueSystemDB cctor (251). Остаётся задокументированно: AchievementsInterface
+(PlayerPrefs-порт вместо социального SDK), GatherComponentIdentifiers (порт-скан batch93),
+NoteFadeOn/NoteStay (Update-фейд порта вместо корутин), DelusionInputAsset/RetroRenderFeature (инертны).
 
 ### P6. Проверка на устройстве (гейт «готово»)
 - Бой: дойти до врага, подтвердить вход в MoveAndMeleeAttack, урон игроку и от игрока.
