@@ -69,24 +69,14 @@ public class CraftingUpgrades
 
 	private CraftPossible CheckTier(ItemRarity targetRarity)
 	{
-		if (targetRarity <= thisRarity)
-		{
-			return CraftPossible.NotPossible;
-		}
-		var db = DelusionItemDatabase.Instance;
-		if (db == null)
-		{
-			return CraftPossible.NotPossible;
-		}
-		// Материалы тира берём по фиктивному экземпляру текущей редкости этого предмета.
-		var probeItem = db.GetItem(itemName);
-		if (probeItem == null)
-		{
-			return CraftPossible.NotPossible;
-		}
-		var probe = new ItemInstance(probeItem, thisRarity, 1);
-		var mats = db.GetUpgradeMatsFor(probe, targetRarity);
-		return CheckEnoughMaterials(mats);
+	if (targetRarity <= thisRarity) return CraftPossible.NotPossible;
+	var db = DelusionItemDatabase.Instance;
+	if (db == null) return CraftPossible.NotPossible;
+	var probeItem = db.GetItem(itemName);
+	if (probeItem == null) return CraftPossible.NotPossible;
+	var probe = new ItemInstance(probeItem, targetRarity, 1);
+	var mats = probe.ReturnUpgradeMatsNeeded();
+	return CheckEnoughMaterials(mats);
 	}
 
 	private void CalculateCraftArmour()
@@ -116,31 +106,15 @@ public class CraftingUpgrades
 
 	private CraftPossible CheckEnoughMaterials(ItemUpgradeMats matsNeeded)
 	{
-		if (matsNeeded == null || matsNeeded.noItem || string.IsNullOrEmpty(matsNeeded.itemID))
-		{
-			return CraftPossible.NotPossible;
-		}
-		var inv = DelusionInventory.Instance;
-		if (inv == null)
-		{
-			return CraftPossible.NotEnoughMats;
-		}
-		var owned = inv.InvListPublicForWeapons();
-		int have = 0;
-		if (owned != null)
-		{
-			foreach (var it in owned)
-			{
-				if (it != null && it.item != null && it.item.itemID == matsNeeded.itemID && it.rarity == matsNeeded.rarity)
-				{
-					have += it.amount;
-				}
-			}
-		}
-		if (have >= matsNeeded.amount)
-		{
-			return CraftPossible.Possible;
-		}
-		return have > 0 ? CraftPossible.NotEnoughMats : CraftPossible.NotPossible;
+	var result = CraftPossible.NotEnoughMats;
+	if (inventoryUseables == null || matsNeeded == null || matsNeeded.itemID == null) return result;
+	foreach (var it in inventoryUseables)
+	{
+		if (it == null || it.item == null) continue;
+		if (!it.item.itemID.Contains(matsNeeded.itemID)) continue;
+		if (it.rarity != matsNeeded.rarity) continue;
+		if (it.amount >= matsNeeded.amount) { result = CraftPossible.Possible; break; }
+	}
+	return result;
 	}
 }
