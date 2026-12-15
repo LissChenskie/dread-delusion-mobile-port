@@ -1131,7 +1131,7 @@ public class PortBootstrap : MonoBehaviour
 			// Пробуем вызвать методы использования, если компонент их имеет (тела пока dummy — сработает, когда портируем).
 			foreach (var comp in hit.collider.GetComponentsInParent<MonoBehaviour>(true))
 			{
-				foreach (var mname in new[] { "PlayerUse", "Interact", "OnUse" })
+				foreach (var mname in new[] { "PlayerUse", "Interact", "OnUse", "TryUseDoor", "UseDoor", "Use" })
 				{
 					var m = comp.GetType().GetMethod(mname, BindingFlags.Public | BindingFlags.Instance);
 					if (m != null && m.GetParameters().Length == 0)
