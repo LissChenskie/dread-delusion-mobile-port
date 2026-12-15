@@ -535,6 +535,8 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 			gui.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, false);
 			gui.ToggleScopeScreen(false);
 		}
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.menuSelect);
 		gameStartedPending = true;
 		waitingForGameToStart = true;
 		currentGameState = GameState.RUNNING;
