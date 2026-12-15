@@ -98,10 +98,13 @@ public class EnemyFactionChanger : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return null;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive()) ConvertEnemies();
 	}
 }

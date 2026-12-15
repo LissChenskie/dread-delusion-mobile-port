@@ -111,10 +111,11 @@ public class DeathRespawnPoint : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return null;
+	return pointActive;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
+	if (state is bool active) pointActive = active;
 	}
 }
