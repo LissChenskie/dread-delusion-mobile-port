@@ -256,6 +256,20 @@ public class NPCBase : MonoBehaviour
 		{
 			gui.ActivateDialogueSpeech();
 		}
+		// Batch32: запускаем исполнитель графа диалогов, если дерево назначено.
+		if (dialogueTree != null)
+		{
+			var ctrl = FindObjectOfType<DelusionDialogueController>();
+			if (ctrl != null)
+			{
+				ctrl.SetTree(dialogueTree, NPCTag);
+				ctrl.StartDialogueTree();
+			}
+			else
+			{
+				UnityEngine.Debug.LogWarning("[NPCBase] dialogueTree set but no DelusionDialogueController in scene");
+			}
+		}
 		return true;
 	}
 

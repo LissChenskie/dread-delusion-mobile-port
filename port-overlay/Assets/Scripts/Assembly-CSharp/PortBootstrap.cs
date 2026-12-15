@@ -895,6 +895,13 @@ public class PortBootstrap : MonoBehaviour
 
 	private static void InteractForward()
 	{
+		// Batch32: во время диалога Interact продвигает граф вместо рейкаста.
+		var dctrl = FindObjectOfType<DelusionDialogueController>();
+		if (dctrl != null && dctrl.DialogueActive)
+		{
+			dctrl.TransitionOnInput();
+			return;
+		}
 		if (PlayerCam == null)
 		{
 			return;
