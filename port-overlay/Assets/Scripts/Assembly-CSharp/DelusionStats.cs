@@ -586,43 +586,60 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public static int CalculateDefReduction(int atk, int def, float piercing)
 	{
-		// Порт (batch46): защита гасит долю урона def/(def+50), piercing срезает до maxPierceMulti.
-		if (atk <= 0 || def <= 0)
-		{
-			return Mathf.Max(0, atk);
-		}
-		float pierce = Mathf.Clamp(piercing, 0f, maxPierceMulti);
-		float reduction = Mathf.Clamp01((float)def / (def + 50f)) * (1f - pierce / maxPierceMulti * 0.5f);
-		int result = Mathf.RoundToInt(atk * (1f - reduction));
-		return Mathf.Max(1, result);
+		if (atk < 1) atk = 1;
+		if (def < 1) def = 1;
+		float pierce = Mathf.Clamp01(piercing);
+		float t = (1f - pierce * 0.5f) * def / 100f * atk * 0.75f;
+		float dmg = atk - t;
+		float minDmg = (int)(atk * 0.3f);
+		if (dmg < minDmg) dmg = minDmg;
+		if (dmg > atk) dmg = atk;
+		UnityEngine.Debug.Log("[TAKES DMG] atk: [" + atk + "] Def: [" + def + "] fDmg: [" + dmg + "]");
+		return (int)Math.Round(dmg);
 	}
 
 	public int CalculateFullWeaponDamage(int weaponDamage)
 	{
-		if (characterStats == null)
-		{
-			return weaponDamage;
-		}
-		return weaponDamage + StatVal(characterStats.damage) + CoreVal(characterStats.might);
+		var weapons = DelusionPlayerWeapons.Instance;
+		int mod = weapons != null ? weapons.GetCurrentWeaponStatModifiers() : 0;
+		int result = (int)Math.Round((mod / 100f + 1f) * weaponDamage);
+		if (result < 5) return 5;
+		if (result > 999) return 999;
+		return result;
 	}
 
 	public int SyphonRingDamageMod(int origValue)
 	{
-		// Кольцо-сифон не портировано — модификатор нейтрален.
+		int reduced = origValue - (int)(origValue * -0.2f);
+		var buffs = DelusionBuffs.Instance;
+		var cs = characterStats;
+		if (buffs != null && buffs.CheckItemBuffs("ringBloodSyphon") && cs != null && cs.currentHealth > 1f)
+	{
+			ChangeHealth(-4, false);
+			return reduced;
+		}
+		if (buffs != null && buffs.CheckItemBuffs("ringMindSyphon") && cs != null && cs.currentMana > 1f)
+	{
+			ChangeMana(-6);
+			return reduced;
+		}
 		return origValue;
 	}
 
 	public int CalculateStamReducedWpnDamage(int weaponDamage)
 	{
-		if (characterStats == null)
-		{
-			return weaponDamage;
-		}
-		if (characterStats.currentStamina <= characterStats.staminaThreshold)
-		{
-			return Mathf.RoundToInt(weaponDamage * 0.5f);
-		}
-		return weaponDamage;
+		int full = CalculateFullWeaponDamage(weaponDamage);
+		int half = full / 2;
+		var cs = characterStats;
+		float frac = 0f;
+		if (cs != null && cs.maxStamina != null && cs.maxStamina.GetValue() != 0f) frac = cs.currentStamina / cs.maxStamina.GetValue();
+		var buffs = DelusionBuffs.Instance;
+		float bonus = buffs != null && buffs.CheckItemBuffs("gemGlove") ? 0.75f : 0.5f;
+		frac = Mathf.Clamp(frac + bonus, 0.5f, 1f);
+		float scaled = full * frac;
+		if (scaled < half) scaled = half;
+		if (scaled > full) scaled = full;
+		return (int)Math.Round(scaled);
 	}
 
 	public int CalculateDefencePlusArmour()
@@ -712,13 +729,23 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void CalculateStaminaRegen()
 	{
-		if (characterStats == null || !CheckCanRegenStamina() || characterStats.currentStamina >= MaxStamina())
-		{
+		if (characterStats == null) return;
+		if (staminaRegenDelayCounter > 0f)
+	{
+			staminaRegenDelayCounter -= Time.deltaTime;
 			return;
 		}
-		float amount = Mathf.Max(1, StatVal(characterStats.regen)) * 0.25f;
-		characterStats.currentStamina = Mathf.Min(MaxStamina(), characterStats.currentStamina + amount);
-		// Реген напрямую, без сброса задержки, которую делает ChangeStamina.
+		float regen = StatVal(characterStats.regen) * 0.3f + 16f;
+		if (characterStats.currentMana > 0f) regen *= 1.3f;
+		regen *= 2f;
+		var dm = DelusionManager.Instance;
+		if (dm != null && dm.CheckHardMode()) regen *= 0.8f;
+		var weapons = DelusionPlayerWeapons.Instance;
+		var actions = DelusionPlayerActions.Instance;
+		bool penalized = (weapons != null && weapons.CheckIsBlocking()) || (actions != null && actions.isSprinting);
+		float amount = penalized ? 0f : Time.deltaTime * regen;
+		characterStats.currentStamina = Mathf.Clamp(characterStats.currentStamina + amount, 0f, characterStats.staminaThreshold);
+		UpdateStaminaGUI();
 	}
 
 	private bool CheckCanRegenStamina()
@@ -743,25 +770,21 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void TakeDamage(int amount, float pierce, bool canDie, bool modByDefence, bool flashRed)
 	{
-		if (amount <= 0 || characterStats == null)
-		{
-			return;
+		if (modByDefence && characterStats != null)
+	{
+			int def = StatVal(characterStats.armour) / 2 + StatVal(characterStats.defence) / 2;
+			amount = CalculateDefReduction(amount, def, pierce);
 		}
-		int finalAmount = amount;
-		if (modByDefence)
-		{
-			finalAmount = CalculateDefReduction(amount, CalculateDefencePlusArmour(), pierce);
-		}
-		Debug.Log($"[DelusionStats] TakeDamage raw={amount} final={finalAmount} pierce={pierce} defMod={modByDefence}");
-		if (flashRed)
-		{
-			var gui = DelusionGUI.instance;
-			if (gui != null)
-			{
-				gui.FlashRedScreen();
-			}
-		}
-		ChangeHealth(-finalAmount, canDie);
+		if (amount > 0) amount = -amount;
+		bool alive = ChangeHealth(amount, canDie);
+		if (!alive) return;
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("[ENEMY DMG]: " + amount);
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.PlayerDamagedAnims(flashRed);
+		var spell = DelusionPlayerSpell.Instance;
+		if (spell != null && spell.currentSpellState == DelusionPlayerSpell.SpellState.Lore) spell.CancelCharging();
+		if (actions != null) actions.CheckIfUsingEquipmentOrItem(true);
 	}
 
 	public void RestoreAllStats()
@@ -807,21 +830,22 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public bool ChangeHealth(int amount, bool canDie)
 	{
-		if (characterStats == null)
-		{
-			return false;
+		if (characterStats == null) return false;
+		if (amount > 0 && characterStats.currentHealth >= StatVal(characterStats.maxHealth)) return false;
+		var dm = DelusionManager.Instance;
+		if (amount < 0 && dm != null && dm.godMode) return false;
+		characterStats.currentHealth += amount;
+		if (characterStats.currentHealth < 1f && canDie)
+	{
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null && actions.StartPlayerDeath())
+	{
+				characterStats.currentHealth = 1f;
+			}
 		}
-		characterStats.currentHealth = Mathf.Clamp(characterStats.currentHealth + amount, 0f, MaxHealth());
-		UpdateHealthGUI();
-		if (characterStats.currentHealth <= 0f && canDie)
-		{
-			IncreaseDeathCount();
-			Debug.Log($"[DelusionStats] player DIED (deaths={characterStats.timesDied}) -> respawn");
-			ResetHealthOnDeath();
-			PortBootstrap.HandlePlayerDeath();
-			return true;
-		}
-		return characterStats.currentHealth <= 0f;
+		characterStats.currentHealth = Mathf.Clamp(characterStats.currentHealth, 1f, StatVal(characterStats.maxHealth));
+		UpdateCharacterGUI();
+		return true;
 	}
 
 	public void ResetHealthOnDeath()
@@ -840,17 +864,17 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ChangeMana(int amount)
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.currentMana = Mathf.Clamp(characterStats.currentMana + amount, 0f, MaxMana());
-		UpdateManaGUI();
+		if (characterStats == null) return;
+		if (amount > 0 && characterStats.currentMana >= StatVal(characterStats.maxMana)) return;
+		var dm = DelusionManager.Instance;
+		if (amount < 0 && dm != null && dm.godMode) return;
+		characterStats.currentMana = Mathf.Clamp(characterStats.currentMana + amount, 0f, StatVal(characterStats.maxMana));
+		UpdateCharacterGUI();
 	}
 
 	public bool CheckStamina(int amount)
 	{
-		return characterStats != null && characterStats.currentStamina >= amount;
+		return characterStats != null && characterStats.currentStamina + amount >= 0f;
 	}
 
 	private void StaminaThresholdMaxed(bool isMaxed)
@@ -885,11 +909,34 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ChangeStaminaThreshold(int amount)
 	{
-		if (characterStats == null)
-		{
-			return;
+		if (amount > 0)
+	{
+			if (stamThresholdBuff) amount = (int)(amount * 0.5f);
+			if (amount > 0)
+	{
+				var dm = DelusionManager.Instance;
+				if (dm != null && dm.CheckHardMode()) amount = (int)Math.Round(amount * 1.25f);
+			}
 		}
-		characterStats.staminaThreshold = Mathf.Clamp(characterStats.staminaThreshold + amount, 0f, MaxStamina());
+		if (characterStats == null) return;
+		float maxHalf = StatVal(characterStats.maxStamina) * 0.5f;
+		float maxFull = StatVal(characterStats.maxStamina);
+		float newVal = characterStats.staminaThreshold + amount;
+		if (newVal < maxHalf) newVal = maxHalf;
+		else if (newVal > maxFull) newVal = maxFull;
+		characterStats.staminaThreshold = newVal;
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.buffData != null)
+	{
+			if (maxHalf >= newVal)
+	{
+				if (!playerIsFatigued) buffs.buffData.ApplyFatigue();
+			}
+			else
+	{
+				buffs.buffData.RemoveFatigue();
+			}
+		}
 		UpdateStaminaGUI();
 	}
 
@@ -900,21 +947,24 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public bool ChangeStamina(int amount, bool canFail, float staminaDelayMultiplier = 1f)
 	{
-		if (characterStats == null)
-		{
-			return false;
+		if (characterStats == null) return false;
+		if (amount > 0 && characterStats.currentStamina >= characterStats.staminaThreshold) return true;
+		if (canFail || amount < 0)
+	{
+			if (characterStats.currentStamina + amount < 0f)
+	{
+				LowStaminaWarning();
+				return false;
+			}
 		}
-		if (canFail && amount < 0 && !CheckStamina(-amount))
-		{
-			LowStaminaWarning();
-			return false;
-		}
-		characterStats.currentStamina = Mathf.Clamp(characterStats.currentStamina + amount, 0f, MaxStamina());
 		if (amount < 0)
-		{
-			staminaRegenDelayCounter = (staminaDelayTime > 0f ? staminaDelayTime : 1f) * staminaDelayMultiplier;
+	{
+			if (characterStats.currentStamina + amount < 0f) LowStaminaWarning();
+			float delay = staminaDelayMultiplier * staminaDelayTime;
+			if (delay > staminaRegenDelayCounter) staminaRegenDelayCounter = delay;
 		}
-		UpdateStaminaGUI();
+		characterStats.currentStamina = Mathf.Clamp(characterStats.currentStamina + amount, 0f, characterStats.staminaThreshold);
+		UpdateCharacterGUI();
 		return true;
 	}
 
@@ -966,27 +1016,29 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ChangeCoin(int amount, bool hasPopup, bool hasAudio)
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.coin = Mathf.Max(0, characterStats.coin + amount);
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("coin", characterStats.coin);
-			save.Facts.SetFact("EnoughCoin", characterStats.coin > 0);
-		}
-		if (hasAudio && amount > 0)
-		{
-			var audio = DelusionAudio.Instance;
-			if (audio != null)
-			{
-				audio.PlayAudio(audio.coinJingle);
+		if (characterStats == null) return;
+		characterStats.coin = Mathf.Clamp(characterStats.coin + amount, 0, 9999);
+		RefreshStats();
+		if (hasPopup)
+	{
+			var note = DelusionNote.Instance;
+			var db = DelusionItemDatabase.Instance;
+			var textFiles = DelusionTextFiles.Instance;
+			if (note != null && db != null && textFiles != null)
+	{
+				var sprite = db.ReturnSprite("EmblemCoins");
+				string text = textFiles.GenerateStringForStackablesFormat(amount, "NOTE_PILFERED_COIN", "NOTE_PILFERED_COINS");
+				note.StartNewNote(sprite, text, true);
 			}
 		}
-		UpdateCharacterGUI();
-		Debug.Log($"[DelusionStats] ChangeCoin {amount:+#;-#;0} -> coin={characterStats.coin} popup={hasPopup}");
+		if (hasAudio && amount != 0)
+	{
+			var audio = DelusionAudio.Instance;
+			if (audio != null) audio.PlayAudio(audio.coinJingle);
+		}
+		// Порт: зеркало факта coin для SyncCoinFromFactIfNeeded (в оригинале монеты персистятся через CharacterStats).
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null) save.Facts.SetFact("coin", characterStats.coin);
 	}
 
 	public bool CheckEnoughCoin(int amount)
