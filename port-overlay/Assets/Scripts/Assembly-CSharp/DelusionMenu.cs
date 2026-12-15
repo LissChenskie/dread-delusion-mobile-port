@@ -161,8 +161,18 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	private void InitLayout()
 	{
-		DisableAllPanels();
-		activeMenuPanel = ActiveMenuPanel.root;
+	bool guiPresent = DelusionGUI.Instance != null;
+	if (titleMenuQuitButton != null) titleMenuQuitButton.SetActive(guiPresent);
+	if (titleMenuCreditsButton != null) titleMenuCreditsButton.SetActive(guiPresent);
+	if (pauseMenuQuitButton != null) pauseMenuQuitButton.SetActive(guiPresent);
+	if (messagePanel != null) messagePanel.SetActive(guiPresent);
+	if (bindingMenuDeviceLabels != null) bindingMenuDeviceLabels.SetActive(guiPresent);
+	if (menusBindingPanel != null) menusBindingPanel.SetLayout(guiPresent);
+	if (movementBindingPanel != null) movementBindingPanel.SetLayout(guiPresent);
+	if (actionsBindingPanel != null) actionsBindingPanel.SetLayout(guiPresent);
+	if (selectionBindingPanel != null) selectionBindingPanel.SetLayout(guiPresent);
+	if (airshipBindingPanel_1 != null) airshipBindingPanel_1.SetLayout(guiPresent);
+	if (airshipBindingPanel_2 != null) airshipBindingPanel_2.SetLayout(guiPresent);
 	}
 
 	private void CheckScrollType_Left()
@@ -392,14 +402,13 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void DisableAllPanels()
 	{
-		GameObject[] panels = new[] { titleScreen, loadScreen, difficultyScreen, demoLoadScreen, pauseScreen, optionsScreen, optionsRoot, optionsResolution, controlScreen, confirmScreen, confirmAmtScreen, messagePanel };
-		foreach (var p in panels)
-		{
-			if (p != null)
-			{
-				p.SetActive(false);
-			}
-		}
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.ClearSelectedObject();
+	GameObject[] panels = new[] { titleScreen, loadScreen, difficultyScreen, demoLoadScreen, pauseScreen, optionsScreen, optionsRoot, optionsResolution, controlScreen, confirmScreen, confirmAmtScreen, messagePanel };
+	foreach (var p in panels)
+	{
+		if (p != null) p.SetActive(false);
+	}
 	}
 
 	public void ActivateConfirm_Quit()
