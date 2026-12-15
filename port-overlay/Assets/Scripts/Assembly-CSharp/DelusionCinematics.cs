@@ -457,7 +457,8 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	private IEnumerator DelayedLogoStart()
 	{
-		return null;
+	yield return null;
+	StartLogoAnimation();
 	}
 
 	public override void OnDestroy()
@@ -519,7 +520,8 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	private IEnumerator IntroVideoPlaying()
 	{
-		return null;
+	while (videoPlayer != null && videoPlayer.isPlaying) yield return null;
+	EndIntroVideo();
 	}
 
 	public void EndIntroVideo()
@@ -706,12 +708,34 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	private IEnumerator EndWorldCinematic()
 	{
-		return null;
+	var rsm = RegionSceneManager.Instance;
+	System.Func<bool> ready = () => rsm == null || !rsm.IsLoadingOrUnloading();
+	yield return new WaitUntil(ready);
+	var dm = DelusionManager.Instance;
+	if (dm != null) dm.UpdateState((DelusionManager.GameState)9);
+	var actions = DelusionPlayerActions.Instance;
+	if (actions != null) actions.playerState = PlayerState.ScreenFade;
+	var gui = DelusionGUI.Instance;
+	if (gui != null && gui.fadeCanvasScript != null)
+	{
+		gui.fadeCanvasScript.gameObject.SetActive(true);
+		gui.fadeCanvasScript.StartScreenFadeWhile(1f, ready, false, false);
+	}
+	yield return new WaitForSecondsRealtime(1f);
+	if (dm != null) dm.EnableWorldCinematics(false, true, false);
+	cinemaState = CinemaState.Inactive;
+	CheckCinemaManager();
+	StopCoroutine("DelayedEndCall");
+	StartCoroutine("DelayedEndCall");
+	if (gui != null) gui.ToggleCinematics(false, nextState);
 	}
 
 	private IEnumerator DelayedEndCall()
 	{
-		return null;
+	var note = DelusionNote.Instance;
+	if (note != null) note.DebugAndConsole("[CINEMATICS] - OnCinematicComplete");
+	yield return null;
+	if (OnCinematicComplete != null) OnCinematicComplete.Invoke();
 	}
 
 	private bool CheckCinemaManager()
@@ -726,7 +750,26 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	private IEnumerator DelayedWorldCutscene(string cutsceneID)
 	{
-		return null;
+	yield return null;
+	if (cutsceneID != null && cutsceneID.Contains("angelAwaken"))
+	{
+		if (CheckCinemaManager() && worldCinemaManager != null && worldCinemaManager.angelAwaken != null)
+		{
+			worldCinemaManager.PlayScene(worldCinemaManager.angelAwaken);
+			WorldCinematicStarted(true, true, false);
+		}
+		yield break;
+	}
+	if (cutsceneID != null && cutsceneID.Contains("velaKillPlayer"))
+	{
+		if (CheckCinemaManager() && worldCinemaManager != null && worldCinemaManager.velaKillPlayer != null)
+		{
+			worldCinemaManager.PlayScene(worldCinemaManager.velaKillPlayer);
+			WorldCinematicStarted(true, true, false);
+		}
+		yield break;
+	}
+	UnityEngine.Debug.LogError("[WRONG CUTSCENE ID");
 	}
 
 	public void StartWorldCutscene(string cutsceneID)
