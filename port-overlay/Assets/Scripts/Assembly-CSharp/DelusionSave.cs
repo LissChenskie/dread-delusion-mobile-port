@@ -242,6 +242,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		}
 		// Позиция — только безопасная (на земле, конечные координаты); иначе остаётся прошлая.
 		PortPositionStore.TrySave(PlayerMove.instance, false);
+		// Batch93: общее ISaveable-состояние всех SaveableObject сцены — в PlayerPrefs.
+		CaptureSaveablesToPrefs();
 		UnityEngine.PlayerPrefs.Save();
 		UnityEngine.Debug.Log("[DelusionSave] Save (port) facts+position");
 	}
@@ -298,6 +300,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		{
 			tasksLoad.LoadTasksFromPrefs();
 		}
+		// Batch93: восстановить общее ISaveable-состояние SaveableObject сцены.
+		RestoreSaveablesFromPrefs();
 		try
 		{
 			OnLoad?.Invoke();
@@ -325,6 +329,36 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	private void CaptureState(Dictionary<string, object> state)
 	{
+		// Batch93: снимок всех зарегистрированных SaveableObject (in-memory формат; на диск — CaptureSaveablesToPrefs).
+		if (state == null)
+		{
+			return;
+		}
+		var captured = new Dictionary<string, object>();
+		var lookup = SaveableObject.GlobalLookup;
+		if (lookup != null)
+		{
+			foreach (var pair in lookup)
+			{
+				if (pair.Value == null)
+				{
+					continue;
+				}
+				try
+				{
+					object value = pair.Value.CaptureState();
+					if (value != null)
+					{
+						captured[pair.Key] = value;
+					}
+				}
+				catch (Exception ex)
+				{
+					UnityEngine.Debug.LogWarning($"[DelusionSave] capture '{pair.Key}' failed: {ex.Message}");
+				}
+			}
+		}
+		state["port_saveables"] = captured;
 	}
 
 	public Dictionary<string, object> GetLoadedState()
@@ -334,6 +368,195 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	private void RestoreState(Dictionary<string, object> state, bool restoreSaveables = true)
 	{
+		// Batch93: применение снимка CaptureState к SaveableObject сцены.
+		if (!restoreSaveables || state == null)
+		{
+			return;
+		}
+		if (!state.TryGetValue("port_saveables", out object raw) || !(raw is Dictionary<string, object> captured))
+		{
+			return;
+		}
+		foreach (var pair in captured)
+		{
+			var target = SaveableObject.FindById(pair.Key);
+			if (target != null)
+			{
+				target.RestoreState(pair.Value);
+			}
+		}
+	}
+
+	[Serializable]
+	private class PortItemListWrapper
+	{
+		public List<ItemInstance> items;
+	}
+
+	private void CaptureSaveablesToPrefs()
+	{
+		var lookup = SaveableObject.GlobalLookup;
+		if (lookup == null || lookup.Count == 0)
+		{
+			return;
+		}
+		var ids = new List<string>();
+		foreach (var pair in lookup)
+		{
+			if (pair.Value == null || string.IsNullOrEmpty(pair.Key))
+			{
+				continue;
+			}
+			object state = null;
+			try
+			{
+				state = pair.Value.CaptureState();
+			}
+			catch (Exception ex)
+			{
+				UnityEngine.Debug.LogWarning($"[DelusionSave] capture '{pair.Key}' failed: {ex.Message}");
+				continue;
+			}
+			if (state == null)
+			{
+				continue;
+			}
+			string payload = null;
+			string typeName = null;
+			try
+			{
+				if (state is string textState)
+				{
+					typeName = typeof(string).AssemblyQualifiedName;
+					payload = textState;
+				}
+				else if (state is bool boolState)
+				{
+					typeName = typeof(bool).AssemblyQualifiedName;
+					payload = boolState.ToString();
+				}
+				else if (state is int intState)
+				{
+					typeName = typeof(int).AssemblyQualifiedName;
+					payload = intState.ToString(System.Globalization.CultureInfo.InvariantCulture);
+				}
+				else if (state is float floatState)
+				{
+					typeName = typeof(float).AssemblyQualifiedName;
+					payload = floatState.ToString(System.Globalization.CultureInfo.InvariantCulture);
+				}
+				else if (state is List<ItemInstance> itemList)
+				{
+					var wrapper = new PortItemListWrapper();
+					wrapper.items = itemList;
+					typeName = typeof(PortItemListWrapper).AssemblyQualifiedName;
+					payload = JsonUtility.ToJson(wrapper);
+				}
+				else
+				{
+					typeName = state.GetType().AssemblyQualifiedName;
+					payload = JsonUtility.ToJson(state);
+				}
+			}
+			catch (Exception ex)
+			{
+				UnityEngine.Debug.LogWarning($"[DelusionSave] serialize '{pair.Key}' failed: {ex.Message}");
+				continue;
+			}
+			if (payload == null)
+			{
+				continue;
+			}
+			PlayerPrefs.SetString("PortSaveable_" + pair.Key, typeName + "\n" + payload);
+			ids.Add(pair.Key);
+		}
+		PlayerPrefs.SetString("PortSaveableIds", string.Join(";", ids));
+		UnityEngine.Debug.Log($"[DelusionSave] captured {ids.Count} saveable states to prefs");
+	}
+
+	private void RestoreSaveablesFromPrefs()
+	{
+		string idsCsv = PlayerPrefs.GetString("PortSaveableIds", "");
+		if (string.IsNullOrEmpty(idsCsv))
+		{
+			return;
+		}
+		if (loadedState == null)
+		{
+			loadedState = new Dictionary<string, object>();
+		}
+		int restored = 0;
+		foreach (string id in idsCsv.Split(';'))
+		{
+			if (string.IsNullOrEmpty(id))
+			{
+				continue;
+			}
+			string raw = PlayerPrefs.GetString("PortSaveable_" + id, null);
+			if (string.IsNullOrEmpty(raw))
+			{
+				continue;
+			}
+			int newline = raw.IndexOf('\n');
+			if (newline < 0)
+			{
+				continue;
+			}
+			string typeName = raw.Substring(0, newline);
+			string payload = raw.Substring(newline + 1);
+			Type type = Type.GetType(typeName);
+			if (type == null)
+			{
+				UnityEngine.Debug.LogWarning($"[DelusionSave] restore '{id}': unknown type '{typeName}'");
+				continue;
+			}
+			object state = null;
+			try
+			{
+				if (type == typeof(string))
+				{
+					state = payload;
+				}
+				else if (type == typeof(bool))
+				{
+					state = bool.Parse(payload);
+				}
+				else if (type == typeof(int))
+				{
+					state = int.Parse(payload, System.Globalization.CultureInfo.InvariantCulture);
+				}
+				else if (type == typeof(float))
+				{
+					state = float.Parse(payload, System.Globalization.CultureInfo.InvariantCulture);
+				}
+				else if (type == typeof(PortItemListWrapper))
+				{
+					var wrapper = JsonUtility.FromJson<PortItemListWrapper>(payload);
+					state = wrapper != null ? wrapper.items : null;
+				}
+				else
+				{
+					state = JsonUtility.FromJson(payload, type);
+				}
+			}
+			catch (Exception ex)
+			{
+				UnityEngine.Debug.LogWarning($"[DelusionSave] restore '{id}' failed: {ex.Message}");
+				continue;
+			}
+			if (state == null)
+			{
+				continue;
+			}
+			loadedState[id] = state;
+			var target = SaveableObject.FindById(id);
+			if (target != null)
+			{
+				target.RestoreState(state);
+				restored++;
+			}
+		}
+		UnityEngine.Debug.Log($"[DelusionSave] restored {restored} saveable states from prefs");
 	}
 
 	private void RefreshItemFacts()
