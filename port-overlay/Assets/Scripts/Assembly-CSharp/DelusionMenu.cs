@@ -241,13 +241,12 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void DeactivateMenu()
 	{
-		DisableAllPanels();
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, false);
-			gui.UpdateMainGameState();
-		}
+	UnityEngine.Debug.Log("DeactivatingMenu");
+	DisableAllPanels();
+	activeMenuPanel = ActiveMenuPanel.root;
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, true);
+	if (blackPanel != null) blackPanel.SetActive(false);
 	}
 
 	public void ActivateLoadScreen()
