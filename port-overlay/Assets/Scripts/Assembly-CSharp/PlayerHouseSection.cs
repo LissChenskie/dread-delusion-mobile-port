@@ -178,7 +178,22 @@ public class PlayerHouseSection : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedRestCheck_003Ed__14))]
 	private IEnumerator DelayedRestCheck()
 	{
-		return null;
+	yield return null;
+	if (masterHouse == null) yield break;
+	if ((int)sectionState != 1) yield break;
+	if (masterHouse == null) yield break;
+	switch (sectionState)
+	{
+		case PlayerHouseState.unbuilt:
+			masterHouse.ChangeHouseState(sectionType, (PlayerHouseState)1);
+			break;
+		case PlayerHouseState.constructing:
+			masterHouse.ChangeHouseState(sectionType, (PlayerHouseState)2);
+			break;
+		case PlayerHouseState.unfurnished:
+			masterHouse.ChangeHouseState(sectionType, (PlayerHouseState)3);
+			break;
+	}
 	}
 
 	private void OnDestroy()
@@ -197,10 +212,20 @@ public class PlayerHouseSection : MonoBehaviour
 
 	private void OnPlayerRest()
 	{
-		if (sectionState == PlayerHouseState.constructing)
-		{
-			ChangeSectionState(PlayerHouseState.unfurnished);
-		}
+	if ((int)sectionState != 1) return;
+	if (masterHouse == null) return;
+	switch (sectionState)
+	{
+		case PlayerHouseState.unbuilt:
+			masterHouse.ChangeHouseState(sectionType, (PlayerHouseState)1);
+			break;
+		case PlayerHouseState.constructing:
+			masterHouse.ChangeHouseState(sectionType, (PlayerHouseState)2);
+			break;
+		case PlayerHouseState.unfurnished:
+			masterHouse.ChangeHouseState(sectionType, (PlayerHouseState)3);
+			break;
+	}
 	}
 
 	public void ChangeSectionState(PlayerHouseState newState)
@@ -232,7 +257,8 @@ public class PlayerHouseSection : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedObjectActivate_003Ed__19))]
 	private IEnumerator DelayedObjectActivate()
 	{
-		return null;
+	yield return null;
+	OnHouseRefresh_Activate();
 	}
 
 	private void OnHouseRefresh_Activate()
