@@ -1491,6 +1491,15 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void CalculatePageScrollbar(List<ItemInstance> itemList)
 	{
+	if (itemList == null || inventoryColumns == 0) return;
+	numberOfRows = (int)System.Math.Round(itemList.Count / (double)inventoryColumns);
+	scrollUpPossible = numberOfRows >= inventoryRows;
+	scrollDownPossible = numberOfRows >= inventoryRows;
+	if (currentTopRow <= 1) scrollUpPossible = false;
+	numberOfRows = (int)System.Math.Round(itemList.Count / (double)inventoryColumns);
+	if (currentTopRow - 1 + inventoryRows >= numberOfRows) scrollDownPossible = false;
+	if (scrollDown != null) scrollDown.interactable = scrollDownPossible;
+	if (scrollUp != null) scrollUp.interactable = scrollUpPossible;
 	}
 
 	public void RefreshScrollButtons()
