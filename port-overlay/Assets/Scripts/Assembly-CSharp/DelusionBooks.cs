@@ -363,23 +363,77 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void ChartHandIn()
 	{
+		// Оригинал (batch106, декомпиляция): монеты = mapChart.amount*8 + mapLandmark.amount*4, оба стека удаляются целиком.
+		var inv = DelusionInventory.Instance;
+		if (inv == null)
+		{
+			return;
+		}
+		var chart = inv.GetItemFromInvAnyRarity("mapChart");
+		var landmark = inv.GetItemFromInvAnyRarity("mapLandmark");
+		if (chart == null && landmark == null)
+		{
+			return;
+		}
+		int coin = 0;
+		if (chart != null) coin += chart.amount * 8;
+		if (landmark != null) coin += landmark.amount * 4;
 		var ds = DelusionStats.Instance;
-		int charts = FactInt("chartsCollected");
-		int landmarks = FactInt("landmarksCollected");
-		int reward = ChartRewardCalculate(charts + landmarks * 2, 10);
 		if (ds != null)
 		{
-			ds.ChangeCoin(reward, false, true);
-			if (ds.characterStats != null && ds.characterStats.mapMarkersList != null)
-			{
-				ds.characterStats.mapMarkersList.Clear();
-			}
+			ds.ChangeCoin(coin, true, true);
 		}
-		SetFactInt("chartsCollected", 0);
-		SetFactInt("landmarksCollected", 0);
-		SetFactInt("chartsHandedIn", FactInt("chartsHandedIn") + 1);
-		RefreshMap();
-		UnityEngine.Debug.Log($"[DelusionBooks] ChartHandIn charts={charts} landmarks={landmarks} reward={reward}");
+		if (chart != null)
+		{
+			inv.RemoveItem(chart, chart.amount, true);
+		}
+		if (landmark != null)
+		{
+			inv.RemoveItem(landmark, landmark.amount, true);
+		}
+		var save = DelusionSave.Instance;
+		bool regionComplete = false;
+		bool hallowDone = false;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.GetFact("ChartsHallowComplete", out hallowDone);
+		}
+		if (!hallowDone && CheckHallowCharts())
+		{
+			var tasks = DelusionTasks.Instance;
+			if (tasks != null)
+			{
+				tasks.TaskStageTrigger("mapHallow", 30, true);
+			}
+			if (save != null && save.Facts != null)
+			{
+				save.Facts.SetFact("ChartsHallowComplete", true);
+			}
+			regionComplete = true;
+		}
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("ChartsRegionComplete", regionComplete);
+		}
+		var tasks2 = DelusionTasks.Instance;
+		var academyTask = tasks2 != null ? tasks2.GetPlayerTask("academyEntry") : null;
+		bool academyDone = academyTask != null && academyTask.activeStage != null && academyTask.activeStage.stageID >= 40;
+		bool academyTriggered = false;
+		if (!academyDone && ds != null && ds.CheckMapCount() > 3)
+		{
+			if (tasks2 != null)
+			{
+				tasks2.TaskStageTrigger("academyEntry", 40, true);
+			}
+			academyTriggered = true;
+		}
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("ChartsForAcademy", academyTriggered);
+			save.Facts.SetFact("GotChartOrLandmark", false);
+			save.TriggerFactEvent();
+		}
+		UnityEngine.Debug.Log($"[DelusionBooks] ChartHandIn coin={coin}");
 	}
 
 	private void CheckRegionCharts()
