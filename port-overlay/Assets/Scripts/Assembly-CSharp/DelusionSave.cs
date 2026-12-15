@@ -129,14 +129,25 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void ChangeSaveSlot(SaveSlot slot)
 	{
+		saveSlot = slot;
 	}
 
 	public void DemoLevelOne()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.demoLevel = DelusionManager.DemoLevel.OpenWorldDemo;
+		saveSlot = SaveSlot.Save1;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	public void DemoLevelTwo()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.demoLevel = DelusionManager.DemoLevel.PlayerHouseDemo;
+		saveSlot = SaveSlot.Save1;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	public void SaveSlotOne()
@@ -156,46 +167,93 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void StartNormalMode()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.SetHardMode(DifficultyMode.NormalMode);
+		// PS5ProgressActivity.Start() в оригинале — PS5-only, на Android пропущен.
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	public void StartHardMode()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.SetHardMode(DifficultyMode.HardMode);
+		// PS5ProgressActivity.Start() в оригинале — PS5-only, на Android пропущен.
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	public void QuickSaveSlotOne()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.quickStartingGame = true;
+		saveSlot = SaveSlot.Save1;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	public void QuickSaveSlotTwo()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.quickStartingGame = true;
+		saveSlot = SaveSlot.Save2;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	public void QuickSaveSlotThree()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.quickStartingGame = true;
+		saveSlot = SaveSlot.Save3;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	public void DebugSlotOne()
 	{
+		saveSlot = SaveSlot.Save1;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.debugScene : null);
 	}
 
 	public void DebugSlotTwo()
 	{
+		saveSlot = SaveSlot.Save2;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.debugScene : null);
 	}
 
 	public void DebugSlotThree()
 	{
+		saveSlot = SaveSlot.Save3;
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(saveSlot, sc != null ? sc.debugScene : null);
 	}
 
 	private void StartNewGame(SaveSlot slot)
 	{
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(slot, sc != null ? sc.mainPlayScene : null);
 	}
 
 	private void StartDebugScene(SaveSlot slot)
 	{
+		var sc = DelusionSceneControl.Instance;
+		StartGameScene(slot, sc != null ? sc.debugScene : null);
 	}
 
 	private void StartGameScene(SaveSlot slot, string sceneName)
 	{
+		if (!CheckDataIsCorrupt_Error(slot))
+	{
+			var dm = DelusionManager.Instance;
+			if (dm != null) dm.StartGame(sceneName);
+			return;
+		}
+		var note = DelusionNote.Instance;
+		if (note != null) note.StartSimpleNote("EmblemCross", "CORRUPT_DATA_NOTE", false);
+		UnityEngine.Debug.LogError("DATA IS CORRUPT");
 	}
 
 	public void ResetGameSave()
