@@ -158,7 +158,11 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 			manualChange = false;
 			return;
 		}
-		_starTimeSeconds += Time.deltaTime;
+		var regions = DelusionRegions.Instance;
+		if (regions == null || !regions.playerInSubRegion)
+		{
+			_starTimeSeconds += Time.deltaTime;
+		}
 		if (_starTimeSeconds >= SecondsPerDay)
 		{
 			_starTimeSeconds -= SecondsPerDay;

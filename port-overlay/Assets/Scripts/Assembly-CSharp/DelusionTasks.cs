@@ -173,7 +173,12 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 			task.activeStage = GetStage(task, item.stage);
 			task.isComplete = false;
 		}
-		MirrorTaskFact(task);
+		if (task.activeStage != null)
+		{
+			SetTaskFacts(task.activeStage);
+			CheckKeyItems(task.activeStage);
+		}
+		CheckStageCompletesTaskBugfix(task);
 	}
 
 	public void RefreshTasksFromDataCore()
@@ -195,6 +200,10 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 			task.sortNum = fresh.sortNum;
 			task.stages = fresh.CloneTaskStages();
 			task.activeStage = activeId >= 0 ? GetStage(task, activeId) : null;
+			if (task.activeStage != null)
+			{
+				CheckKeyItems(task.activeStage);
+			}
 		}
 	}
 
@@ -240,194 +249,275 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 
 	public bool TaskStageTrigger(string newTaskID, int newStageID, bool hasPopup)
 	{
-		if (string.IsNullOrEmpty(newTaskID))
+		// Оригинал (batch107, декомпиляция): гейты по порядку — canStartTask/isComplete/needsItem/ignoresStageHeirarchy/requiresActiveStage/hierarchy.
+		var note = DelusionNote.Instance;
+		if (note != null)
+		{
+			note.DebugAndConsole("[QUEST] Task Triggered. Attempting to set " + newTaskID + " to " + newStageID);
+		}
+		usesQuestNoteScreen = hasPopup;
+		var textFiles = DelusionTextFiles.Instance;
+		var taskData = textFiles != null ? textFiles.ReturnTask(newTaskID) : null;
+		var stage = taskData != null ? GetStage(taskData, newStageID) : null;
+		if (stage == null || taskData == null)
 		{
 			return false;
 		}
-		var task = GetPlayerTask(newTaskID);
-		bool triggered;
-		if (task == null)
+		var playerTask = GetPlayerTask(newTaskID);
+		if (playerTask == null)
 		{
-			var table = GetTableTask(newTaskID);
-			if (table == null)
+			if (!stage.canStartTask)
 			{
-				UnityEngine.Debug.LogWarning($"[DelusionTasks] TaskStageTrigger: Could not find task in root task data: {newTaskID}");
+				UnityEngine.Debug.LogWarning("TASK NOT TRIGGERED: " + newTaskID + " stage " + newStageID + " is not active & stage is not set to start Tasks.");
 				return false;
 			}
-			triggered = StartTask(table, newStageID);
-			task = GetPlayerTask(newTaskID);
+			return StartTask(taskData, newStageID);
 		}
-		else
+		if (playerTask.isComplete)
 		{
-			triggered = UpdateTask(task, newStageID);
+			UnityEngine.Debug.LogWarning("TASK NOT TRIGGERED: " + newTaskID + " stage " + newStageID + " bc the task is already complete");
+			return false;
 		}
-		// Batch74: квест-попап через очередь уведомлений.
-		if (triggered && hasPopup && task != null && task.activeStage != null)
+		if (stage.needsItem && GetRequiredItem(stage) == null)
 		{
-			var note = DelusionNote.Instance;
-			if (note != null)
+			UnityEngine.Debug.LogWarning("TASK NOT TRIGGERED: " + newTaskID + " stage " + newStageID + " couldn't progress bc Required Item not found!");
+			return false;
+		}
+		if (!stage.ignoresStageHeirarchy)
+		{
+			if (stage.requiresActiveStage != null && stage.requiresActiveStage.Count > 0)
 			{
-				string title = !string.IsNullOrEmpty(task.taskTitle) ? task.taskTitle : task.taskID;
-				note.StartNewNote(null, title + ": " + (task.activeStage.stageDescription ?? ""), false);
+				if (playerTask.activeStage == null)
+				{
+					UnityEngine.Debug.LogWarning("TASK NOT TRIGGERED: " + newTaskID + " stage " + newStageID + " task requires a specific stage, but activeStage is null.");
+					return false;
+				}
+				if (!stage.requiresActiveStage.Contains(playerTask.activeStage.stageID))
+				{
+					UnityEngine.Debug.LogWarning("TASK NOT TRIGGERED: " + newTaskID + " stage " + newStageID + " task requires specific stage, but activeStage does not match (active stage ID# = " + playerTask.activeStage.stageID + ")");
+					return false;
+				}
+			}
+			else if (playerTask.activeStage != null && newStageID <= playerTask.activeStage.stageID)
+			{
+				UnityEngine.Debug.LogWarning("TASK NOT TRIGGERED: " + newTaskID + " stage " + newStageID + " new stage is LOWER than active stage in heirarchy. (active stage ID# = " + playerTask.activeStage.stageID + ")");
+				return false;
 			}
 		}
-		return triggered;
+		return UpdateTask(playerTask, newStageID);
 	}
 
 	private bool StartTask(Task rootTask, int newStageID)
 	{
+		// Оригинал (batch107): клон -> activeStage -> в список -> TaskUpdated -> SetFact(taskID,true) -> лог -> SetFact(taskID,stageID) -> попап QUEST_STARTED.
 		if (rootTask == null)
 		{
 			return false;
 		}
 		var clone = rootTask.CloneTask();
 		var stage = GetStage(clone, newStageID);
-		if (stage == null)
+		if (clone == null || stage == null)
 		{
-			UnityEngine.Debug.LogWarning($"[DelusionTasks] StartTask: stage {newStageID} not found in task '{rootTask.taskID}'");
 			return false;
 		}
 		clone.activeStage = stage;
 		m_runtimeTasks.Add(clone);
-		UnityEngine.Debug.Log($"[DelusionTasks] task started '{clone.taskID}' stage {newStageID}");
-		TaskUpdated(clone, stage);
+		TaskUpdated(clone, clone.activeStage);
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact(rootTask.taskID, true);
+		}
+		var note = DelusionNote.Instance;
+		if (note != null)
+		{
+			note.DebugAndConsole("[NEW QUEST START] taskTitle: " + rootTask.taskID + " newStageID: " + newStageID);
+		}
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact(rootTask.taskID, newStageID);
+		}
+		var textFiles = DelusionTextFiles.Instance;
+		string text = (textFiles != null ? textFiles.GetText("QUEST_STARTED") : "QUEST_STARTED") + " " + rootTask.taskTitle;
+		var itemDb = DelusionItemDatabase.Instance;
+		var sprite = itemDb != null ? itemDb.ReturnSprite(rootTask.taskSpriteID) : null;
+		if (note != null)
+		{
+			note.StartNewNote(sprite, text, true);
+		}
 		return true;
 	}
 
 	private bool UpdateTask(Task playerTask, int newStageID)
 	{
+		// Оригинал (batch107): лог -> activeStage=GetStage -> completesQuest?CompleteTask:попап QUEST_UPDATED -> TaskUpdated -> Save если не debugMode.
 		if (playerTask == null)
 		{
 			return false;
 		}
-		var stage = GetStage(playerTask, newStageID);
-		if (stage == null)
+		var note = DelusionNote.Instance;
+		if (note != null)
 		{
-			UnityEngine.Debug.LogWarning($"[DelusionTasks] UpdateTask: stage {newStageID} not found in task '{playerTask.taskID}'");
+			note.DebugAndConsole("[QUEST ADVANCED] - Updating Task: " + playerTask.taskID + " to stage " + newStageID);
+		}
+		playerTask.activeStage = GetStage(playerTask, newStageID);
+		if (playerTask.activeStage == null)
+		{
 			return false;
 		}
-		// Иерархия стадий: предупреждаем, но применяем (диалог уже поставил факт; блокировка ломала бы сюжет при рассинхроне).
-		if (playerTask.activeStage != null && !stage.ignoresStageHeirarchy && !stage.canStartTask
-			&& stage.requiresActiveStage != null && stage.requiresActiveStage.Count > 0
-			&& !stage.requiresActiveStage.Contains(playerTask.activeStage.stageID))
+		if (playerTask.activeStage.completesQuest)
 		{
-			UnityEngine.Debug.LogWarning($"[DelusionTasks] task '{playerTask.taskID}' requires specific stage {string.Join(",", stage.requiresActiveStage)}, but activeStage is {playerTask.activeStage.stageID} (applying anyway)");
+			CompleteTask(playerTask, newStageID, false);
 		}
-		playerTask.activeStage = stage;
-		playerTask.isComplete = false;
-		TaskUpdated(playerTask, stage);
+		else
+		{
+			var textFiles = DelusionTextFiles.Instance;
+			string text = (textFiles != null ? textFiles.GetText("QUEST_UPDATED") : "QUEST_UPDATED") + " " + playerTask.taskTitle;
+			var itemDb = DelusionItemDatabase.Instance;
+			var sprite = itemDb != null ? itemDb.ReturnSprite(playerTask.taskSpriteID) : null;
+			if (note != null)
+			{
+				note.StartNewNote(sprite, text, true);
+			}
+		}
+		TaskUpdated(playerTask, playerTask.activeStage);
+		var dm = DelusionManager.Instance;
+		if (dm != null && !dm.debugMode)
+		{
+			var save = DelusionSave.Instance;
+			if (save != null)
+			{
+				save.Save();
+			}
+		}
 		return true;
 	}
 
 	private void CalculateItemsAndRewards(Task playerTask)
 	{
+		// Оригинал (batch107): itemsGiven -> glimmers -> coin -> QUEST_NOTE экран -> удаление предметов -> фракции.
 		if (playerTask == null || playerTask.activeStage == null)
 		{
 			return;
 		}
 		var stage = playerTask.activeStage;
-		var save = DelusionSave.Instance;
-		if (save == null)
+		if (stage.itemsGiven != null && stage.itemsGiven.Count > 0)
 		{
-			return;
+			StoreItem(stage);
 		}
-		if (stage.coinGiven != 0)
+		var ds = DelusionStats.Instance;
+		if (ds != null && stage.glimmersGiven > 0)
 		{
-			int coin;
-			save.Facts.GetFact("coin", out coin);
-			coin += stage.coinGiven;
-			if (coin < 0)
+			ds.IncreaseGlimmers(stage.glimmersGiven, true, true);
+		}
+		if (ds != null && stage.coinGiven > 0)
+		{
+			ds.ChangeCoin(stage.coinGiven, true, false);
+		}
+		if (usesQuestNoteScreen)
+		{
+			var books = DelusionBooks.Instance;
+			if (books != null)
 			{
-				coin = 0;
+				books.StartQuestNote(playerTask.taskTitle, stage.stageDescription, false, null);
 			}
-			save.Facts.SetFact("coin", coin);
-			UnityEngine.Debug.Log($"[DelusionTasks] '{playerTask.taskID}' stage {stage.stageID}: coin {stage.coinGiven:+#;-#;0} -> {coin}");
 		}
-		if (stage.glimmersGiven != 0)
+		if (stage.itemsToRemove != null)
 		{
-			int glimmers;
-			save.Facts.GetFact("glimmers", out glimmers);
-			glimmers += stage.glimmersGiven;
-			save.Facts.SetFact("glimmers", glimmers);
-			save.Facts.SetFact("totalGlimmersGained", glimmers);
-			UnityEngine.Debug.Log($"[DelusionTasks] '{playerTask.taskID}' stage {stage.stageID}: glimmers +{stage.glimmersGiven} -> {glimmers}");
+			UnityEngine.Debug.Log("[QUEST] Task '" + playerTask.taskID + "' stage #" + stage.stageID + " is attempting to remove " + stage.itemsToRemove.Count + " item(s)...");
+			if (stage.itemsToRemove.Count > 1)
+			{
+				RemoveMultipleItems(stage);
+			}
+			else if (!string.IsNullOrEmpty(stage.itemRemoved))
+			{
+				RemoveItem(stage);
+			}
+		}
+		if (stage.factionsToChange != null)
+		{
+			ChangeFactions(stage);
 		}
 	}
 
 	private void CompleteTask(Task playerTask, int newStageID, bool discreetly = false)
 	{
+		// Оригинал (batch107): попап QUEST_FINISHED (если не discreetly) -> isComplete=true -> SetFact(taskID,false) -> SetFact(completeString+taskID,true).
 		if (playerTask == null)
 		{
 			return;
 		}
+		if (!discreetly)
+		{
+			var textFiles = DelusionTextFiles.Instance;
+			string text = (textFiles != null ? textFiles.GetText("QUEST_FINISHED") : "QUEST_FINISHED") + " " + playerTask.taskTitle;
+			var itemDb = DelusionItemDatabase.Instance;
+			var sprite = itemDb != null ? itemDb.ReturnSprite(playerTask.taskSpriteID) : null;
+			var note = DelusionNote.Instance;
+			if (note != null)
+			{
+				note.StartNewNote(sprite, text, true);
+			}
+		}
 		playerTask.isComplete = true;
-		AddTaskCompleteFacts();
-		CheckIfTaskIsAchievement(playerTask);
-		UnityEngine.Debug.Log($"[DelusionTasks] task COMPLETE '{playerTask.taskID}' at stage {newStageID} discreetly={discreetly} (popup UI pending)");
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact(playerTask.taskID, false);
+			if (!string.IsNullOrEmpty(completeString))
+			{
+				save.Facts.SetFact(completeString + playerTask.taskID, true);
+			}
+		}
 	}
 
 	public void AddTaskCompleteFacts()
 	{
-		var save = DelusionSave.Instance;
-		if (save == null)
+		// Оригинал (batch107): для каждого taskID из текстовой базы — если факта completeString+taskID нет, поставить false.
+		var textFiles = DelusionTextFiles.Instance;
+		if (textFiles == null)
 		{
 			return;
 		}
-		foreach (var task in m_runtimeTasks)
+		var ids = textFiles.ReturnAllTaskIDs();
+		if (ids == null)
 		{
-			if (task != null && task.isComplete)
+			return;
+		}
+		var save = DelusionSave.Instance;
+		if (save == null || save.Facts == null)
+		{
+			return;
+		}
+		foreach (string id in ids)
+		{
+			if (string.IsNullOrEmpty(id))
 			{
-				int stageId = task.activeStage != null ? task.activeStage.stageID : 9999;
-				save.Facts.SetFact(task.taskID, stageId);
+				continue;
+			}
+			string key = id + completeString;
+			bool exists;
+			if (!save.Facts.GetFact(key, out exists))
+			{
+				save.Facts.SetFact(key, false);
 			}
 		}
 	}
 
 	private void TaskUpdated(Task playerTask, TaskStage stage)
 	{
-		if (playerTask == null || stage == null)
-		{
-			return;
-		}
+		// Оригинал (batch107): SetTaskFacts -> SetFact(taskID, activeStageID) -> CalculateItemsAndRewards -> CheckIfTaskIsAchievement -> OnTaskUpdated.
 		SetTaskFacts(stage);
-		CheckKeyItems(stage);
-		CalculateItemsAndRewards(playerTask);
-		if (stage.needsItem)
-		{
-			if (stage.itemsToRemove != null && stage.itemsToRemove.Count > 1)
-			{
-				RemoveMultipleItems(stage);
-			}
-			else
-			{
-				RemoveItem(stage);
-			}
-		}
-		StoreItem(stage);
-		ChangeFactions(stage);
-		if (stage.completesQuest && !playerTask.isComplete)
-		{
-			CompleteTask(playerTask, stage.stageID, false);
-		}
-		MirrorTaskFact(playerTask);
 		var save = DelusionSave.Instance;
-		if (save != null)
+		if (save != null && playerTask != null && playerTask.activeStage != null && save.Facts != null)
 		{
-			save.TriggerFactEvent();
+			save.Facts.SetFact(playerTask.taskID, playerTask.activeStage.stageID);
 		}
-		string desc = stage.stageDescription ?? "";
-		if (desc.Length > 70)
+		CalculateItemsAndRewards(playerTask);
+		CheckIfTaskIsAchievement(playerTask);
+		if (m_OnTaskUpdated != null)
 		{
-			desc = desc.Substring(0, 70) + "...";
-		}
-		UnityEngine.Debug.Log($"[DelusionTasks] task '{playerTask.taskID}' -> stage {stage.stageID} '{desc}' complete={playerTask.isComplete}");
-		try
-		{
-			m_OnTaskUpdated?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionTasks] OnTaskUpdated failed: {ex.Message}");
+			m_OnTaskUpdated.Invoke();
 		}
 	}
 
@@ -456,7 +546,7 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 			{
 				if (!string.IsNullOrEmpty(fact))
 				{
-					save.Facts.SetFact(fact.Trim(), true);
+					save.Facts.SetFact(fact, true);
 				}
 			}
 		}
@@ -466,7 +556,7 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 			{
 				if (!string.IsNullOrEmpty(fact))
 				{
-					save.Facts.SetFact(fact.Trim(), false);
+					save.Facts.SetFact(fact, false);
 				}
 			}
 		}
@@ -474,27 +564,38 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 
 	private void CheckKeyItems(TaskStage stage)
 	{
+		// Оригинал (batch107): недостающие keyItemsNeeded ВЫДАЮТСЯ игроку (CreateItem+StoreItem), а не проверяются.
 		if (stage == null || stage.keyItemsNeeded == null || stage.keyItemsNeeded.Count == 0)
 		{
 			return;
 		}
 		var inv = DelusionInventory.Instance;
-		foreach (string itemID in stage.keyItemsNeeded)
+		if (inv == null)
 		{
-			if (string.IsNullOrEmpty(itemID))
+			return;
+		}
+		foreach (string rawId in stage.keyItemsNeeded)
+		{
+			if (string.IsNullOrEmpty(rawId))
 			{
 				continue;
 			}
-			if (inv == null || !inv.CheckItemInInventory(itemID, ItemRarity.Poor, false))
+			string id = rawId.Trim();
+			if (!inv.CheckItemInInventory(id, ItemRarity.Poor, false))
 			{
-				UnityEngine.Debug.LogWarning($"[DelusionTasks] CheckKeyItems: missing key item '{itemID}' for stage {stage.stageID} (proceeding)");
+				var inst = inv.CreateItem(id, ItemRarity.Poor, 1);
+				if (inst != null)
+				{
+					inv.StoreItem(inst, ItemPopupMode.ForceNote, 1, false);
+				}
 			}
 		}
 	}
 
 	private ItemInstance GetRequiredItem(TaskStage stage)
 	{
-		if (stage == null || stage.keyItemsNeeded == null || stage.keyItemsNeeded.Count == 0)
+		// Оригинал (batch107): по itemRemoved (+removedRarity если removeItemHasRarity), без создания предметов.
+		if (stage == null)
 		{
 			return null;
 		}
@@ -503,51 +604,50 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 		{
 			return null;
 		}
-		var owned = inv.GetItemFromInvAnyRarity(stage.keyItemsNeeded[0]);
-		return owned != null ? owned : inv.CreateItem(stage.keyItemsNeeded[0], stage.itemRarity, 1);
+		if (stage.removeItemHasRarity)
+		{
+			return inv.GetItemFromInventory(stage.itemRemoved, stage.removedRarity);
+		}
+		return inv.GetItemFromInvAnyRarity(stage.itemRemoved);
 	}
 
 	private List<ItemInstance> GetMultipleReqdItems(TaskStage stage)
 	{
+		// Оригинал (batch107): резолвит каждый itemsToRemove в инстанс (null допустим в списке); пустой список -> null.
 		var result = new List<ItemInstance>();
 		if (stage == null || stage.itemsToRemove == null)
 		{
-			return result;
+			return null;
+		}
+		if (stage.itemsToRemove.Count < 1)
+		{
+			return null;
 		}
 		var inv = DelusionInventory.Instance;
-		if (inv == null)
-		{
-			return result;
-		}
 		foreach (string itemID in stage.itemsToRemove)
 		{
-			if (string.IsNullOrEmpty(itemID))
+			UnityEngine.Debug.Log("[TRY REMOVE ITEM] - " + itemID);
+			ItemInstance inst = null;
+			if (inv != null)
 			{
-				continue;
+				inst = stage.removeItemHasRarity
+					? inv.GetItemFromInventory(itemID, stage.removedRarity)
+					: inv.GetItemFromInvAnyRarity(itemID);
 			}
-			var inst = inv.GetItemFromInvAnyRarity(itemID);
-			if (inst == null)
-			{
-				inst = inv.CreateItem(itemID, stage.removedRarity, 1);
-			}
-			if (inst != null)
-			{
-				result.Add(inst);
-			}
+			result.Add(inst);
 		}
 		return result;
 	}
 
 	private void RemoveItem(TaskStage stage)
 	{
-		if (stage == null || string.IsNullOrEmpty(stage.itemRemoved))
-		{
-			UnityEngine.Debug.LogWarning("[DelusionTasks] [QUEST] Error: Task system FAILED to remove item bc itemToRemove == null. Maybe the ItemID is mispelled in the task .csv? Or maybe DelusionTasks.GetRequiredItem failed bc of another error");
-			return;
-		}
+		// Оригинал (batch107): тихие гарды; amount = вся пачка для KEY+isStackable, иначе 1.
 		if (isRemoving)
 		{
-			UnityEngine.Debug.LogWarning("[DelusionTasks] [QUEST] Error: Task system's attempt to remove items FAILED: DelusionTasks.isRemoving is already true");
+			return;
+		}
+		if (stage == null || string.IsNullOrEmpty(stage.itemRemoved))
+		{
 			return;
 		}
 		var inv = DelusionInventory.Instance;
@@ -556,33 +656,80 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 			return;
 		}
 		isRemoving = true;
-		inv.RemoveItemByID(stage.itemRemoved, stage.removedRarity, stage.removeItemHasRarity, 1, false);
+		var inst = stage.removeItemHasRarity
+			? inv.GetItemFromInventory(stage.itemRemoved, stage.removedRarity)
+			: inv.GetItemFromInvAnyRarity(stage.itemRemoved);
+		if (inst == null)
+		{
+			UnityEngine.Debug.LogWarning("[QUEST] Error: Task system FAILED to remove item bc itemToRemove == null. Maybe the ItemID is mispelled in the task .csv? Or maybe DelusionTasks.GetRequiredItem failed bc of another error");
+		}
+		else
+		{
+			int amount = 1;
+			if (inst.item != null && inst.item.itemCategory == ItemCategory.KEY && inst.item.isStackable)
+			{
+				amount = inst.amount;
+			}
+			inv.RemoveItem(inst, amount, true);
+			var note = DelusionNote.Instance;
+			if (note != null)
+			{
+				note.DebugAndConsole("[QUEST] An item has been removed successfully:" + inst.ReturnItemName());
+			}
+		}
 		isRemoving = false;
 	}
 
 	private void RemoveMultipleItems(TaskStage stage)
 	{
-		if (stage == null || stage.itemsToRemove == null || stage.itemsToRemove.Count == 0)
-		{
-			UnityEngine.Debug.LogWarning("[DelusionTasks] [QUEST] Error: Task system FAILED to remove item bc itemsToRemove = null. Maybe DelusionTasks.GetMultipleReqdItems failed bc of another error?");
-			return;
-		}
+		// Оригинал (batch107).
 		if (isRemoving)
 		{
-			UnityEngine.Debug.LogWarning("[DelusionTasks] [QUEST] Error: DelusionTasks.isRemoving is already true");
 			return;
 		}
-		var inv = DelusionInventory.Instance;
-		if (inv == null)
+		if (stage == null)
 		{
+			return;
+		}
+		if (stage.itemsToRemove == null)
+		{
+			UnityEngine.Debug.LogError("[QUEST] Error: Task system's attempt to remove items FAILED bc itemsToRemove is null");
 			return;
 		}
 		isRemoving = true;
-		foreach (string itemID in stage.itemsToRemove)
+		var items = GetMultipleReqdItems(stage);
+		if (items == null)
 		{
-			if (!string.IsNullOrEmpty(itemID))
+			UnityEngine.Debug.LogError("[QUEST] Error: Task system FAILED to remove item bc itemsToRemove = null. Maybe DelusionTasks.GetMultipleReqdItems failed bc of another error?");
+			isRemoving = false;
+			return;
+		}
+		if (items.Count <= 0)
+		{
+			UnityEngine.Debug.LogError("[QUEST] Error: Task system FAILED to remove item bc itemsToRemove.Count = 0. Maybe DelusionTasks.GetMultipleReqdItems failed bc of another error?");
+			isRemoving = false;
+			return;
+		}
+		var inv = DelusionInventory.Instance;
+		foreach (var inst in items)
+		{
+			if (inst == null)
 			{
-				inv.RemoveItemByID(itemID, stage.removedRarity, stage.removeItemHasRarity, 1, false);
+				continue;
+			}
+			int amount = 1;
+			if (inst.item != null && inst.item.itemCategory == ItemCategory.KEY && inst.item.isStackable)
+			{
+				amount = inst.amount;
+			}
+			if (inv != null)
+			{
+				inv.RemoveItem(inst, amount, true);
+			}
+			var note = DelusionNote.Instance;
+			if (note != null)
+			{
+				note.DebugAndConsole("[QUEST] An item has been removed successfully:" + inst.ReturnItemName());
 			}
 		}
 		isRemoving = false;
@@ -590,7 +737,12 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 
 	private void StoreItem(TaskStage stage)
 	{
-		if (stage == null || stage.itemsGiven == null || stage.itemsGiven.Count == 0)
+		// Оригинал (batch107): isAdding гард; CreateItem(id, itemRarity, 1); лог награды; StoreItem ForceNote; deedAirship -> needsToWarpAirship.
+		if (isAdding)
+		{
+			return;
+		}
+		if (stage == null || stage.itemsGiven == null || stage.itemsGiven.Count <= 0)
 		{
 			return;
 		}
@@ -599,76 +751,100 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 		{
 			return;
 		}
+		isAdding = true;
 		foreach (string itemID in stage.itemsGiven)
 		{
-			if (string.IsNullOrEmpty(itemID))
-			{
-				continue;
-			}
 			var inst = inv.CreateItem(itemID, stage.itemRarity, 1);
-			if (inst == null)
+			var note = DelusionNote.Instance;
+			if (inst != null)
 			{
-				UnityEngine.Debug.LogWarning($"[DelusionTasks] StoreItem: CreateItem failed for '{itemID}' stage {stage.stageID}");
-				continue;
+				if (note != null)
+				{
+					note.DebugAndConsole("[QUEST] Player has been given a reward: " + inst.ReturnItemName());
+				}
+				inv.StoreItem(inst, ItemPopupMode.ForceNote, 0, true);
 			}
-			inv.StoreItem(inst, ItemPopupMode.PopupIfNew, 0, true);
+			if (itemID == "deedAirship")
+			{
+				UnityEngine.Debug.Log("airship detected");
+				var aus = AirshipUpgradeSystem.Instance;
+				if (aus != null)
+				{
+					aus.needsToWarpAirship = true;
+				}
+			}
 		}
+		isAdding = false;
 	}
 
 	private void ChangeFactions(TaskStage stage)
 	{
+		// Оригинал (batch107): перебор словаря, парсинг ключа в Factions, DelusionRegions.ChangeFactionAllegiance; при ошибке парсинга — LogError.
 		if (stage == null || stage.factionsToChange == null || stage.factionsToChange.Count == 0)
 		{
 			return;
 		}
-		var save = DelusionSave.Instance;
-		if (save == null)
-		{
-			return;
-		}
+		var regions = DelusionRegions.Instance;
 		foreach (var kv in stage.factionsToChange)
 		{
-			string key = "faction_" + kv.Key;
-			int current;
-			save.Facts.GetFact(key, out current);
-			save.Facts.SetFact(key, current + kv.Value);
-			UnityEngine.Debug.Log($"[DelusionTasks] faction '{kv.Key}' {kv.Value:+#;-#;0} -> {current + kv.Value}");
+			Factions faction;
+			if (System.Enum.TryParse(kv.Key, out faction))
+			{
+				if (regions != null)
+				{
+					regions.ChangeFactionAllegiance(faction, kv.Value);
+				}
+			}
+			else
+			{
+				UnityEngine.Debug.LogError("[QUEST] Error: faction '" + kv.Key + "' could not be parsed");
+			}
 		}
 	}
 
 	public bool CheckTask(TaskConditions taskCnd)
 	{
+		// Оригинал (batch107, декомпиляция): порядок проверок — null-task лог, playerTask null -> activeIfTaskNotStarted,
+		// alwaysOffIfCompleted+isComplete -> false, alwaysOnIfActive -> true, inactive-список -> false, active-список -> true,
+		// activeBeforeStage/activeOnAndAfterStage -> true, финал -> activeByDefault.
 		if (taskCnd == null || string.IsNullOrEmpty(taskCnd.taskToCheck))
 		{
-			return taskCnd != null && taskCnd.activeByDefault;
+			UnityEngine.Debug.LogError(gameObject.name + " is checking a task, but has no task entered");
+			if (taskCnd == null)
+			{
+				return false;
+			}
 		}
-		var task = GetPlayerTask(taskCnd.taskToCheck);
-		if (task == null || task.activeStage == null)
+		var playerTask = GetPlayerTask(taskCnd.taskToCheck);
+		if (playerTask == null)
 		{
 			return taskCnd.activeIfTaskNotStarted;
 		}
-		if (task.isComplete && taskCnd.alwaysOffIfCompleted)
+		if (taskCnd.alwaysOffIfCompleted && playerTask.isComplete)
 		{
 			return false;
 		}
-		if (taskCnd.alwaysOnIfActive && !task.isComplete)
+		if (taskCnd.alwaysOnIfActive)
 		{
 			return true;
 		}
-		int stageId = task.activeStage.stageID;
-		if (taskCnd.stagesWhenActive != null && Array.IndexOf(taskCnd.stagesWhenActive, stageId) >= 0)
+		if (playerTask.activeStage != null)
+		{
+			int stageId = playerTask.activeStage.stageID;
+			if (taskCnd.stagesWhenInactive != null && System.Array.IndexOf(taskCnd.stagesWhenInactive, stageId) >= 0)
+			{
+				return false;
+			}
+			if (taskCnd.stagesWhenActive != null && System.Array.IndexOf(taskCnd.stagesWhenActive, stageId) >= 0)
+			{
+				return true;
+			}
+		}
+		if (playerTask.activeStage != null && taskCnd.activeBeforeStage > 0 && playerTask.activeStage.stageID < taskCnd.activeBeforeStage)
 		{
 			return true;
 		}
-		if (taskCnd.stagesWhenInactive != null && Array.IndexOf(taskCnd.stagesWhenInactive, stageId) >= 0)
-		{
-			return false;
-		}
-		if (taskCnd.activeBeforeStage > 0 && stageId < taskCnd.activeBeforeStage)
-		{
-			return true;
-		}
-		if (taskCnd.activeOnAndAfterStage > 0 && stageId >= taskCnd.activeOnAndAfterStage)
+		if (playerTask.activeStage != null && taskCnd.activeOnAndAfterStage > 0 && playerTask.activeStage.stageID >= taskCnd.activeOnAndAfterStage)
 		{
 			return true;
 		}
