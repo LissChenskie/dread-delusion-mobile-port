@@ -76,18 +76,24 @@ public class ArrowCollider : WeaponColliderBase
 
 	private void PlayerDamage(Collider other)
 	{
-		if (weaponOwner != WeaponOwner.Enemy && weaponOwner != WeaponOwner.Explosion)
-		{
-			return;
-		}
-		TryParryArrow();
-		UnityEngine.Debug.Log($"[ArrowCollider] arrow hit player dmg={damage} owner={weaponOwner}");
-		PortBootstrap.DamagePlayer(Mathf.Max(1, damage));
+	if (weaponOwner != WeaponOwner.Enemy && weaponOwner != WeaponOwner.Explosion) return;
+	TryParryArrow();
 	}
 
 	private void TryParryArrow()
 	{
-		// Парирование стрел игроком — в PlayerMove-порту позже.
+	var weapons = DelusionPlayerWeapons.Instance;
+	if (weapons == null) return;
+	if (weapons.TryBlockEnemy(true))
+	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("[PARRY] Success");
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.ParriedEnemy();
+		return;
+	}
+	var ds = DelusionStats.Instance;
+	if (ds != null) ds.TakeDamage(damage, true, true, false);
 	}
 
 	private void ArrowContact(Collider other, bool hitDamageable)
