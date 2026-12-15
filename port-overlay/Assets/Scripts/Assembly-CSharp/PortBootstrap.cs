@@ -686,7 +686,7 @@ public class PortBootstrap : MonoBehaviour
 				continue;
 			}
 			float d = Vector3.Distance(r.bounds.ClosestPoint(pm.transform.position), pm.transform.position);
-			if (d > 120f)
+			if (d > 100f)
 			{
 				// Только рендереры, включённые игрой: выключенные игрой не трогаем и не регистрируем.
 				if (r.enabled)

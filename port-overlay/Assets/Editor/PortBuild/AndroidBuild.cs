@@ -461,11 +461,11 @@ namespace PortBuild
                 {
                     var so = new SerializedObject(pipeAsset);
                     var rp = so.FindProperty("m_RenderScale");
-                    if (rp != null && rp.floatValue > 0.52f)
+                    if (rp != null && rp.floatValue > 0.47f)
                     {
-                        rp.floatValue = 0.5f;
+                        rp.floatValue = 0.45f;
                         so.ApplyModifiedProperties();
-                        Debug.Log("[PortBuild] URP renderScale set to 0.5 (A51 budget, batch18 perf)");
+                        Debug.Log("[PortBuild] URP renderScale set to 0.45 (A51 budget, batch35 perf)");
                     }
                     // AUDIT-024: m_MSAA=0 недопустим (1=None) — значение ассета не трогаем.
                 }
@@ -690,7 +690,7 @@ namespace PortBuild
                 var defIdx = so.FindProperty("m_DefaultRendererIndex");
                 if (defIdx != null) defIdx.intValue = 0;
                 var rs = so.FindProperty("m_RenderScale");
-                if (rs != null) rs.floatValue = 0.5f;
+                if (rs != null) rs.floatValue = 0.45f;
                 so.ApplyModifiedProperties();
                 EditorUtility.SetDirty(pipe);
                 EditorUtility.SetDirty(rendererData);
