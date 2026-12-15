@@ -1,0 +1,712 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+using UnityEngine.Audio;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.PostProcessing;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+
+[Serializable]
+public class DelusionSettings : MonoSingleton<DelusionSettings>
+{
+	[CompilerGenerated]
+	private sealed class _003CWaitForFiveSeconds_003Ed__69 : IEnumerator<object>, IEnumerator, IDisposable
+	{
+		private int _003C_003E1__state;
+
+		private object _003C_003E2__current;
+
+		public DelusionSettings _003C_003E4__this;
+
+		object IEnumerator<object>.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		object IEnumerator.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		[DebuggerHidden]
+		public _003CWaitForFiveSeconds_003Ed__69(int _003C_003E1__state)
+		{
+		}
+
+		[DebuggerHidden]
+		void IDisposable.Dispose()
+		{
+		}
+
+		private bool MoveNext()
+		{
+			return false;
+		}
+
+		bool IEnumerator.MoveNext()
+		{
+			//ILSpy generated this explicit interface implementation from .override directive in MoveNext
+			return this.MoveNext();
+		}
+
+		[DebuggerHidden]
+		void IEnumerator.Reset()
+		{
+		}
+	}
+
+	public GameSettings settings;
+
+	public AudioMixer masterMixer;
+
+	public Volume volumeURP;
+
+	private ColorAdjustments colorAdjustments;
+
+	private UnityEngine.Rendering.Universal.MotionBlur motionBlur;
+
+	private UnityEngine.Rendering.Universal.Bloom bloom;
+
+	private UnityEngine.Rendering.Universal.LensDistortion lensDistortion;
+
+	private UnityEngine.Rendering.Universal.DepthOfField depthOfField;
+
+	public Slider brightnessSlider;
+
+	public Slider sensitivitySlider;
+
+	public Slider fovSlider;
+
+	public Slider musicVolSlider;
+
+	public Slider voiceVolSlider;
+
+	public Slider effectsVolSlider;
+
+	public Slider cameraMotionSlider;
+
+	public Text brightnessNUM;
+
+	public Text sensitivityNUM;
+
+	public Text fovNUM;
+
+	public Text musicVolNUM;
+
+	public Text effectsVolNUM;
+
+	public LocalisedMenuText settingLanguageName;
+
+	public Toggle fullScreenToggle;
+
+	public LocalisedMenuText vSynchTextLabel;
+
+	public Toggle vSynchToggle;
+
+	public Toggle invertYToggle;
+
+	public Toggle wobblyGraphics;
+
+	public Toggle wobblyTextures;
+
+	public Toggle retroResolution;
+
+	private Resolution[] resolutions;
+
+	public Resolution newResolution;
+
+	public Resolution oldResolution;
+
+	public Dropdown resolutionDropdown;
+
+	public GameObject resolutionButtonPrefab;
+
+	public GameObject resButtonParent;
+
+	public ButtonResolution resMenuButton;
+
+	public GameObject languageParent;
+
+	public GameObject screenOptionsParent;
+
+	public GameObject vSynchParent;
+
+	[CompilerGenerated]
+	private Action m_OnSettingsChanged;
+
+	private const string DelusionSettingsKey = "DelusionSettings";
+
+	public const float LookSensitivityMultiplier = 1f;
+
+	// Порт (batch49): рабочие события + PlayerPrefs JSON по ключу "DelusionSettings" (константа базы).
+	// Android: fullscreen/resolution — no-op; vSync, яркость, громкости микшера, FOV — применяем.
+	public event Action OnSettingsChanged
+	{
+		[CompilerGenerated]
+		add { m_OnSettingsChanged += value; }
+		[CompilerGenerated]
+		remove { m_OnSettingsChanged -= value; }
+	}
+
+	public override void Init()
+	{
+		TryGetEffectsSettings();
+		if (settings == null)
+		{
+			settings = new GameSettings();
+		}
+		if (PlayerPrefs.HasKey(DelusionSettingsKey))
+		{
+			LoadSettings();
+		}
+		else
+		{
+			DefaultSettings();
+			SavePlayerPrefsData();
+		}
+		ApplyBrightness();
+		ApplyEffectsVolume();
+		ApplyMusicVolume();
+		ApplyVoiceoverVolume();
+		ApplyFOV();
+		ApplyVsynch();
+		Debug.Log($"[DelusionSettings] Init (port): lang={settings.currentLanguage} fx={settings.effectsVolume:F2} music={settings.musicVolume:F2} voice={settings.voiceoverVolume:F2} bright={settings.brightness:F2} fov={settings.defaultFieldOfView:F0}");
+	}
+
+	private void TryGetEffectsSettings()
+	{
+		if (volumeURP != null && volumeURP.profile != null)
+		{
+			volumeURP.profile.TryGet(out colorAdjustments);
+			volumeURP.profile.TryGet(out motionBlur);
+			volumeURP.profile.TryGet(out bloom);
+			volumeURP.profile.TryGet(out lensDistortion);
+			volumeURP.profile.TryGet(out depthOfField);
+		}
+	}
+
+	public void OnMenuEnabled()
+	{
+		RefreshSettings();
+	}
+
+	private void SetMenuLayout(DelusionGUI.MenuState menuState, bool console)
+	{
+		// Лейаут опций — нативный UI сцены; на Android настройки открываются из Boot-меню как есть.
+	}
+
+	public void SaveSettings()
+	{
+		SavePlayerPrefsData();
+		try
+		{
+			m_OnSettingsChanged?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[DelusionSettings] OnSettingsChanged failed: {ex.Message}");
+		}
+	}
+
+	public void LoadSettings()
+	{
+		GetPlayerPrefsData();
+		if (settings != null)
+		{
+			ApplyBrightness();
+			ApplyEffectsVolume();
+			ApplyMusicVolume();
+			ApplyVoiceoverVolume();
+			ApplyFOV();
+			ApplyVsynch();
+		}
+	}
+
+	public void RefreshSettings()
+	{
+		if (settings == null)
+		{
+			return;
+		}
+		if (brightnessSlider != null) brightnessSlider.value = settings.brightness;
+		if (brightnessNUM != null) brightnessNUM.text = settings.brightness.ToString("0.00");
+		if (sensitivitySlider != null) sensitivitySlider.value = settings.lookSensitivity;
+		if (sensitivityNUM != null) sensitivityNUM.text = settings.lookSensitivity.ToString("0");
+		if (fovSlider != null) fovSlider.value = settings.defaultFieldOfView;
+		if (fovNUM != null) fovNUM.text = settings.defaultFieldOfView.ToString("0");
+		if (musicVolSlider != null) musicVolSlider.value = settings.musicVolume;
+		if (musicVolNUM != null) musicVolNUM.text = Mathf.RoundToInt(settings.musicVolume * 100f) + "%";
+		if (voiceVolSlider != null) voiceVolSlider.value = settings.voiceoverVolume;
+		if (effectsVolSlider != null) effectsVolSlider.value = settings.effectsVolume;
+		if (effectsVolNUM != null) effectsVolNUM.text = Mathf.RoundToInt(settings.effectsVolume * 100f) + "%";
+		if (cameraMotionSlider != null) cameraMotionSlider.value = settings.currentCameraMotion;
+		if (fullScreenToggle != null) fullScreenToggle.isOn = settings.isFullscreen;
+		if (vSynchToggle != null) vSynchToggle.isOn = settings.vSynch;
+		if (invertYToggle != null) invertYToggle.isOn = settings.invertY;
+		if (wobblyGraphics != null) wobblyGraphics.isOn = settings.wobblyGraphics;
+		if (wobblyTextures != null) wobblyTextures.isOn = settings.wobblyTextures;
+		if (retroResolution != null) retroResolution.isOn = settings.retroResolution;
+		UpdateLanguageLabel(settings.currentSettingLanguage);
+	}
+
+	public void DefaultSettings()
+	{
+		if (settings == null)
+		{
+			settings = new GameSettings();
+		}
+		settings.currentSettingLanguage = GameSettings.AUTO_LANGUAGE_INDEX;
+		settings.currentLanguage = SystemLanguageToDelusionLanguage();
+		settings.currentResWidth = Screen.width;
+		settings.currentResHeight = Screen.height;
+		settings.isFullscreen = true;
+		settings.brightness = 1f;
+		settings.targetFrameRate = 30;
+		settings.vSynch = false;
+		settings.lookSensitivity = 1f;
+		settings.invertY = false;
+		settings.defaultFieldOfView = 60f;
+		settings.currentCameraMotion = 0f;
+		settings.musicVolume = 1f;
+		settings.effectsVolume = 1f;
+		settings.voiceoverVolume = 1f;
+		settings.wobblyGraphics = false;
+		settings.wobblyTextures = false;
+		settings.retroResolution = false;
+	}
+
+	private void GetPlayerPrefsData()
+	{
+		string json = ReadSettingsData();
+		if (string.IsNullOrEmpty(json))
+		{
+			DefaultSettings();
+			return;
+		}
+		try
+		{
+			var loaded = JsonUtility.FromJson<GameSettings>(json);
+			if (loaded != null)
+			{
+				settings = loaded;
+			}
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[DelusionSettings] LoadSettings (port) failed, using defaults: {ex.Message}");
+			DefaultSettings();
+		}
+	}
+
+	private string ReadSettingsData()
+	{
+		return PlayerPrefs.GetString(DelusionSettingsKey, null);
+	}
+
+	private void SavePlayerPrefsData()
+	{
+		if (settings == null)
+		{
+			return;
+		}
+		PlayerPrefs.SetString(DelusionSettingsKey, JsonUtility.ToJson(settings));
+		PlayerPrefs.Save();
+	}
+
+	private int ReturnLanguagesAmt()
+	{
+		return Enum.GetValues(typeof(DelusionLanguage)).Length;
+	}
+
+	public void SetLanguageAutomatic()
+	{
+		if (settings == null) settings = new GameSettings();
+		settings.currentSettingLanguage = GameSettings.AUTO_LANGUAGE_INDEX;
+		HandleLanguageIndex(GameSettings.AUTO_LANGUAGE_INDEX);
+		SaveSettings();
+	}
+
+	public void ChangeLanguageRight()
+	{
+		if (settings == null) settings = new GameSettings();
+		int amt = ReturnLanguagesAmt();
+		int next = settings.currentSettingLanguage + 1;
+		if (next >= amt) next = 0;
+		HandleLanguageIndex(next);
+		SaveSettings();
+	}
+
+	public void ChangeLanguageLeft()
+	{
+		if (settings == null) settings = new GameSettings();
+		int amt = ReturnLanguagesAmt();
+		int next = settings.currentSettingLanguage - 1;
+		if (next < 0) next = amt - 1;
+		HandleLanguageIndex(next);
+		SaveSettings();
+	}
+
+	private void HandleLanguageIndex(int langIndex)
+	{
+		if (settings == null) settings = new GameSettings();
+		settings.currentSettingLanguage = langIndex;
+		settings.currentLanguage = langIndex == GameSettings.AUTO_LANGUAGE_INDEX
+			? SystemLanguageToDelusionLanguage()
+			: (DelusionLanguage)Mathf.Clamp(langIndex, 0, ReturnLanguagesAmt() - 1);
+		UpdateLanguageLabel(langIndex);
+		Debug.Log($"[DelusionSettings] language index={langIndex} -> {settings.currentLanguage} (localization switch pending, EN texts in port)");
+	}
+
+	private void UpdateLanguageLabel(int langIndex)
+	{
+		// LocalisedMenuText тянет текст по ключу из DelusionTextFiles — пока только лог выбора.
+		Debug.Log($"[DelusionSettings] UpdateLanguageLabel index={langIndex}");
+	}
+
+	private DelusionLanguage SystemLanguageToDelusionLanguage()
+	{
+		switch (Application.systemLanguage)
+		{
+			case SystemLanguage.French: return DelusionLanguage.French;
+			case SystemLanguage.German: return DelusionLanguage.German;
+			case SystemLanguage.Spanish: return DelusionLanguage.Spanish;
+			default: return DelusionLanguage.English;
+		}
+	}
+
+	private void CheckFullscreen()
+	{
+		// Android: fullscreen всегда (immersive), переключать нечего.
+		if (settings != null)
+		{
+			settings.isFullscreen = true;
+		}
+	}
+
+	public void FillResolutionPanel()
+	{
+		// Android: фиксированное разрешение устройства — панель разрешений пуста.
+		Debug.Log("[DelusionSettings] FillResolutionPanel (port): skipped on Android");
+	}
+
+	private bool CheckResolutionIsValid()
+	{
+		return newResolution.width > 0 && newResolution.height > 0;
+	}
+
+	private void ResolutionStartup()
+	{
+		// Нет смены разрешения на Android.
+	}
+
+	private void ResolutionStartupConsole()
+	{
+	}
+
+	private Resolution FindResolution(int width, int height)
+	{
+		foreach (var res in Screen.resolutions)
+		{
+			if (res.width == width && res.height == height)
+			{
+				return res;
+			}
+		}
+		return Screen.currentResolution;
+	}
+
+	public void SetResolution(Resolution newRes)
+	{
+		newResolution = newRes;
+		Debug.Log("[DelusionSettings] SetResolution (port): skipped on Android");
+	}
+
+	private void SetResolutionInstant(Resolution newRes)
+	{
+	}
+
+	[IteratorStateMachine(typeof(_003CWaitForFiveSeconds_003Ed__69))]
+	private IEnumerator WaitForFiveSeconds()
+	{
+		return null;
+	}
+
+	private void TimerFinished()
+	{
+		Debug.Log("[DelusionSettings] TimerFinished (port): resolution revert timer pending");
+	}
+
+	public void RevertResolution()
+	{
+		Debug.Log("[DelusionSettings] RevertResolution (port): skipped on Android");
+	}
+
+	public void KeepResolution()
+	{
+		Debug.Log("[DelusionSettings] KeepResolution (port): skipped on Android");
+	}
+
+	public void ToggleFullscreen()
+	{
+		CheckFullscreen();
+		SaveSettings();
+	}
+
+	private void ApplyFullscreen()
+	{
+		CheckFullscreen();
+	}
+
+	public void ToggleVSynch()
+	{
+		if (settings == null) settings = new GameSettings();
+		settings.vSynch = !settings.vSynch;
+		ApplyVsynch();
+		SaveSettings();
+	}
+
+	private void ApplyVsynch()
+	{
+		if (settings == null)
+		{
+			return;
+		}
+		QualitySettings.vSyncCount = settings.vSynch ? 1 : 0;
+		Application.targetFrameRate = settings.vSynch ? -1 : (settings.targetFrameRate > 0 ? settings.targetFrameRate : 30);
+	}
+
+	public void ToggleInvertY()
+	{
+		if (settings == null) settings = new GameSettings();
+		settings.invertY = !settings.invertY;
+		ApplyInvertY();
+		SaveSettings();
+	}
+
+	private void ApplyInvertY()
+	{
+		// Инверсия Y применяется в PlayerLook при порте инпута (поле invertY читает DelusionInput-мост).
+		var look = FindObjectOfType<PlayerLook>();
+		Debug.Log($"[DelusionSettings] ApplyInvertY={(settings != null && settings.invertY)} lookFound={look != null}");
+	}
+
+	public void SetBrightness()
+	{
+		if (settings == null) settings = new GameSettings();
+		if (brightnessSlider != null)
+		{
+			settings.brightness = brightnessSlider.value;
+		}
+		ApplyBrightness();
+		SaveSettings();
+	}
+
+	public void ApplyBrightness()
+	{
+		if (settings == null)
+		{
+			return;
+		}
+		TryGetEffectsSettings();
+		if (colorAdjustments != null)
+		{
+			// brightness 1 = нейтрально; диапазон примерно 0..2.
+			colorAdjustments.postExposure.value = settings.brightness - 1f;
+		}
+	}
+
+	public void SetMouseSensitivity()
+	{
+		if (settings == null) settings = new GameSettings();
+		if (sensitivitySlider != null)
+		{
+			settings.lookSensitivity = sensitivitySlider.value;
+		}
+		ApplyMouseSensitivity();
+		SaveSettings();
+	}
+
+	public void ApplyMouseSensitivity()
+	{
+		// PlayerLook (batch23) использует сериализованную скорость тача; множитель применит мост инпута.
+		Debug.Log($"[DelusionSettings] lookSensitivity={settings?.lookSensitivity ?? 1f}");
+	}
+
+	public void SetCameraMotion()
+	{
+		if (settings == null) settings = new GameSettings();
+		if (cameraMotionSlider != null)
+		{
+			settings.currentCameraMotion = cameraMotionSlider.value;
+		}
+		ApplyCameraMotion();
+		SaveSettings();
+	}
+
+	public void ApplyCameraMotion()
+	{
+		// Качка камеры (head bob) — в PlayerLook; настройка сохраняется.
+	}
+
+	public void SetEffectsVolume()
+	{
+		if (settings == null) settings = new GameSettings();
+		if (effectsVolSlider != null)
+		{
+			settings.effectsVolume = effectsVolSlider.value;
+		}
+		ApplyEffectsVolume();
+		SaveSettings();
+	}
+
+	private void ApplyEffectsVolume()
+	{
+		if (settings == null)
+		{
+			return;
+		}
+		if (masterMixer != null)
+		{
+			masterMixer.SetFloat("EffectsVolume", Mathf.Log10(Mathf.Max(0.0001f, settings.effectsVolume)) * 20f);
+		}
+	}
+
+	public void SetMusicVolume()
+	{
+		if (settings == null) settings = new GameSettings();
+		if (musicVolSlider != null)
+		{
+			settings.musicVolume = musicVolSlider.value;
+		}
+		ApplyMusicVolume();
+		SaveSettings();
+	}
+
+	private void ApplyMusicVolume()
+	{
+		if (settings == null)
+		{
+			return;
+		}
+		if (masterMixer != null)
+		{
+			masterMixer.SetFloat("MusicVolume", Mathf.Log10(Mathf.Max(0.0001f, settings.musicVolume)) * 20f);
+		}
+	}
+
+	public void SetVoiceoverVolume()
+	{
+		if (settings == null) settings = new GameSettings();
+		if (voiceVolSlider != null)
+		{
+			settings.voiceoverVolume = voiceVolSlider.value;
+		}
+		ApplyVoiceoverVolume();
+		SaveSettings();
+	}
+
+	private void ApplyVoiceoverVolume()
+	{
+		if (settings == null)
+		{
+			return;
+		}
+		if (masterMixer != null)
+		{
+			masterMixer.SetFloat("VoiceoverVolume", Mathf.Log10(Mathf.Max(0.0001f, settings.voiceoverVolume)) * 20f);
+		}
+	}
+
+	public void SetFOV()
+	{
+		if (settings == null) settings = new GameSettings();
+		if (fovSlider != null)
+		{
+			settings.defaultFieldOfView = fovSlider.value;
+		}
+		ApplyFOV();
+		SaveSettings();
+	}
+
+	private void ApplyFOV()
+	{
+		if (settings == null || settings.defaultFieldOfView <= 0f)
+		{
+			return;
+		}
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+		{
+			dm.SetPlayerFOV(settings.defaultFieldOfView);
+		}
+	}
+
+	public void SetWobblyGraphics()
+	{
+		if (settings == null) settings = new GameSettings();
+		settings.wobblyGraphics = wobblyGraphics != null ? wobblyGraphics.isOn : !settings.wobblyGraphics;
+		ApplyWobblyGraphics();
+		SaveSettings();
+	}
+
+	private void ApplyWobblyGraphics()
+	{
+		// PSX-шейдеры порта (batch17-21) wobble/snap отключены по запросу владельца; настройка сохраняется.
+		Debug.Log($"[DelusionSettings] wobblyGraphics={settings != null && settings.wobblyGraphics} (kept off in PortPSX)");
+	}
+
+	public void SetWobblyTextures()
+	{
+		if (settings == null) settings = new GameSettings();
+		settings.wobblyTextures = wobblyTextures != null ? wobblyTextures.isOn : !settings.wobblyTextures;
+		ApplyWobblyTextures();
+		SaveSettings();
+	}
+
+	private void ApplyWobblyTextures()
+	{
+		Debug.Log($"[DelusionSettings] wobblyTextures={settings != null && settings.wobblyTextures} (kept off in PortPSX)");
+	}
+
+	public void SetRetroResolution()
+	{
+		if (settings == null) settings = new GameSettings();
+		settings.retroResolution = retroResolution != null ? retroResolution.isOn : !settings.retroResolution;
+		ApplyRetroResolution();
+		SaveSettings();
+	}
+
+	private void ApplyRetroResolution()
+	{
+		// Ретро-разрешение рендера — через URP renderScale (AndroidBuild ставит 0.45); настройка сохраняется.
+		Debug.Log($"[DelusionSettings] retroResolution={settings != null && settings.retroResolution}");
+	}
+
+	public void DrunkFilters(int amount)
+	{
+		// Фильтры опьянения (LensDistortion/ColorAdjustments) — отдельный этап эффектов.
+		Debug.Log($"[DelusionSettings] DrunkFilters amount={amount} (pending)");
+	}
+
+	public void ColorFilter_Enable(UnityEngine.Rendering.PostProcessing.ColorParameter newColor)
+	{
+		TryGetEffectsSettings();
+		if (colorAdjustments != null && newColor != null)
+		{
+			colorAdjustments.colorFilter.value = newColor.value;
+			colorAdjustments.colorFilter.overrideState = true;
+		}
+	}
+}
