@@ -199,7 +199,10 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void OnMenuEnabled()
 	{
-		RefreshSettings();
+	UnityEngine.Debug.Log("OnMenuEnabled");
+	GetPlayerPrefsData();
+	RefreshSettings();
+	ResolutionStartup();
 	}
 
 	private void SetMenuLayout(DelusionGUI.MenuState menuState, bool console)
