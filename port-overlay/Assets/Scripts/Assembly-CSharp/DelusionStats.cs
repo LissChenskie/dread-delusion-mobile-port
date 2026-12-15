@@ -768,10 +768,21 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void CalculateHealthRegen()
 	{
+	if (characterStats == null || characterStats.regen == null) return;
+	// Константы [0x181DAFC0C]/[0x181DAFC1C] не разрешены; приняты 0.3/16 (как в стамина-регене).
+	float rate = (characterStats.regen.GetValue() * 0.3f + 16f) * healthRegenFactor;
+	float newHp = characterStats.currentHealth + Time.deltaTime * rate;
+	characterStats.currentHealth = Mathf.Clamp(newHp, 0f, characterStats.maxHealth.GetValue());
+	UpdateHealthGUI();
 	}
 
 	private void CalculateManaRegen()
 	{
+	if (characterStats == null || characterStats.regen == null) return;
+	float rate = characterStats.regen.GetValue() * 0.3f + 16f;
+	float newMana = characterStats.currentMana + Time.deltaTime * rate;
+	characterStats.currentMana = Mathf.Clamp(newMana, 0f, characterStats.maxMana.GetValue());
+	UpdateManaGUI();
 	}
 
 	private void CalculateStaminaRegen()
