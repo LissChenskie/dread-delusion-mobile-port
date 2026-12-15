@@ -1531,6 +1531,8 @@ public class EnemyController : Agent
 	public override void SetGraph(AINodeGraph graph)
 	{
 		// Оригинал (batch109): Exit старого инстанса -> graph=arg -> graphInstance=Instantiate(graph) -> agent=this -> Initialize().
+		// Порт (batch117): AssetRipper разрезал ноды графа на внешние ассеты, поэтому одного Instantiate(graph) недостаточно —
+		// ноды останутся общими и их graph будет указывать на исходный ассет (agent=null). Глубоко клонируем ноды и переподключаем порты.
 		if (graphInstance != null)
 		{
 			graphInstance.Exit();
@@ -1544,6 +1546,56 @@ public class EnemyController : Agent
 		if (graphInstance == null)
 		{
 			return;
+		}
+		if (graphInstance.nodes != null && graphInstance.nodes.Count > 0)
+		{
+			var clones = new Dictionary<XNode.Node, XNode.Node>();
+			foreach (var node in graphInstance.nodes)
+			{
+				if (node != null && !clones.ContainsKey(node))
+				{
+					clones[node] = Instantiate(node);
+				}
+			}
+			foreach (var kv in clones)
+			{
+				var cloneNode = kv.Value;
+				cloneNode.graph = graphInstance;
+				foreach (var port in cloneNode.Ports)
+				{
+					var oldConns = port.GetConnections();
+					if (oldConns == null)
+					{
+						continue;
+					}
+					foreach (var oldPort in oldConns)
+					{
+						var oldNode = oldPort != null ? oldPort.node : null;
+						XNode.Node newNode;
+						if (oldNode == null || !clones.TryGetValue(oldNode, out newNode))
+						{
+							continue;
+						}
+						var newPort = oldPort.IsOutput ? newNode.GetOutputPort(oldPort.fieldName) : newNode.GetInputPort(oldPort.fieldName);
+						if (newPort == null)
+						{
+							continue;
+						}
+						port.Disconnect(oldPort);
+						port.Connect(newPort);
+					}
+				}
+			}
+			var newNodes = new List<XNode.Node>();
+			foreach (var node in graphInstance.nodes)
+			{
+				XNode.Node cloned;
+				if (node != null && clones.TryGetValue(node, out cloned))
+				{
+					newNodes.Add(cloned);
+				}
+			}
+			graphInstance.nodes = newNodes;
 		}
 		graphInstance.agent = this;
 		graphInstance.Initialize();
