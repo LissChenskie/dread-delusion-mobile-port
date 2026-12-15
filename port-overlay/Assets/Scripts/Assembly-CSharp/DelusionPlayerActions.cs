@@ -2644,14 +2644,31 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	public void AcademyPortalTeleport(AcademyPortalType portal)
 	{
-		// Порталы академии — отдельная система; фиксируем факт выбора.
+		// Batch82: телепорт к спавну активного транзитного портала академии.
 		var save = DelusionSave.Instance;
 		if (save != null && save.Facts != null)
 		{
 			save.Facts.SetFact("AcademyPortal_" + portal, true);
 			save.TriggerFactEvent();
 		}
-		UnityEngine.Debug.Log($"[DelusionPlayerActions] AcademyPortalTeleport {portal} (portal travel pending)");
+		TransitAcademyPortal found = null;
+		foreach (var candidate in FindObjectsOfType<TransitAcademyPortal>())
+		{
+			if (candidate != null && candidate.academyPortalType == portal && candidate.ReturnSpawnPoint() != null)
+			{
+				found = candidate;
+				break;
+			}
+		}
+		if (found != null)
+		{
+			PlayerTransitTeleport(found.ReturnSpawnPoint(), true, false);
+			UnityEngine.Debug.Log($"[DelusionPlayerActions] AcademyPortalTeleport {portal} -> '{found.name}'");
+		}
+		else
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionPlayerActions] AcademyPortalTeleport {portal}: no active portal in scene");
+		}
 	}
 
 	private void RepositionPlayerToCrystal(bool atAirship = false)
