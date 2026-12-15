@@ -105,11 +105,19 @@ public class Gatebridge : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return null;
+	if (!useFact && saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
+	if (useFact) return;
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive())
+	{
+		bridgeAnim.Play("instant");
+		blockingCLIP.SetActive(false);
+	}
 	}
 	private void OnFactRefresh()
 	{

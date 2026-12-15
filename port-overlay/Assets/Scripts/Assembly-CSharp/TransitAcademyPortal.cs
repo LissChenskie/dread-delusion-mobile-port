@@ -190,10 +190,16 @@ public class TransitAcademyPortal : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return null;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	var mgr = DelusionManager.Instance;
+	if (mgr != null && mgr.debugMode) UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive()) portalAnim.Play("portal_closedIdle");
+	SetActiveObjects();
 	}
 }
