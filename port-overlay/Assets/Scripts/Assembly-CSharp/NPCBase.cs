@@ -684,22 +684,48 @@ public class NPCBase : MonoBehaviour
 
 	public void StartCutscene(string cutsceneID)
 	{
-		UnityEngine.Debug.Log($"[NPCBase] StartCutscene '{cutsceneID}' (cinematics port pending)");
+		// Batch69: мировая катсцена по id.
+		var cinematics = DelusionCinematics.Instance;
+		if (cinematics != null)
+		{
+			cinematics.StartWorldCutscene(cutsceneID);
+		}
+		else
+		{
+			UnityEngine.Debug.LogWarning($"[NPCBase] StartCutscene '{cutsceneID}': no DelusionCinematics in scene");
+		}
 	}
 
 	public void StartCinematic(string dialogueID)
 	{
-		UnityEngine.Debug.Log($"[NPCBase] StartCinematic '{dialogueID}' (cinematics port pending, x104 in assets)");
+		// Batch69: диалоговая катсцена (x104 в ассетах).
+		var cinematics = DelusionCinematics.Instance;
+		if (cinematics != null)
+		{
+			cinematics.StartDialogueCinematic(dialogueID);
+		}
+		else
+		{
+			UnityEngine.Debug.LogWarning($"[NPCBase] StartCinematic '{dialogueID}': no DelusionCinematics in scene");
+		}
 	}
 
 	public void ContinueCinematic(string dialogueID)
 	{
-		UnityEngine.Debug.Log($"[NPCBase] ContinueCinematic '{dialogueID}' (cinematics port pending)");
+		var cinematics = DelusionCinematics.Instance;
+		if (cinematics != null)
+		{
+			cinematics.ContinueDialogueCinematic(dialogueID);
+		}
 	}
 
 	public void EndCinematic()
 	{
-		UnityEngine.Debug.Log("[NPCBase] EndCinematic (cinematics port pending)");
+		var cinematics = DelusionCinematics.Instance;
+		if (cinematics != null)
+		{
+			cinematics.TrySkipCinematic();
+		}
 	}
 
 	public void Achievement(string achievement)
