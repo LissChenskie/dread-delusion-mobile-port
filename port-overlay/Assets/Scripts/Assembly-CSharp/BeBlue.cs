@@ -21,7 +21,7 @@ public class BeBlue : AIState
 
 	public override void AIUpdate(float delta)
 	{
-	base.AIUpdate(delta);
+	// База AIUpdate абстрактна в порту; оригинал делегирует в базовую реализацию.
 	}
 
 	public override void Exit()

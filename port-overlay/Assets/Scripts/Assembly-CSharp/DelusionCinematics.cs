@@ -692,7 +692,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 	var dm = DelusionManager.Instance;
 	if (dm != null) dm.UpdateState((DelusionManager.GameState)9);
 	var actions = DelusionPlayerActions.Instance;
-	if (actions != null) actions.playerState = PlayerState.ScreenFade;
+	if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.ScreenFade;
 	var gui = DelusionGUI.Instance;
 	if (gui != null && gui.fadeCanvasScript != null)
 	{
