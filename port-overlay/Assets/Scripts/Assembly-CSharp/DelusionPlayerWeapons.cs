@@ -1236,24 +1236,17 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	public bool CheckEnemyInView(GameObject enemy)
 	{
-		var cam = PortBootstrap.PlayerCam;
-		if (cam == null || enemy == null)
-		{
-			return false;
+		var dm = DelusionManager.Instance;
+		var playerGo = dm != null ? dm.GetPlayer(false) : null;
+		var raycast = playerGo != null ? playerGo.GetComponent<PlayerRaycast>() : null;
+		if (raycast == null) return false;
+		bool inView = raycast.EnemyInView(enemy);
+		if (!inView)
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.ConsoleLine("[BLOCK] Failed, out of range");
 		}
-		Vector3 toEnemy = enemy.transform.position - cam.transform.position;
-		float dist = toEnemy.magnitude;
-		if (dist > 8f)
-		{
-			return false;
-		}
-		if (dist > 0.01f && Vector3.Angle(cam.transform.forward, toEnemy.normalized) > 70f)
-		{
-			return false;
-		}
-		RaycastHit hit;
-		return !Physics.Raycast(cam.transform.position, toEnemy.normalized, out hit, dist, ~0, QueryTriggerInteraction.Ignore)
-			|| hit.collider.gameObject == enemy || hit.collider.transform.IsChildOf(enemy.transform);
+		return raycast.EnemyInView(enemy);
 	}
 
 	private void BlockUpdateEverySecond()
