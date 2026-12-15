@@ -601,7 +601,13 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 	[IteratorStateMachine(typeof(_003CDelayedPageCheck_003Ed__63))]
 	private IEnumerator DelayedPageCheck()
 	{
-		return null;
+	yield return null;
+	var txt = (int)currentBookState == 3 ? page2_Text : page1_Text;
+	if (txt == null) yield break;
+	txt.ForceMeshUpdate();
+	currentPagesTotal = txt.textInfo.pageCount;
+	UnityEngine.Debug.Log("currentPagesTotal = pageX_Text.textInfo.pageCount = " + currentPagesTotal);
+	CalculateBookButtons();
 	}
 
 	private void SetSingleLayout()
@@ -878,7 +884,13 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private IEnumerator QuickCharLogic()
 	{
-		return null;
+	yield return null;
+	var ds = DelusionStats.Instance;
+	if (ds != null)
+	{
+		ds.ApplyCharCreationDelusions();
+		ds.RefreshStoryModifiers();
+	}
 	}
 
 	private void FillCreationButton(ButtonCharCreation btn, CharStoryStage stage, CharBackstoryStat stat)
