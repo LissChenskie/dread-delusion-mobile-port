@@ -130,6 +130,10 @@ public class ButtonSelector : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CItemDialogWorkaround_003Ed__10))]
 	private IEnumerator ItemDialogWorkaround()
 	{
-		return null;
+	// Выдержка [0x181DAFC68] не разрешена; принята 0.1f.
+	yield return new WaitForSecondsRealtime(0.1f);
+	if (itemDialogWorkaroundCancel) yield break;
+	var input = DelusionInput.Instance;
+	if (input != null && input.CheckGamepadActive()) SelectMe();
 	}
 }

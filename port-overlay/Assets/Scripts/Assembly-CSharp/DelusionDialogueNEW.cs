@@ -91,7 +91,9 @@ public class DelusionDialogueNEW : MonoSingleton<DelusionDialogueNEW>
 	[IteratorStateMachine(typeof(_003CDelayedDeactivateGUI_003Ed__7))]
 	private IEnumerator DelayedDeactivateGUI()
 	{
-		return null;
+	yield return null;
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.DeactivateGUI();
 	}
 
 	public void ActivateDialogueTree(DialogueTree tree, string SpeakerTagOverride)
