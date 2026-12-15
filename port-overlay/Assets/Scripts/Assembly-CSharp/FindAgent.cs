@@ -85,275 +85,314 @@ public class FindAgent : AITransition
 
 	private bool EvaluateFilter(Criterion c, FilterChoice choice, Agent agent)
 	{
-		if (agent == null || choice == FilterChoice.Any)
-				{
-					return true;
-				}
-				float v = EvaluateCriterion(c, agent);
-				return choice == FilterChoice.Above ? v > comparisonValue : v < comparisonValue;
+		// Оригинал (batch111): Any -> true; Above -> EvaluateCriterion >= comparisonValue; Below -> false (бинарное поведение оригинала).
+		if (choice == FilterChoice.Any)
+		{
+			return true;
+		}
+		float v = EvaluateCriterion(c, agent);
+		if (choice == FilterChoice.Above)
+		{
+			return v >= comparisonValue;
+		}
+		return false;
 	}
 
 	private float EvaluateCriterion(Criterion c, Agent agent)
 	{
-		if (agent == null)
+		// Оригинал (batch111): Distance -> sqrMagnitude до агента; HP -> GetHPFraction; MP -> 0; Buffed -> IsBuffed?1:0;
+		// Aggression -> BonusAggression + known.aggression (нет записи -> 0); Random -> 0.
+		switch (c)
+		{
+			case Criterion.Distance:
+			{
+				var self = Agent();
+				if (self == null || agent == null)
 				{
 					return 0f;
 				}
+				return (self.transform.position - agent.transform.position).sqrMagnitude;
+			}
+			case Criterion.HP:
+				return agent != null ? agent.GetHPFraction() : 0f;
+			case Criterion.Buffed:
+				return agent != null && agent.IsBuffed() ? 1f : 0f;
+			case Criterion.Aggression:
+			{
 				var self = Agent();
-				switch (c)
+				if (self == null || agent == null)
 				{
-					case Criterion.Distance:
-						return self != null ? Vector3.Distance(self.transform.position, agent.transform.position) : 0f;
-					case Criterion.HP:
-						return agent.GetHPFraction();
-					case Criterion.MP:
-						return agent.GetStaminaFraction();
-					case Criterion.Buffed:
-						return agent.IsBuffed() ? 1f : 0f;
-					case Criterion.Aggression:
-						try
-						{
-							var known = self != null ? self.GetKnownAgents() : null;
-							if (known != null && known.TryGetValue(agent, out var knownData))
-							{
-								return knownData.aggression;
-							}
-						}
-						catch (System.Exception)
-						{
-						}
-						return 0f;
-					case Criterion.Random:
-						return Random.value;
-					default:
-						return 0f;
+					return 0f;
 				}
+				var known = self.GetKnownAgents();
+				KnownAgentData data;
+				if (known == null || !known.TryGetValue(agent, out data))
+				{
+					return 0f;
+				}
+				return agent.BonusAggression() + data.aggression;
+			}
+			default:
+				return 0f;
+		}
 	}
 
 	public static bool MatchDisposition(Agent a, Agent b, Disposition disposition)
 	{
-		if (a == null || b == null)
+		// Оригинал (batch111): Any->true; Enemy->!a.IsFriendly(b); Friendly->a.IsFriendly(b); FriendlyPlayer->a.IsFriendly(b) && b is PlayerAgent.
+		switch (disposition)
+		{
+			case Disposition.Enemy:
+				return !a.IsFriendly(b);
+			case Disposition.Friendly:
+				return a.IsFriendly(b);
+			case Disposition.FriendlyPlayer:
+				if (!a.IsFriendly(b))
 				{
 					return false;
 				}
-				switch (disposition)
-				{
-					case Disposition.Enemy:
-						return !a.IsFriendly(b);
-					case Disposition.Friendly:
-						return a.IsFriendly(b);
-					case Disposition.FriendlyPlayer:
-						return b.GetComponent<PlayerMove>() != null;
-					default:
-						return true;
-				}
+				return (UnityEngine.Object)(b as PlayerAgent) != null;
+			default:
+				return true;
+		}
 	}
 
 	private bool CheckRadius(Agent other, bool known = false)
 	{
+		// Оригинал (batch111): Ignore -> true; ApplyToAll -> проверка всегда; ApplyToKnown только для known; ApplyToSeen только для !known; дистанция < radius.
+		if (radiusCheck == RadiusCheck.Ignore)
+		{
+			return true;
+		}
+		bool apply = radiusCheck == RadiusCheck.ApplyToAll || (known && radiusCheck == RadiusCheck.ApplyToKnown) || (!known && radiusCheck == RadiusCheck.ApplyToSeen);
+		if (!apply)
+		{
+			return true;
+		}
 		var self = Agent();
-				if (self == null || other == null || radiusCheck == RadiusCheck.Ignore)
-				{
-					return true;
-				}
-				if (known && radiusCheck == RadiusCheck.ApplyToSeen)
-				{
-					return true;
-				}
-				float dist = Vector3.Distance(self.transform.position, other.transform.position);
-				return dist <= radius;
+		if (self == null || other == null)
+		{
+			return false;
+		}
+		return Vector3.Distance(self.transform.position, other.transform.position) < radius;
 	}
 
 	private Agent ProcessAgents(int n)
 	{
-		var self = Agent();
-				if (self == null || agents == null)
+		// Оригинал (batch111): detected-цикл по agents[0..n) с EvaluateAgent(ref bestValue=+inf); при null best и includeKnownAgents — цикл по known с проверкой indirectionLimit; затем includeSelf-блок.
+		float bestValue = float.PositiveInfinity;
+		Agent best = null;
+		if (debugInfo == null)
+		{
+			debugInfo = new StringBuilder();
+		}
+		for (int i = 0; i < n; i++)
+		{
+			if (agents == null || i >= agents.Length)
+			{
+				break;
+			}
+			var go = agents[i];
+			if (go == null)
+			{
+				continue;
+			}
+			var candidate = go.GetComponent<Agent>();
+			if (candidate == null)
+			{
+				continue;
+			}
+			debugInfo.Append("(detected) " + candidate.gameObject.name);
+			if (EvaluateAgent(ref bestValue, candidate, false))
+			{
+				best = candidate;
+				debugInfo.Append(" [OK]\n");
+			}
+			else
+			{
+				debugInfo.Append(" [X]\n");
+			}
+		}
+		if (best == null && includeKnownAgents)
+		{
+			bestValue = float.PositiveInfinity;
+			var self = Agent();
+			var known = self != null ? self.GetKnownAgents() : null;
+			if (known != null)
+			{
+				foreach (var kv in known)
 				{
-					return null;
-				}
-				if (processed == null)
-				{
-					processed = new HashSet<Agent>();
-				}
-				processed.Clear();
-				Agent best = null;
-				float bestValue = 0f;
-				bool haveBest = false;
-				for (int i = 0; i < n && i < agents.Length; i++)
-				{
-					var go = agents[i];
-					if (go == null)
+					var other = kv.Key;
+					if (other == null)
 					{
 						continue;
 					}
-					var candidate = go.GetComponent<Agent>();
-					if (candidate == null)
+					debugInfo.Append(string.Format("(known:{0}) {1} {2:0.00}s", kv.Value.indirectionLevel, other.gameObject.name, kv.Value.remainingTime));
+					if (kv.Value.indirectionLevel > indirectionLimit)
 					{
+						debugInfo.Append(" [X]\n");
 						continue;
 					}
-					float value = 0f;
-					if (!EvaluateAgent(ref value, candidate, false))
+					if (EvaluateAgent(ref bestValue, other, true))
 					{
-						continue;
+						best = other;
+						debugInfo.Append(" [OK]\n");
 					}
-					if (!haveBest)
+					else
 					{
-						best = candidate;
-						bestValue = value;
-						haveBest = true;
-						continue;
-					}
-					switch (choice)
-					{
-						case Choice.Lowest:
-						case Choice.Below:
-							if (value < bestValue) { best = candidate; bestValue = value; }
-							break;
-						case Choice.Highest:
-						case Choice.Above:
-							if (value > bestValue) { best = candidate; bestValue = value; }
-							break;
-						default:
-							best = candidate;
-							break;
+						debugInfo.Append(" [X]\n");
 					}
 				}
-				if (includeKnownAgents)
-				{
-					try
-					{
-						var known = self.GetKnownAgents();
-						if (known != null)
-						{
-							foreach (var entry in known)
-							{
-								var candidate = entry.Key;
-								if (candidate == null)
-								{
-									continue;
-								}
-								float value = 0f;
-								if (!EvaluateAgent(ref value, candidate, true))
-								{
-									continue;
-								}
-								bool take = !haveBest
-									|| (choice == Choice.Lowest && value < bestValue)
-									|| (choice == Choice.Highest && value > bestValue);
-								if (take)
-								{
-									best = candidate;
-									bestValue = value;
-									haveBest = true;
-								}
-							}
-						}
-					}
-					catch (System.Exception)
-					{
-					}
-				}
-				return best;
+			}
+		}
+		if (includeSelf)
+		{
+			var self = Agent();
+			if (self != null && EvaluateAgent(ref bestValue, self, false))
+			{
+				best = self;
+				debugInfo.Append("[SELF] [OK]\n");
+			}
+		}
+		return best;
 	}
 
 	public override string DebugInfo()
 	{
-		if (debugInfo != null && debugInfo.Length > 0)
-				{
-					return debugInfo.ToString();
-				}
-				return $"FindAgent radius={radius} disposition={disposition} criterion={criterion}/{choice}";
+		// Оригинал (batch111): return debugInfo.ToString().
+		return debugInfo != null ? debugInfo.ToString() : "";
 	}
 
 	private bool EvaluateAgent(ref float value, Agent agent, bool known)
 	{
+		// Оригинал (batch111): null/self/MatchDisposition/IsActive гарды; inline radius-check; LOS; inline-фильтр по criterion (Above -> >= comparisonValue, Below -> false);
+		// выбор по choice: Lowest/Highest обновляют value при улучшении; Below -> newVal < comparisonValue (без обновления); Above -> newVal > comparisonValue (с обновлением).
+		if (agent == null)
+		{
+			return false;
+		}
 		var self = Agent();
-				if (self == null || agent == null)
+		if (self == null)
+		{
+			return false;
+		}
+		if ((UnityEngine.Object)agent == (UnityEngine.Object)self)
+		{
+			return false;
+		}
+		if (!MatchDisposition(self, agent, disposition))
+		{
+			return false;
+		}
+		if (!agent.IsActive())
+		{
+			return false;
+		}
+		if (radiusCheck != RadiusCheck.Ignore)
+		{
+			bool apply = radiusCheck == RadiusCheck.ApplyToAll || (known && radiusCheck == RadiusCheck.ApplyToKnown) || (!known && radiusCheck == RadiusCheck.ApplyToSeen);
+			if (apply)
+			{
+				float dist = Vector3.Distance(self.transform.position, agent.transform.position);
+				if (!(radius > dist))
 				{
 					return false;
 				}
-				if (processed != null && processed.Contains(agent))
+			}
+		}
+		if (requireLineOfSight && !self.CheckLineOfSight(agent.gameObject))
+		{
+			return false;
+		}
+		if (filterChoice != FilterChoice.Any)
+		{
+			float fv = EvaluateCriterion(criterion, agent);
+			if (filterChoice == FilterChoice.Above)
+			{
+				if (fv < comparisonValue)
 				{
 					return false;
 				}
-				if (processed != null)
-				{
-					processed.Add(agent);
-				}
-				if (!includeSelf && agent == self)
-				{
-					return false;
-				}
-				if (!MatchDisposition(self, agent, disposition))
-				{
-					return false;
-				}
-				if (requireLineOfSight && !self.CheckLineOfSight(agent.gameObject))
+			}
+			else
+			{
+				return false;
+			}
+		}
+		float newVal = EvaluateCriterion(criterion, agent);
+		switch (choice)
+		{
+			case Choice.Lowest:
+				if (value <= newVal)
 				{
 					return false;
 				}
-				if (!CheckRadius(agent, known))
-				{
-					return false;
-				}
-				value = EvaluateCriterion(criterion, agent);
-				if (!EvaluateFilter(criterion, filterChoice, agent))
-				{
-					return false;
-				}
-				try
-				{
-					var knownAgents = self.GetKnownAgents();
-					if (knownAgents != null && knownAgents.TryGetValue(agent, out var knownData) && indirectionLimit > 0 && knownData.indirectionLevel > indirectionLimit)
-					{
-						return false;
-					}
-				}
-				catch (System.Exception)
-				{
-				}
-				if (debugMode)
-				{
-					if (debugInfo == null)
-					{
-						debugInfo = new StringBuilder();
-					}
-					debugInfo.AppendLine($"candidate {agent.name} value={value} known={known}");
-				}
+				value = newVal;
 				return true;
+			case Choice.Highest:
+				if (newVal <= value)
+				{
+					return false;
+				}
+				value = newVal;
+				return true;
+			case Choice.Below:
+				return comparisonValue > newVal;
+			case Choice.Above:
+				if (newVal <= comparisonValue)
+				{
+					return false;
+				}
+				value = newVal;
+				return true;
+			default:
+				return false;
+		}
 	}
 
 	public override AIState Evaluate(TransitionData data)
 	{
+		// Оригинал (batch111): debugInfo.Clear; found=FindAgents(radius, ref agents); best=ProcessAgents(found);
+		// includeKnownAgents: NotifyAgent каждому найденному (indirection 0); best==null -> output=data + Traverse(noTargets); иначе input={best} + Traverse(output).
+		if (debugInfo == null)
+		{
+			debugInfo = new StringBuilder();
+		}
+		debugInfo.Clear();
 		var self = Agent();
-				if (self == null)
+		if (self == null)
+		{
+			output = data;
+			return Traverse("noTargets");
+		}
+		if (agents == null)
+		{
+			agents = new GameObject[32];
+		}
+		int found = self.FindAgents(radius, ref agents);
+		var best = ProcessAgents(found);
+		if (includeKnownAgents && found > 0 && agents != null)
+		{
+			for (int i = 0; i < found && i < agents.Length; i++)
+			{
+				var go = agents[i];
+				if (go == null)
 				{
-					return Traverse("noTargets");
+					continue;
 				}
-				if (debugInfo != null)
+				var candidate = go.GetComponent<Agent>();
+				if (candidate != null)
 				{
-					debugInfo.Clear();
+					self.NotifyAgent(candidate, 0, 0f);
 				}
-				if (agents == null)
-				{
-					agents = new GameObject[16];
-				}
-				int found = 0;
-				try
-				{
-					found = self.FindAgents(radius, ref agents);
-				}
-				catch (System.Exception ex)
-				{
-					UnityEngine.Debug.LogWarning($"[FindAgent] FindAgents failed: {ex.Message}");
-					return Traverse("noTargets");
-				}
-				var best = ProcessAgents(found);
-				if (best == null)
-				{
-					return Traverse("noTargets");
-				}
-				UnityEngine.Debug.Log($"[FindAgent] target '{best.name}' disposition={disposition} criterion={criterion}");
-				return Traverse("output");
+			}
+		}
+		if (best == null)
+		{
+			output = data;
+			return Traverse("noTargets");
+		}
+		input = new TransitionData { target = best.gameObject };
+		return Traverse("output");
 	}
 }

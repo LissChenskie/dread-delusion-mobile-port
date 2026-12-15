@@ -31,60 +31,84 @@ public class SelfCondition : AITransition
 
 	public override AIState Evaluate(TransitionData data)
 	{
-		var agent = Agent();
+		// Оригинал (batch111): setTargetToSelf -> data.target = своя GO; input = data;
+		// HP/Stamina: сравнение fraction с value (Less/GreaterOrEqual); MP -> всегда elseOut;
+		// KnownAllies/KnownEnemies: подсчёт известных агентов (не себя, IsActive, MatchDisposition) vs (int)value.
+		if (setTargetToSelf)
+		{
+			var selfForTarget = Agent();
+			if (selfForTarget != null)
+			{
+				data = new TransitionData { target = selfForTarget.gameObject };
+			}
+		}
+		input = data;
+		switch (condition)
+		{
+			case Condition.HP:
+			{
+				var agent = Agent();
 				if (agent == null)
 				{
 					return Traverse("elseOut");
 				}
-				float actual = 0f;
-				switch (condition)
-				{
-					case Condition.HP:
-						actual = agent.GetHPFraction();
-						break;
-					case Condition.MP:
-					case Condition.Stamina:
-						actual = agent.GetStaminaFraction();
-						break;
-					case Condition.KnownAllies:
-					case Condition.KnownEnemies:
-						actual = CountKnown(agent, condition == Condition.KnownAllies);
-						break;
-				}
-				bool pass = comparison == Comparison.Less ? actual < value : actual >= value;
-				if (pass && setTargetToSelf)
-				{
-					UnityEngine.Debug.Log("[SelfCondition] target set to self (data target unsupported in port graph)");
-				}
+				float frac = agent.GetHPFraction();
+				bool pass = comparison == Comparison.Less ? frac < value : frac >= value;
 				return Traverse(pass ? "output" : "elseOut");
-	}
-	private float CountKnown(Agent agent, bool allies)
-	{
-		try
-		{
-			var known = agent.GetKnownAgents();
-			if (known == null)
-			{
-				return 0f;
 			}
-			int count = 0;
-			foreach (var entry in known)
+			case Condition.Stamina:
 			{
-				if (entry.Key == null)
+				var agent = Agent();
+				if (agent == null)
 				{
-					continue;
+					return Traverse("elseOut");
 				}
-				bool friendly = agent.IsFriendly(entry.Key);
-				if (allies ? friendly : !friendly)
-				{
-					count++;
-				}
+				float frac = agent.GetStaminaFraction();
+				bool pass = comparison == Comparison.Less ? frac < value : frac >= value;
+				return Traverse(pass ? "output" : "elseOut");
 			}
-			return count;
-		}
-		catch (System.Exception)
-		{
-			return 0f;
+			case Condition.KnownAllies:
+			case Condition.KnownEnemies:
+			{
+				bool allies = condition != Condition.KnownEnemies;
+				var self = Agent();
+				if (self == null)
+				{
+					return Traverse("elseOut");
+				}
+				var known = self.GetKnownAgents();
+				int count = 0;
+				if (known != null)
+				{
+					foreach (var kv in known)
+					{
+						var other = kv.Key;
+						if (other == null)
+						{
+							continue;
+						}
+						if ((UnityEngine.Object)other == (UnityEngine.Object)self)
+						{
+							continue;
+						}
+						if (!other.IsActive())
+						{
+							continue;
+						}
+						var disp = allies ? FindAgent.Disposition.Friendly : FindAgent.Disposition.Enemy;
+						if (!FindAgent.MatchDisposition(self, other, disp))
+						{
+							continue;
+						}
+						count++;
+					}
+				}
+				int threshold = (int)value;
+				bool pass = comparison == Comparison.Less ? count < threshold : count >= threshold;
+				return Traverse(pass ? "output" : "elseOut");
+			}
+			default:
+				return Traverse("elseOut");
 		}
 	}
 }
