@@ -273,6 +273,11 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	private void Update()
 	{
+		// Оригинал: SteamClient.RunCallbacks() пропущен (Steam на Android не инициализируется).
+		if (simulateLowFramerate)
+		{
+			UnityEngine.Application.targetFrameRate = UnityEngine.Random.Range(minFramerate, maxFramerate);
+		}
 		UpdateFOVZoomOverTime();
 	}
 
