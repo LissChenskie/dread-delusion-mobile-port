@@ -514,10 +514,20 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void CheckFactsInLog()
 	{
+	UnityEngine.Debug.Log("Listing all facts in log.");
+	var save = DelusionSave.Instance;
+	if (save != null && save.Facts != null) save.Facts.CheckAllFactsInDebugLog();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void SetBasicFact()
 	{
+	UnityEngine.Debug.Log("Setting basic fact: (DebugBool, true)");
+	var save = DelusionSave.Instance;
+	if (save != null && save.Facts != null) save.Facts.SetFact("DebugBool", true);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void StartGame(string sceneName)
