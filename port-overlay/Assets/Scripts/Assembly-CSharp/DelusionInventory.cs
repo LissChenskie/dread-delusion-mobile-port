@@ -1639,6 +1639,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 			var slotBase = slotGo.GetComponentInChildren<SlotBase>(true);
 			int idx = currentTopRow + i;
 			Task task = questList != null && idx >= 0 && idx < count ? questList[idx] : null;
+			slotGo.SetActive(task != null);
 			if (slotBase != null)
 			{
 				slotBase.SetQuest(task);
