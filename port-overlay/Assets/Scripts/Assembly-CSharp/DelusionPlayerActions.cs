@@ -1636,7 +1636,9 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	[IteratorStateMachine(typeof(_003CActionTimer_003Ed__47))]
 	private IEnumerator ActionTimer(PlayerState newState, float timeToWait)
 	{
-		return null;
+	playerState = newState;
+	yield return new WaitForSeconds(timeToWait);
+	playerState = PlayerState.Idle;
 	}
 
 	public bool CheckIfPlayerActive()
@@ -1923,7 +1925,11 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private IEnumerator EquipmentEnd()
 	{
-		return null;
+	yield return new WaitForSeconds(1f);
+	playerAnims.DisableAllItems();
+	playerState = PlayerState.Idle;
+	currentEquipmentObj = null;
+	equipmentItemUsed = EquipmentItemUsed.none;
 	}
 
 	private void UseCompass()
