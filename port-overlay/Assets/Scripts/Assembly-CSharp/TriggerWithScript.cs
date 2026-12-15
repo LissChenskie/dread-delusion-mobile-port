@@ -327,19 +327,32 @@ public class TriggerWithScript : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	var mgr = DelusionManager.Instance;
+	if (mgr != null && mgr.debugMode) UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive())
+	{
+		instantNoSound = true;
+		if (string.IsNullOrEmpty(activatedAnimOnLoad))
 		{
-			saveData = restored;
-			if (ActivateOnLoad() && restored.IsActive())
-			{
-				instantNoSound = true;
-				Activate(true, true);
-			}
+			Activate(false, true);
+			return;
 		}
+		if (onLoadTriggerType == BoolOrTrigger.Bool)
+		{
+			foreach (var anim in animatorsToSetBool) anim.SetBool(activatedAnimOnLoad, false);
+		}
+		else if (onLoadTriggerType == BoolOrTrigger.Trigger)
+		{
+			foreach (var anim in animatorsToSetBool) anim.SetTrigger(activatedAnimOnLoad);
+		}
+		Activate(true, true);
+	}
 	}
 }
