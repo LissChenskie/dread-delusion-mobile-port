@@ -29,7 +29,7 @@ public class MoveAndMeleeAttack : AIState
 
 	private bool attackFinished;
 
-	private global::Agent.MeleeAttackType lastAttackType;
+	private Agent.MeleeAttackType lastAttackType;
 
 	public override void AIUpdate(float delta)
 	{

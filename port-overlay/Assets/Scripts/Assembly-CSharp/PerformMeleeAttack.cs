@@ -19,7 +19,7 @@ public class PerformMeleeAttack : AIState
 
 	public float consecutiveAttackWeightMultiplier;
 
-	private global::Agent.MeleeAttackType lastAttackType;
+	private Agent.MeleeAttackType lastAttackType;
 
 	private bool isDone;
 
