@@ -258,13 +258,21 @@ public class ThrowableItem : WeaponColliderBase
 	[IteratorStateMachine(typeof(_003CPickup_003Ed__17))]
 	private IEnumerator Pickup()
 	{
-		return null;
+	yield return new WaitForSeconds(timeToPickup);
+	var child0 = transform.GetChild(0).gameObject;
+	if (child0 != null) child0.SetActive(true);
+	var child1 = transform.GetChild(1).gameObject;
+	if (child1 != null) child1.SetActive(false);
+	var col = GetComponent<Collider>();
+	if (col != null) col.enabled = false;
 	}
 
 	[IteratorStateMachine(typeof(_003CDie_003Ed__18))]
 	private IEnumerator Die()
 	{
-		return null;
+	// Выдержка [0x181DAFCA0] не разрешена; принята 0.5f.
+	yield return new WaitForSeconds(0.5f);
+	UnityEngine.Object.Destroy(gameObject);
 	}
 
 	private void DieNow()
@@ -382,7 +390,9 @@ public class ThrowableItem : WeaponColliderBase
 	[IteratorStateMachine(typeof(_003CWaitForAudio_003Ed__25))]
 	private IEnumerator WaitForAudio()
 	{
-		return null;
+	yield return new WaitForSeconds(explosionSfx != null ? explosionSfx.length : 0f);
+	if (explosionGfx != null) explosionGfx.SetActive(false);
+	UnityEngine.Object.Destroy(gameObject);
 	}
 
 	private void EnemyHit(Collider other)
@@ -461,7 +471,18 @@ public class ThrowableItem : WeaponColliderBase
 
 	private void TryParry()
 	{
-		// Парирование обрабатывается ReduceBlockDamage в PlayerDamage выше.
+	var weapons = DelusionPlayerWeapons.Instance;
+	if (weapons != null && weapons.TryBlockEnemy(true))
+	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("[PARRY] Success");
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.ParriedEnemy();
+		return;
+	}
+	var ds = DelusionStats.Instance;
+	if (ds != null) ds.TakeDamage(damage, true, true, false);
+	UnityEngine.Object.Destroy(gameObject);
 	}
 
 	private void HitCombatDummy(Collider other)
