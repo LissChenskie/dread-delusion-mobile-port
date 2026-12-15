@@ -70,6 +70,11 @@ public class WeaponCollider : WeaponColliderBase
 		}
 		bool byPlayer = weaponOwner == WeaponOwner.Player || weaponOwner == WeaponOwner.Ally;
 		stats.EnemyTakesDamage(damage, 0f, true, byPlayer, null, staggerLevel);
+		// Batch65: слоу-эффект взрывов (ExplosionPool).
+		if (canSlow && slowMultiplier > 0f)
+		{
+			stats.ApplySlow(slowMultiplier);
+		}
 		if (poisonTimer > 0)
 		{
 			stats.ApplyPoison(poisonTimer);

@@ -322,6 +322,15 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		ResetPlayerActionsToIdle();
 		SyncWeaponFromEquipped();
 		ApplyWeaponRigVisibility(_currentWeaponState == WeaponState.Holstered);
+		// Batch65: аниматор/визуал по текущему оружию.
+		if (playerAnims == null)
+		{
+			playerAnims = FindObjectOfType<PlayerAnimations>();
+		}
+		if (playerAnims != null && currentWeapon != null)
+		{
+			playerAnims.CalculateActiveWeapon(currentWeapon);
+		}
 	}
 
 	internal void IdleAnim()
