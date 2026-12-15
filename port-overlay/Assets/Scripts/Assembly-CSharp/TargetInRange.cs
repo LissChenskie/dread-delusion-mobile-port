@@ -12,7 +12,7 @@ public class TargetInRange : AITransition
 
 	public override AIState Evaluate(TransitionData data)
 	{
-		if (data == null)
+		if (data.target == null)
 		{
 			var agent = Agent();
 			UnityEngine.Debug.Log(string.Format("{0} : no target {1}", agent != null ? agent.gameObject.name : "null", data));
@@ -20,7 +20,7 @@ public class TargetInRange : AITransition
 		}
 		output = data;
 		notInRange = data;
-		float dist = UnityEngine.Vector3.Distance(data.transform.position, Agent().transform.position);
+		float dist = UnityEngine.Vector3.Distance(data.target.transform.position, Agent().transform.position);
 		if (dist < distance)
 		{
 			return Traverse("output");
