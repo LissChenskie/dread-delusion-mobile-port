@@ -356,8 +356,16 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void PassTime()
 	{
-		// Время суток — batch49 (DelusionDayNight); пока только лог.
-		UnityEngine.Debug.Log("[DelusionManager] PassTime (port): day/night system pending");
+		// Порт (batch50): +1 игровой час через DelusionDayNight (если в сцене).
+		var dn = DelusionDayNight.Instance;
+		if (dn != null)
+		{
+			dn.PassTime(1f);
+		}
+		else
+		{
+			UnityEngine.Debug.LogWarning("[DelusionManager] PassTime (port): no DelusionDayNight in scene");
+		}
 	}
 
 	public void GodMode()

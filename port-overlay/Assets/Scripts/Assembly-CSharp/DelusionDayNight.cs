@@ -1,0 +1,564 @@
+using System;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
+
+public class DelusionDayNight : MonoSingleton<DelusionDayNight>
+{
+	public enum SkyboxType
+	{
+		Skyrealms = 0,
+		Underlands = 1
+	}
+
+	private float _starTimeSeconds;
+
+	private float _starTimeHours;
+
+	public bool starIsActive;
+
+	private bool manualChange;
+
+	public Events.NewDay OnNewDay;
+
+	[CompilerGenerated]
+	private Action m_DayPassed;
+
+	[CompilerGenerated]
+	private Action m_OnTypeOfDayChanged;
+
+	[CompilerGenerated]
+	private Action m_OnRest;
+
+	[CompilerGenerated]
+	private Action m_CWKSnowChanged;
+
+	private int hourAfterScreenFade;
+
+	public TypeOfDay typeOfDay;
+
+	private TypeOfDay newTypeOfDay;
+
+	public bool restingInBed;
+
+	public bool badSleep;
+
+	public bool playerCannotRest;
+
+	public Material skyrealmsSkybox;
+
+	public Material skyrealmsSkybox_Truth;
+
+	public Material underlandsSkybox;
+
+	public Material underlandsSkybox_Truth;
+
+	public ColorParameter defaultColorFilter;
+
+	public SkyboxType activeSkybox;
+
+	private bool waitingForScreenFade;
+
+	[Header("FOG SETTINGS:")]
+	private float currentFogStart;
+
+	private float currentFogDistance;
+
+	private Color currentFogColor;
+
+	private bool fogSettingsSet;
+
+	[Header("FOG DEFAULTS:")]
+	public FogSettings defaultFog;
+
+	private bool scopeFogActive;
+
+	private bool lightningFogActive;
+
+	// Порт (batch50): модель времени — секунды в сутках (0..86400), 1 игровая секунда = 1/60 реальной
+	// при обычном ходе (полный день ≈ 24 мин), PassTime(amount) — amount в ИГРОВЫХ ЧАСАХ.
+	// Точные константы оригинала не подтверждены дампом; SleepUntil* ставят час напрямую и от константы не зависят.
+	private const float SecondsPerDay = 86400f;
+	private const float RealSecondsPerGameSecond = 1f / 60f;
+
+	public float starTimeSeconds => _starTimeSeconds;
+
+	public float starTimeHours => _starTimeHours;
+
+	// Порт: рабочие аксессоры событий (в базе пусты).
+	public event Action DayPassed
+	{
+		[CompilerGenerated]
+		add { m_DayPassed += value; }
+		[CompilerGenerated]
+		remove { m_DayPassed -= value; }
+	}
+
+	public event Action OnTypeOfDayChanged
+	{
+		[CompilerGenerated]
+		add { m_OnTypeOfDayChanged += value; }
+		[CompilerGenerated]
+		remove { m_OnTypeOfDayChanged -= value; }
+	}
+
+	public event Action OnRest
+	{
+		[CompilerGenerated]
+		add { m_OnRest += value; }
+		[CompilerGenerated]
+		remove { m_OnRest -= value; }
+	}
+
+	public event Action CWKSnowChanged
+	{
+		[CompilerGenerated]
+		add { m_CWKSnowChanged += value; }
+		[CompilerGenerated]
+		remove { m_CWKSnowChanged -= value; }
+	}
+
+	public override void Init()
+	{
+		_starTimeSeconds = 10f * 3600f;
+		_starTimeHours = 10f;
+		CalculateTypeOfDay();
+		newTypeOfDay = typeOfDay;
+		starIsActive = true;
+		if (defaultFog != null)
+		{
+			DefaultFogSettings_Reset();
+		}
+		DisplayTimeInLog();
+		UnityEngine.Debug.Log("[DelusionDayNight] Init (port)");
+	}
+
+	private void OnEnable()
+	{
+	}
+
+	private void OnDisable()
+	{
+	}
+
+	public void ResetDayNight()
+	{
+		ResetTimeWithoutEvents();
+		_starTimeSeconds = 10f * 3600f;
+		_starTimeHours = 10f;
+		CalculateTypeOfDay();
+		typeOfDay = newTypeOfDay;
+		restingInBed = false;
+		badSleep = false;
+	}
+
+	private void Update()
+	{
+		if (!starIsActive)
+		{
+			return;
+		}
+		AdvanceSeconds(Time.unscaledDeltaTime / RealSecondsPerGameSecond);
+	}
+
+	private void AdvanceSeconds(float delta)
+	{
+		_starTimeSeconds += delta;
+		while (_starTimeSeconds >= SecondsPerDay)
+		{
+			_starTimeSeconds -= SecondsPerDay;
+			DayHasPassed();
+		}
+		if (_starTimeSeconds < 0f)
+		{
+			_starTimeSeconds = 0f;
+		}
+		_starTimeHours = _starTimeSeconds / 3600f;
+		CalculateTypeOfDay();
+		if (newTypeOfDay != typeOfDay)
+		{
+			TypeOfDayHasChanged();
+		}
+	}
+
+	public void ResetTimeWithoutEvents()
+	{
+		// Сброс без событий — время ставится прямыми вызовами SetHour/SetSeconds дальше.
+		manualChange = false;
+	}
+
+	public void DisplayTimeInLog()
+	{
+		UnityEngine.Debug.Log($"[DelusionDayNight] time {_starTimeHours:F2}h ({_starTimeSeconds:F0}s) type={typeOfDay} active={starIsActive}");
+	}
+
+	public void PassTime(float increaseAmount)
+	{
+		// increaseAmount — игровые часы.
+		AdvanceSeconds(increaseAmount * 3600f);
+		DisplayTimeInLog();
+	}
+
+	private void CalculateTypeOfDay()
+	{
+		float h = _starTimeHours;
+		if (h >= 5f && h < 8f)
+		{
+			newTypeOfDay = TypeOfDay.Dawn;
+		}
+		else if (h >= 8f && h < 17f)
+		{
+			newTypeOfDay = TypeOfDay.Noon;
+		}
+		else if (h >= 17f && h < 20f)
+		{
+			newTypeOfDay = TypeOfDay.Dusk;
+		}
+		else
+		{
+			newTypeOfDay = TypeOfDay.Night;
+		}
+	}
+
+	private void TypeOfDayHasChanged()
+	{
+		typeOfDay = newTypeOfDay;
+		UnityEngine.Debug.Log($"[DelusionDayNight] type of day -> {typeOfDay} at {_starTimeHours:F1}h");
+		try
+		{
+			m_OnTypeOfDayChanged?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionDayNight] OnTypeOfDayChanged failed: {ex.Message}");
+		}
+		if (fogSettingsSet)
+		{
+			DefaultFogSettings_Reset();
+		}
+	}
+
+	public void WaitHours(int hours)
+	{
+		waitingForScreenFade = true;
+		AdvanceSeconds(hours * 3600f);
+		hourAfterScreenFade = Mathf.FloorToInt(_starTimeHours);
+		ScreenFadeEnded();
+	}
+
+	public void SetSeconds(float seconds)
+	{
+		_starTimeSeconds = Mathf.Repeat(seconds, SecondsPerDay);
+		_starTimeHours = _starTimeSeconds / 3600f;
+		CalculateTypeOfDay();
+		if (newTypeOfDay != typeOfDay)
+		{
+			TypeOfDayHasChanged();
+		}
+	}
+
+	public void SetHour(int hour, bool timeIsPassing)
+	{
+		float minutesPart = _starTimeSeconds % 3600f;
+		_starTimeSeconds = hour * 3600f + minutesPart;
+		_starTimeHours = _starTimeSeconds / 3600f;
+		starIsActive = timeIsPassing;
+		CalculateTypeOfDay();
+		if (newTypeOfDay != typeOfDay)
+		{
+			TypeOfDayHasChanged();
+		}
+	}
+
+	private void DayHasPassed()
+	{
+		int days = 1;
+		var ds = DelusionStats.Instance;
+		if (ds != null && ds.characterStats != null)
+		{
+			ds.characterStats.daysPlayed++;
+			days = ds.characterStats.daysPlayed;
+		}
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			int factDays;
+			save.Facts.GetFact("daysPlayed", out factDays);
+			factDays++;
+			save.Facts.SetFact("daysPlayed", factDays);
+			days = Mathf.Max(days, factDays);
+			save.TriggerFactEvent();
+		}
+		UnityEngine.Debug.Log($"[DelusionDayNight] day passed! total days={days}");
+		try
+		{
+			if (OnNewDay != null)
+			{
+				OnNewDay.Invoke(days);
+			}
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionDayNight] OnNewDay failed: {ex.Message}");
+		}
+		try
+		{
+			m_DayPassed?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionDayNight] DayPassed failed: {ex.Message}");
+		}
+	}
+
+	public bool RootPassTime(bool isRestingInBed, bool isBadSleep)
+	{
+		// Порт (batch50): корневой проход времени при отдыхе в кровати.
+		if (playerCannotRest && isRestingInBed)
+		{
+			UnityEngine.Debug.LogWarning("[DelusionDayNight] RootPassTime: playerCannotRest");
+			return false;
+		}
+		restingInBed = isRestingInBed;
+		badSleep = isBadSleep;
+		if (isRestingInBed)
+		{
+			PassTimeResting();
+		}
+		return true;
+	}
+
+	private void SleepUntilHour(float targetHour)
+	{
+		float current = _starTimeSeconds;
+		float target = targetHour * 3600f;
+		float delta = target - current;
+		if (delta <= 0f)
+		{
+			delta += SecondsPerDay;
+		}
+		waitingForScreenFade = true;
+		AdvanceSeconds(delta);
+		hourAfterScreenFade = Mathf.FloorToInt(_starTimeHours);
+		ScreenFadeEnded();
+	}
+
+	public void SleepUntilDawn()
+	{
+		SleepUntilHour(6f);
+	}
+
+	public void SleepUntilNoon()
+	{
+		SleepUntilHour(12f);
+	}
+
+	public void SleepUntilDusk()
+	{
+		SleepUntilHour(18f);
+	}
+
+	public void SleepUntilNight()
+	{
+		SleepUntilHour(0f);
+	}
+
+	private void PassTimeResting()
+	{
+		// Сон в кровати — до рассвета (6:00 следующих суток, если уже позже).
+		SleepUntilDawn();
+		try
+		{
+			m_OnRest?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionDayNight] OnRest failed: {ex.Message}");
+		}
+	}
+
+	private void ScreenFadeEnded()
+	{
+		if (!waitingForScreenFade)
+		{
+			return;
+		}
+		if (Mathf.FloorToInt(_starTimeHours) != hourAfterScreenFade)
+		{
+			return;
+		}
+		waitingForScreenFade = false;
+		UnityEngine.Debug.Log($"[DelusionDayNight] screen fade ended at {_starTimeHours:F1}h type={typeOfDay}");
+	}
+
+	public void CancelRest()
+	{
+		restingInBed = false;
+		waitingForScreenFade = false;
+		UnityEngine.Debug.Log("[DelusionDayNight] CancelRest");
+	}
+
+	private void ApplyFogValues()
+	{
+		RenderSettings.fog = true;
+		RenderSettings.fogStartDistance = currentFogStart;
+		RenderSettings.fogEndDistance = currentFogDistance;
+		RenderSettings.fogColor = currentFogColor;
+		fogSettingsSet = true;
+	}
+
+	public void DefaultFogSettings_Reset()
+	{
+		if (defaultFog == null)
+		{
+			return;
+		}
+		currentFogStart = defaultFog.fogStart;
+		currentFogDistance = defaultFog.fogDistance;
+		currentFogColor = defaultFog.fogColor;
+		ApplyFogValues();
+	}
+
+	public void DefaultFogSettings_Change(FogSettings newSettings)
+	{
+		if (newSettings == null)
+		{
+			return;
+		}
+		defaultFog = newSettings;
+		DefaultFogSettings_Reset();
+	}
+
+	public void ChangeFog(bool overrideCurrent, float newEndDist)
+	{
+		ChangeFog(overrideCurrent, newEndDist, currentFogStart, currentFogColor);
+	}
+
+	public void ChangeFog(bool overrideCurrent, float newEndDist, float newStartDist)
+	{
+		ChangeFog(overrideCurrent, newEndDist, newStartDist, currentFogColor);
+	}
+
+	public void ChangeFog(bool overrideCurrent, float newEndDist, Color newColor)
+	{
+		ChangeFog(overrideCurrent, newEndDist, currentFogStart, newColor);
+	}
+
+	public void ChangeFog(bool overrideCurrent, float newEndDist, float newStartDist, Color newColor)
+	{
+		if (!overrideCurrent && (scopeFogActive || lightningFogActive))
+		{
+			UnityEngine.Debug.Log("[DelusionDayNight] ChangeFog ignored: scope/lightning fog active");
+			return;
+		}
+		currentFogDistance = newEndDist;
+		currentFogStart = newStartDist;
+		currentFogColor = newColor;
+		ApplyFogValues();
+	}
+
+	public void ReturnCurrentFog()
+	{
+		if (fogSettingsSet)
+		{
+			ApplyFogValues();
+		}
+	}
+
+	public void ScopeFog()
+	{
+		scopeFogActive = true;
+		float far = currentFogDistance > 0f ? currentFogDistance * 3f : 1500f;
+		RenderSettings.fogEndDistance = far;
+		UnityEngine.Debug.Log($"[DelusionDayNight] ScopeFog far={far:F0}");
+	}
+
+	public void ScopeFog_End()
+	{
+		scopeFogActive = false;
+		ReturnCurrentFog();
+	}
+
+	public void LightningFog()
+	{
+		lightningFogActive = true;
+		RenderSettings.fogColor = Color.Lerp(currentFogColor, Color.white, 0.5f);
+		if (currentFogDistance > 0f)
+		{
+			RenderSettings.fogEndDistance = currentFogDistance * 0.5f;
+		}
+	}
+
+	public void LightningFog_End()
+	{
+		lightningFogActive = false;
+		ReturnCurrentFog();
+	}
+
+	public void SkyboxChange(SkyboxType sky)
+	{
+		activeSkybox = sky;
+		Material mat = sky == SkyboxType.Underlands ? underlandsSkybox : skyrealmsSkybox;
+		if (mat != null)
+		{
+			RenderSettings.skybox = mat;
+		}
+		UnityEngine.Debug.Log($"[DelusionDayNight] SkyboxChange -> {sky}");
+	}
+
+	public void SkyboxDefault()
+	{
+		SkyboxChange(activeSkybox);
+	}
+
+	public void SkyboxTruth(bool isActive)
+	{
+		Material mat;
+		if (activeSkybox == SkyboxType.Underlands)
+		{
+			mat = isActive ? underlandsSkybox_Truth : underlandsSkybox;
+		}
+		else
+		{
+			mat = isActive ? skyrealmsSkybox_Truth : skyrealmsSkybox;
+		}
+		if (mat != null)
+		{
+			RenderSettings.skybox = mat;
+		}
+		UnityEngine.Debug.Log($"[DelusionDayNight] SkyboxTruth active={isActive}");
+	}
+
+	public void ColorFilter_Change(ColorParameter colorParam)
+	{
+		var settings = DelusionSettings.Instance;
+		if (settings != null)
+		{
+			settings.ColorFilter_Enable(colorParam);
+		}
+	}
+
+	public void ColorFilter_Disable()
+	{
+		ColorFilter_Change(defaultColorFilter);
+	}
+
+	public void ChangeCWKSnowLevel(int level)
+	{
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("CWKSnowLevel", level);
+			save.TriggerFactEvent();
+		}
+		try
+		{
+			m_CWKSnowChanged?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionDayNight] CWKSnowChanged failed: {ex.Message}");
+		}
+		UnityEngine.Debug.Log($"[DelusionDayNight] CWK snow level -> {level} (snow objects pending)");
+	}
+}
