@@ -165,6 +165,8 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private void OnEnable()
 	{
+	instance = this;
+	if (controls != null) controls.Disable();
 	}
 
 	public override void OnDestroy()
@@ -544,6 +546,10 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private void UpdateStates()
 	{
+	UpdateMainGameState();
+	ChangeControlInput();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
 	}
 
 	public void AcceptItem()

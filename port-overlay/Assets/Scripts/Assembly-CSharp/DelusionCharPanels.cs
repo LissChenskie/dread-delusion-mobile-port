@@ -427,14 +427,29 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	internal void ActivateBook()
 	{
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.book;
+	if (mainTabs != null) mainTabs.SetActive(false);
+	if (bookPanelExitButton != null) bookPanelExitButton.SetActive(DelusionGUI.Instance != null);
+	if (booksPanel != null) booksPanel.SetActive(true);
 	}
 
 	internal void ActivateQuestNote()
 	{
+	DisableAllPanels();
+	// Оригинал выставляет activeCharPanel=12 и здесь (буквально по ISIL).
+	activeCharPanel = (ActiveCharacterPanel)12;
+	if (mainTabs != null) mainTabs.SetActive(false);
+	if (questNotePanelExitButton != null) questNotePanelExitButton.SetActive(DelusionGUI.Instance != null);
+	if (questNotePanel != null) questNotePanel.SetActive(true);
 	}
 
 	internal void ActivateCharCreation()
 	{
+	DisableAllPanels();
+	activeCharPanel = (ActiveCharacterPanel)13;
+	if (mainTabs != null) mainTabs.SetActive(false);
+	if (charCreatePanel != null) charCreatePanel.SetActive(true);
 	}
 
 	public void ActivateRoll()
