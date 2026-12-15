@@ -317,19 +317,23 @@ public class DoorsDelusionBridge : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return doorStats != null ? doorStats.isLocked.ToString() : null;
+	if (doorStats != null) return doorStats.isLocked;
+	UnityEngine.Debug.LogWarning("DOOR " + gameObject.name + " is messed up", gameObject);
+	return default(DoorsDelusionStats.IsLocked);
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is string lockName && doorStats != null && Enum.TryParse(lockName, out DoorsDelusionStats.IsLocked parsed))
-		{
-			doorStats.ToggleLock(parsed);
-			CalculateLock();
-			if (parsed == DoorsDelusionStats.IsLocked.Unlocked)
-			{
-				OpenInstant();
-			}
-		}
+	if (doorStats == null) return;
+	doorStats.isLocked = (DoorsDelusionStats.IsLocked)state;
+	CalculateLock();
+	if (doorStats.isLocked == DoorsDelusionStats.IsLocked.Unlocked)
+	{
+		doorAnim.SetBool("open", true);
+		doorAnim.Play("open");
+		isAnimating = false;
+		isOpen = true;
+		EnemyNavMeshObstacle.SetActive(false);
+	}
 	}
 }
