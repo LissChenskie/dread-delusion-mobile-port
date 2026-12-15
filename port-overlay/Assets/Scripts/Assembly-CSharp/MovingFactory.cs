@@ -366,13 +366,27 @@ public class MovingFactory : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CMoveToPosition_003Ed__27))]
 	public IEnumerator MoveToPosition(Transform transform, Vector3 position, float timeToMove)
 	{
-		return null;
+	// Порт: FixedUpdate ведёт движение по timeLeft; корутина только настраивает поля.
+	if (transform != null) currentMovePos = transform.position;
+	moveDestination = position;
+	moveTime = timeToMove > 0f ? timeToMove : 3f;
+	timeLeft = moveTime;
+	isMoving = true;
+	isRotating = false;
+	yield break;
 	}
 
 	[IteratorStateMachine(typeof(_003CRotateToPosition_003Ed__28))]
 	public IEnumerator RotateToPosition(Transform transform, Vector3 rotation, float timeToMove)
 	{
-		return null;
+	if (transform != null) m_rotateFrom = transform.rotation;
+	m_rotateTo = Quaternion.Euler(rotation);
+	rotateDestination = rotation;
+	rotateTime = timeToMove > 0f ? timeToMove : 2f;
+	timeLeft = rotateTime;
+	isRotating = true;
+	isMoving = false;
+	yield break;
 	}
 
 	private void StartPause()
@@ -385,7 +399,10 @@ public class MovingFactory : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CPauseMovement_003Ed__30))]
 	public IEnumerator PauseMovement()
 	{
-		return null;
+	StopAllRotates();
+	StopAllScrolls();
+	yield return new WaitForSeconds(pauseTime > 0f ? pauseTime : 1f);
+	CalculateNextMove();
 	}
 
 	private void StartAllRotates()
