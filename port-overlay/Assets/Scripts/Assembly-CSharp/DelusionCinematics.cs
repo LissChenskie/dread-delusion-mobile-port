@@ -839,32 +839,8 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void StartDialogueCinematic(string cinemaID)
 	{
-		var assets = GetDialogueCinemaAssets(cinemaID);
-		if (assets == null)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionCinematics] StartDialogueCinematic: no assets for '{cinemaID}'");
-			return;
-		}
-		cinemaState = CinemaState.DialogueCinematic;
-		if (dialogueCutscenesCanvas != null)
-		{
-			dialogueCutscenesCanvas.gameObject.SetActive(true);
-			dialogueCutscenesCanvas.alpha = 1f;
-		}
-		CalculateAssetPositions(assets.offsetMidground);
-		if (cinematicBG != null) { cinematicBG.sprite = assets.backgroundSpite; cinematicBG.enabled = assets.backgroundSpite != null; }
-		if (cinematicMG != null) { cinematicMG.sprite = assets.midgroundSprite; cinematicMG.enabled = assets.midgroundSprite != null; }
-		if (cinematicFG != null) { cinematicFG.sprite = assets.foregroundSprite; cinematicFG.enabled = assets.foregroundSprite != null; }
-		if (cinematicChar != null) { cinematicChar.sprite = assets.characterSprite; cinematicChar.enabled = assets.characterSprite != null; }
-		if (dialogueCutscenesAnim != null)
-		{
-			dialogueCutscenesAnim.enabled = true;
-			dialogueCutscenesAnim.time = 0;
-			dialogueCutscenesAnim.Play();
-		}
-		WorldCinematicStarted(false, true, false);
-		cinemaState = CinemaState.DialogueCinematic;
-		UnityEngine.Debug.Log($"[DelusionCinematics] StartDialogueCinematic '{cinemaID}'");
+	if (dialogueCutscenesAnim != null) dialogueCutscenesAnim.Stop();
+	ContinueDialogueCinematic(cinemaID);
 	}
 
 	public void ContinueDialogueCinematic(string cinemaID)
@@ -958,20 +934,16 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void EndDialogueCinematic()
 	{
-		if (dialogueCutscenesAnim != null)
-		{
-			dialogueCutscenesAnim.Stop();
-			dialogueCutscenesAnim.enabled = false;
-		}
-		if (dialogueCutscenesCanvas != null)
-		{
-			dialogueCutscenesCanvas.alpha = 0f;
-			dialogueCutscenesCanvas.gameObject.SetActive(false);
-		}
-		if (cinemaState == CinemaState.DialogueCinematic)
-		{
-			cinemaState = CinemaState.WorldCinematic;
-			WorldCinematicEnded();
-		}
+	if (cinemaState != CinemaState.DialogueCinematic) return;
+	cinemaState = CinemaState.Inactive;
+	UnityEngine.Debug.Log("[CINEMATICS] (1) Disabling Cinematics.");
+	if (dialogueCutscenesCanvas != null)
+	{
+		dialogueCutscenesCanvas.alpha = 0f;
+		dialogueCutscenesCanvas.gameObject.SetActive(false);
+		var child = dialogueCutscenesCanvas.transform.GetChild(0);
+		if (child != null) child.gameObject.SetActive(false);
+	}
+	if (OnCinematicComplete != null) OnCinematicComplete.Invoke();
 	}
 }
