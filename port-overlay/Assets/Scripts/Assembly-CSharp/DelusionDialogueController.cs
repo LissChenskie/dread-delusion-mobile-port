@@ -294,10 +294,21 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public void Start()
 	{
+	m_bPreventSkip = false;
+	var dm = DelusionManager.Instance;
+	var playerGo = dm != null ? dm.GetPlayer(true) : null;
+	m_playerLookAt = playerGo != null ? playerGo.GetComponent<PlayerLook>() : null;
+	m_hasExtendedText = false;
+	m_extendedTextID = -1;
 	}
 
 	private void Update()
 	{
+	if (!audioAutoSkipPending) return;
+	if (audioSource == null) return;
+	if (audioSource.isPlaying) return;
+	audioAutoSkipPending = false;
+	SkipToNextTreeNode();
 	}
 
 	public void SetTree(DialogueTree tree, string speakerTagOverride = null)
@@ -605,7 +616,8 @@ public class DelusionDialogueController : MonoBehaviour
 	[IteratorStateMachine(typeof(_003COnLateTransition_003Ed__55))]
 	private IEnumerator OnLateTransition(float Time)
 	{
-		return null;
+	yield return new WaitForSeconds(Time);
+	if (currentNode != null) TransitionToTreeChoice();
 	}
 
 	public void EndDialogue()
@@ -836,15 +848,25 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private void SkipManually()
 	{
+	if (SkipTreeTextProgression() && OnDialogueSkip != null) OnDialogueSkip.Invoke();
 	}
 
 	public bool SkipTreeTextProgression()
 	{
-		return false;
+	var dm = DelusionManager.Instance;
+	if (dm == null || dm.CurrentGameState != DelusionManager.GameState.SPEECH) return false;
+	m_curNodeProgressingText = m_curNodeText;
+	m_curTxtCharProgression = m_curTxtMaxCharCnt;
+	if (OnDialogueTextUpdate != null) OnDialogueTextUpdate.Invoke();
+	StopCoroutine(StartTreeTextProgression());
+	SetTreeTextProgressionDone();
+	return true;
 	}
 
 	private void SetTreeTextProgressionDone()
 	{
+	m_textProgressionDone = true;
+	if (currentNode != null && (int)currentNode.Type == 1) StartCoroutine(OnLateTransition(currentNode.Time));
 	}
 
 	private void SkipToNextTreeNode()
@@ -870,7 +892,19 @@ public class DelusionDialogueController : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CStartTreeTextProgression_003Ed__63))]
 	private IEnumerator StartTreeTextProgression()
 	{
-		return null;
+	m_curNodeProgressingText = m_curNodeText;
+	m_textProgressionDone = false;
+	if (m_curNodeText != null && m_curNodeText.Length == 0) m_textProgressionDone = true;
+	while (!m_textProgressionDone)
+	{
+		m_curTxtCharProgression++;
+		if (OnDialogueTextUpdate != null) OnDialogueTextUpdate.Invoke();
+		var dn = DelusionDialogueNEW.Instance;
+		float speed = dn != null ? dn.TextProgressionSpeed : 0.01f;
+		yield return new WaitForSeconds(speed);
+		if (m_curTxtCharProgression >= m_curTxtMaxCharCnt) m_textProgressionDone = true;
+	}
+	SkipTreeTextProgression();
 	}
 
 	public void GoBackInDialogue()
@@ -883,9 +917,11 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public void DoPreventSkip()
 	{
+	m_bPreventSkip = true;
 	}
 
 	public void SetCurTextMaxCharCnt(int maxCharCnt)
 	{
+	m_curTxtMaxCharCnt = maxCharCnt;
 	}
 }
