@@ -65,14 +65,12 @@ public class ShopUse : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return shopInventory;
+	return shopInventory;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is List<ItemInstance> restored)
-				{
-					shopInventory = restored;
-				}
+	if (shopInventory != null) shopInventory.Clear();
+	shopInventory = state as List<ItemInstance>;
 	}
 }

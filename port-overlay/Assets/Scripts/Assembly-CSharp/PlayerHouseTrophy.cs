@@ -285,16 +285,15 @@ public class PlayerHouseTrophy : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData == null) return null;
+	if (saveData.CheckDefaultChanged()) return saveData;
+	UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			CheckDefaultData();
-			CalculateTrophy();
-		}
+	if (state is SaveData restored) saveData = restored;
+	CheckDefaultData();
 	}
 }

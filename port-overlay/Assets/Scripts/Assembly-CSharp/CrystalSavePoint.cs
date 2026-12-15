@@ -178,19 +178,12 @@ public class CrystalSavePoint : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			SetArmillarySphere();
-			if (pointActive)
-			{
-				RegisterAsCurrentSavePoint(false);
-			}
-		}
+	if (state is SaveData restored) saveData = restored;
 	}
 }

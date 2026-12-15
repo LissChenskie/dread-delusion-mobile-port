@@ -371,15 +371,13 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return m_killed || (m_spawnedInstance != null && !m_spawnedInstance.activeSelf);
+	if (respawn != null && respawn.CheckDefaultChanged()) return respawn;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is bool killed && killed)
-		{
-			m_killed = true;
-			DisableEnemy();
-		}
+	if (state is RespawnTimer restored) respawn = restored;
+	CheckRespawn();
 	}
 }

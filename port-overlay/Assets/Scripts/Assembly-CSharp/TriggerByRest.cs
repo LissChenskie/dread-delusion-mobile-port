@@ -88,14 +88,15 @@ public class TriggerByRest : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return triggerRestData;
+	if (triggerRestData == null) return null;
+	if (triggerRestData.CheckDefaultChanged()) return triggerRestData;
+	var mgr = DelusionManager.Instance;
+	if (mgr != null && mgr.debugMode) UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is TriggerByRestData restored)
-		{
-			triggerRestData = restored;
-		}
+	if (state is TriggerByRestData restored) triggerRestData = restored;
 	}
 }

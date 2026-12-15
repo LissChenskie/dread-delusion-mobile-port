@@ -136,11 +136,16 @@ public class LoreMaster : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return factToSet ?? "";
+	if (loreCompletion == null) return null;
+	if (loreCompletion.CheckDefaultChanged()) return loreCompletion;
+	var mgr = DelusionManager.Instance;
+	if (mgr != null && mgr.debugMode) UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		// Лор-челлендж не персистится отдельно; факты уже в сейве.
+	if (state is LoreCompletion restored) loreCompletion = restored;
+	if (loreCompletion != null && loreCompletion.loreChallengeComplete) LoreChallengeComplete();
 	}
 }

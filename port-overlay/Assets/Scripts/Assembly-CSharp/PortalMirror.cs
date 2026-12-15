@@ -189,19 +189,13 @@ public class PortalMirror : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			if (restored.IsActive())
-			{
-				portalMirrorState = PortalMirrorState.active;
-			}
-			RefreshVisuals();
-		}
+	if (state is SaveData restored) saveData = restored;
+	CalculatePortal();
 	}
 }
