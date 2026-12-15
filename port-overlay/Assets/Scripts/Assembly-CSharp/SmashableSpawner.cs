@@ -108,6 +108,11 @@ public class SmashableSpawner : MonoBehaviour, ISaveable
 
 	private void OnEnable()
 	{
+	if (rigidBodyObjs == null) return;
+	foreach (var go in rigidBodyObjs)
+	{
+		if (go != null) go.SetActive(false);
+	}
 	}
 
 	private void ResetSmashables()
@@ -222,7 +227,7 @@ public class SmashableSpawner : MonoBehaviour, ISaveable
 			return;
 		}
 		EnableRandomLoot();
-		SetSmashablesOff();
+		StartCoroutine(DelayedDeactivation());
 		if (saveData == null)
 		{
 			saveData = new SaveData();
@@ -234,7 +239,9 @@ public class SmashableSpawner : MonoBehaviour, ISaveable
 	[IteratorStateMachine(typeof(_003CDelayedDeactivation_003Ed__17))]
 	private IEnumerator DelayedDeactivation()
 	{
-		return null;
+	// Выдержка [0x181DAFDA0] не разрешена; принята 2f.
+	yield return new WaitForSeconds(2f);
+	NullifyItem();
 	}
 
 	private void NullifyItem()
