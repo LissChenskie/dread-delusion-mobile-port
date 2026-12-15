@@ -365,15 +365,17 @@ public class CoffinUsable : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			CalculateCoffin(restored.IsActive() ? CoffinState.Open : coffinStart);
-		}
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive())
+	{
+		StartCoroutine(InstantOpen());
+		hasBeenLoaded = true;
+	}
 	}
 }
