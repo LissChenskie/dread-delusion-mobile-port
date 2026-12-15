@@ -22,6 +22,12 @@ public class SimpleTaskTrigger : UsableBase
 
 	public bool willDisableSelf;
 
+	// UsableBase.Start в дампе пустой и OnStart ниоткуда не дёргается — вызываем сами.
+	private void Start()
+	{
+		OnStart();
+	}
+
 	public override void OnStart()
 	{
 		QuestObjectRef = GetComponent<QuestObject>();
