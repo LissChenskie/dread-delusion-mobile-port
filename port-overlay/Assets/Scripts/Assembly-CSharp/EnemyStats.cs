@@ -392,6 +392,12 @@ public class EnemyStats : MonoBehaviour
 		enemyIsDying = true;
 		wasKilledByPlayer = killedByPlayer;
 		UnityEngine.Debug.Log($"[EnemyStats] '{name}' DIED killedByPlayer={killedByPlayer}");
+		// Batch63: уведомить спавнер (лут/факты/респавн по дням).
+		var spawner = GetComponentInParent<EnemySpawner>();
+		if (spawner != null)
+		{
+			spawner.EnemyKilled(killedByPlayer);
+		}
 		StartDeath();
 	}
 
