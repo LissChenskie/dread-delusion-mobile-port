@@ -132,6 +132,15 @@ public class PortBootstrap : MonoBehaviour
 
 	// AUDIT-008: жизненный цикл Android — при сворачивании сбрасываем залипшие стики,
 	// при возврате логируем (сейвы появятся с портом DelusionSave).
+	private void OnApplicationQuit()
+	{
+		var save = DelusionSave.Instance;
+		if (save != null)
+		{
+			save.Save();
+		}
+	}
+
 	private void OnApplicationPause(bool paused)
 	{
 		Debug.Log($"[PortBoot] OnApplicationPause paused={paused}");
