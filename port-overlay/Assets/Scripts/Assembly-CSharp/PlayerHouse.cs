@@ -343,16 +343,13 @@ public class PlayerHouse : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return houseSaveData;
+	if (houseSaveData != null && houseSaveData.isChangedFromDefault) return houseSaveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is PlayerHouseData restored)
-		{
-			houseSaveData = restored;
-			ApplySavedStates();
-			RefreshHouseObjects(false);
-		}
+	if (state is PlayerHouseData restored) houseSaveData = restored;
+	if (houseSaveData != null && houseSaveData.isChangedFromDefault) RefreshHouseObjects(true);
 	}
 }

@@ -302,19 +302,13 @@ public class CrystalSkull_Master : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			if (restored.IsActive())
-			{
-				challengeComplete = true;
-				CompleteSkulls();
-			}
-		}
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive()) ChallengeComplete(true);
 	}
 }

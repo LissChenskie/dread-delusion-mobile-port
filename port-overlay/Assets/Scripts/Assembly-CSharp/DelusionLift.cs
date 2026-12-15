@@ -572,15 +572,13 @@ public class DelusionLift : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			factIsSet = restored.IsActive();
-		}
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive()) recallLocked = false;
 	}
 }
