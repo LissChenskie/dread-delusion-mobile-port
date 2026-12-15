@@ -739,29 +739,7 @@ public class DelusionItemDatabase : MonoSingleton<DelusionItemDatabase>
 
 	private void BuildDefaultUpgradeData()
 	{
-		var d = new ItemUpgradeData();
-		d.itemNull = new ItemUpgradeMats(true);
-		d.weaponCommon = new ItemUpgradeMats("ore", ItemRarity.Common, 2);
-		d.weaponFine = new ItemUpgradeMats("ore", ItemRarity.Fine, 3);
-		d.weaponShroom = new ItemUpgradeMats("ore", ItemRarity.Shroomweave, 2);
-		d.weaponClockwork = new ItemUpgradeMats("ore", ItemRarity.Clockwork, 2);
-		d.weaponVoid = new ItemUpgradeMats("ore", ItemRarity.Void, 2);
-		d.weaponEmberian = new ItemUpgradeMats("ore", ItemRarity.Emberian, 3);
-		d.weaponCommonCheap = new ItemUpgradeMats("ore", ItemRarity.Common, 1);
-		d.weaponFineCheap = new ItemUpgradeMats("ore", ItemRarity.Fine, 2);
-		d.weaponEmberianCheap = new ItemUpgradeMats("ore", ItemRarity.Emberian, 2);
-		d.weaponCommonExpensive = new ItemUpgradeMats("ore", ItemRarity.Common, 3);
-		d.weaponFineExpensive = new ItemUpgradeMats("ore", ItemRarity.Fine, 5);
-		d.weaponEmberianExpensive = new ItemUpgradeMats("ore", ItemRarity.Emberian, 5);
-		d.armourCommon = new ItemUpgradeMats("thread", ItemRarity.Common, 2);
-		d.armourFine = new ItemUpgradeMats("thread", ItemRarity.Common, 4);
-		d.armourEmberian = new ItemUpgradeMats("ore", ItemRarity.Emberian, 2);
-		d.clothingCommon = new ItemUpgradeMats("thread", ItemRarity.Common, 2);
-		d.clothingFine = new ItemUpgradeMats("thread", ItemRarity.Common, 4);
-		d.hatsCommon = new ItemUpgradeMats("thread", ItemRarity.Common, 1);
-		d.hatsFine = new ItemUpgradeMats("thread", ItemRarity.Common, 3);
-		itemUpgradeData = d;
-		UnityEngine.Debug.Log("[DelusionItemDatabase] default upgrade mats table built (approximation, original table not in assets)");
+	itemUpgradeData = new ItemUpgradeData();
 	}
 
 	private void RefreshItemFromDatabase(Item newItem, Item databaseItem)

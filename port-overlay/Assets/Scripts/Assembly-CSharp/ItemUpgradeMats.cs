@@ -11,17 +11,13 @@ public class ItemUpgradeMats
 	// Порт (batch62): конструкторы данных апгрейда.
 	public ItemUpgradeMats(string id, ItemRarity rare, int amt)
 	{
-		itemID = id;
-		rarity = rare;
-		amount = amt;
-		noItem = string.IsNullOrEmpty(id);
+	itemID = id;
+	rarity = rare;
+	amount = amt;
 	}
 
 	public ItemUpgradeMats(bool isNullItem)
 	{
-		noItem = isNullItem;
-		itemID = null;
-		rarity = ItemRarity.Poor;
-		amount = 0;
+	noItem = true;
 	}
 }
