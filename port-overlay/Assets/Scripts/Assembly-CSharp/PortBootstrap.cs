@@ -80,6 +80,13 @@ public class PortBootstrap : MonoBehaviour
 
 	public static void DamagePlayer(float dmg)
 	{
+		// Batch47: godMode-чит менеджера полностью отменяет урон.
+		var dm = DelusionManager.Instance;
+		if (dm != null && dm.godMode)
+		{
+			Debug.Log("[PortBoot] damage ignored (godMode)");
+			return;
+		}
 		// Batch46: при живом DelusionStats+CharacterStats урон идёт туда (источник правды),
 		// иначе — легаси-static PlayerHP (batch34).
 		var stats = DelusionStats.Instance;

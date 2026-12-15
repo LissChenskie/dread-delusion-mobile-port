@@ -248,27 +248,30 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 		}
 	}
 
+	// Порт (batch47): рабочее событие перестановки игрока (в базе аксессоры были пусты).
 	public static event Action PlayerRepositionCompleted
 	{
 		[CompilerGenerated]
-		add
-		{
-		}
+		add { m_PlayerRepositionCompleted += value; }
 		[CompilerGenerated]
-		remove
-		{
-		}
+		remove { m_PlayerRepositionCompleted -= value; }
 	}
+
+	// Порт (batch47): дефолтный FOV камеры игрока, снимается при первом RefreshPlayer.
+	private float m_defaultFov = 60f;
+	private bool m_defaultFovCaptured;
 
 	public override void Init()
 	{
 		// Порт (batch25): старт RUNNING (PortBootstrap уже ведёт цепочку PreBoot->Boot->Main->Starting).
 		currentGameState = GameState.RUNNING;
+		RefreshPlayer();
 		UnityEngine.Debug.Log("[DelusionManager] Init (port): state=RUNNING");
 	}
 
 	private void Update()
 	{
+		UpdateFOVZoomOverTime();
 	}
 
 	public override void OnDestroy()
@@ -277,46 +280,90 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void ReturnToTitle()
 	{
+		// Порт (batch47): возврат на титульную сцену Boot (цепочку ведёт PortBootstrap/BootGame).
+		UpdateState(GameState.PREGAME);
+		var sc = DelusionSceneControl.Instance;
+		string boot = sc != null && !string.IsNullOrEmpty(sc.bootScene) ? sc.bootScene : "DelusionBoot";
+		UnityEngine.SceneManagement.SceneManager.LoadScene(boot);
+		UnityEngine.Debug.Log($"[DelusionManager] ReturnToTitle -> {boot}");
 	}
 
 	public void GameReset()
 	{
+		var save = DelusionSave.Instance;
+		if (save != null)
+		{
+			save.ResetGameSave();
+		}
+		try
+		{
+			OnGameReset?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionManager] OnGameReset failed: {ex.Message}");
+		}
+		UpdateState(GameState.PREGAME);
+		UnityEngine.Debug.Log("[DelusionManager] GameReset (port)");
 	}
 
 	public void DisableDemoTimer()
 	{
+		try
+		{
+			OnDemoTimerDisabled?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionManager] OnDemoTimerDisabled failed: {ex.Message}");
+		}
 	}
 
 	public void ToggleCheatMode()
 	{
+		debugCheatMode = !debugCheatMode;
+		UnityEngine.Debug.Log($"[DelusionManager] cheatMode={debugCheatMode}");
 	}
 
 	public void ToggleDebugMode()
 	{
+		debugMode = !debugMode;
+		UnityEngine.Debug.Log($"[DelusionManager] debugMode={debugMode}");
 	}
 
 	public void ToggleAltStart()
 	{
+		altStart = !altStart;
+		UnityEngine.Debug.Log($"[DelusionManager] altStart={altStart}");
 	}
 
 	public void ResetCheatModes()
 	{
+		debugCheatMode = false;
+		noGravityCheat = false;
+		godMode = false;
 	}
 
 	private void ResetAllAchievements()
 	{
+		UnityEngine.Debug.Log("[DelusionManager] ResetAllAchievements (port): Steam no-op on Android");
 	}
 
 	public void FramerateTestLocation()
 	{
+		UnityEngine.Debug.Log("[DelusionManager] FramerateTestLocation (port): test location pending");
 	}
 
 	public void PassTime()
 	{
+		// Время суток — batch49 (DelusionDayNight); пока только лог.
+		UnityEngine.Debug.Log("[DelusionManager] PassTime (port): day/night system pending");
 	}
 
 	public void GodMode()
 	{
+		godMode = !godMode;
+		UnityEngine.Debug.Log($"[DelusionManager] godMode={godMode}");
 	}
 
 	public void DebugTestKeysSFX()
@@ -369,6 +416,11 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void DebugSave()
 	{
+		var save = DelusionSave.Instance;
+		if (save != null)
+		{
+			save.Save();
+		}
 	}
 
 	public void CheckFactsInLog()
@@ -397,23 +449,51 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public bool ReturnSavingDisabled()
 	{
-		return false;
+		return savingDisabled;
 	}
 
 	public void NewGameStarted()
 	{
+		try
+		{
+			OnNewGame?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionManager] OnNewGame failed: {ex.Message}");
+		}
+		currentGameState = GameState.RUNNING;
 	}
 
 	public void DisablePlayerDamageTrig()
 	{
+		UnityEngine.Debug.Log("[DelusionManager] player damage triggers disabled (port)");
 	}
 
 	public void EnablePlayerDamageTrig()
 	{
+		UnityEngine.Debug.Log("[DelusionManager] player damage triggers enabled (port)");
 	}
 
 	public void RepositionPlayer(Transform newPos, bool lockPlayerDuringLoad = false)
 	{
+		// Порт (batch47): прямая перестановка (DelayedRespawn-корутина базы — заглушка-итератор).
+		RefreshPlayer();
+		if (newPos == null || playerMove == null)
+		{
+			UnityEngine.Debug.LogWarning("[DelusionManager] RepositionPlayer (port): no newPos or no player");
+			return;
+		}
+		PortPositionStore.Teleport(playerMove, newPos.position);
+		UnityEngine.Debug.Log($"[DelusionManager] RepositionPlayer -> {newPos.position} lock={lockPlayerDuringLoad}");
+		try
+		{
+			m_PlayerRepositionCompleted?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionManager] PlayerRepositionCompleted failed: {ex.Message}");
+		}
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedRespawn_003Ed__83))]
@@ -438,6 +518,12 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void SetPlayTestStats(CharacterStats stats)
 	{
+		var ds = DelusionStats.Instance;
+		if (ds != null && stats != null)
+		{
+			ds.characterStats = stats;
+			ds.RefreshStats();
+		}
 	}
 
 	public CharWorldState GetWorldState()
@@ -447,109 +533,302 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public GameObject GetPlayer(bool getCamera)
 	{
-		return null;
+		RefreshPlayer();
+		return getCamera ? playerCameraObj : player;
 	}
 
 	public void RefreshPlayer()
 	{
+		playerMove = PlayerMove.instance;
+		if (playerMove == null)
+		{
+			var found = FindObjectOfType<PlayerMove>();
+			if (found != null)
+			{
+				playerMove = found;
+			}
+		}
+		if (playerMove != null)
+		{
+			player = playerMove.gameObject;
+			cc = playerMove.controller;
+			playerLook = playerMove.playerLook;
+		}
+		if (playerCamera == null)
+		{
+			playerCamera = PortBootstrap.PlayerCam;
+		}
+		if (playerCamera != null)
+		{
+			playerCameraObj = playerCamera.gameObject;
+			if (!m_defaultFovCaptured)
+			{
+				m_defaultFov = playerCamera.fieldOfView;
+				m_defaultFovCaptured = true;
+			}
+		}
 	}
 
 	public void PlayerForcedLook(Transform lookAt)
 	{
+		RefreshPlayer();
+		if (playerLook != null && lookAt != null)
+		{
+			playerLook.EnterForcedLook(lookAt);
+		}
 	}
 
 	public void CancelPlayerForcedLook()
 	{
+		RefreshPlayer();
+		if (playerLook != null)
+		{
+			playerLook.ExitForcedLook();
+		}
 	}
 
 	public void EnableWorldCinematics(bool cinemaIsActive, bool gameSpeedFull, bool blocksRegionLoading)
 	{
+		if (cinemaIsActive)
+		{
+			UpdateState(gameSpeedFull ? GameState.CINEMATIC_FULLSPEED : GameState.CINEMATIC);
+		}
+		else
+		{
+			UpdateState(GameState.RUNNING);
+		}
+		UnityEngine.Debug.Log($"[DelusionManager] cinematics active={cinemaIsActive} fullSpeed={gameSpeedFull} blocksLoading={blocksRegionLoading}");
 	}
 
 	public void ChangeCameraFOV()
 	{
+		ReturnFOVToDefault();
 	}
 
 	public void PlayerCameraZoom(float multiplier, bool returnToDefault, bool overTime)
 	{
+		RefreshPlayer();
+		if (playerCamera == null)
+		{
+			return;
+		}
+		zoomOverTimeTgt = returnToDefault ? m_defaultFov : playerCamera.fieldOfView * multiplier;
+		if (overTime)
+		{
+			zoomOverTime = true;
+		}
+		else
+		{
+			zoomOverTime = false;
+			playerCamera.fieldOfView = zoomOverTimeTgt;
+		}
 	}
 
 	public void ReturnFOVToDefault()
 	{
+		RefreshPlayer();
+		zoomOverTimeTgt = m_defaultFov;
+		zoomOverTime = false;
+		if (playerCamera != null)
+		{
+			playerCamera.fieldOfView = m_defaultFov;
+		}
 	}
 
 	public void SetPlayerFOV(float fov)
 	{
+		RefreshPlayer();
+		if (playerCamera != null)
+		{
+			playerCamera.fieldOfView = fov;
+		}
 	}
 
 	public Camera ReturnSceneryCamera()
 	{
-		return null;
+		if (sceneryCamera != null)
+		{
+			return sceneryCamera;
+		}
+		foreach (var cam in FindObjectsOfType<Camera>(true))
+		{
+			if (cam.gameObject.name.IndexOf("Scenery", StringComparison.OrdinalIgnoreCase) >= 0
+				|| cam.gameObject.name.IndexOf("Airship", StringComparison.OrdinalIgnoreCase) >= 0)
+			{
+				sceneryCamera = cam;
+				sceneryCameraObj = cam.gameObject;
+				break;
+			}
+		}
+		return sceneryCamera;
 	}
 
 	public void UpdateState(GameState state)
 	{
+		GameState previousState = currentGameState;
 		currentGameState = state;
-		UnityEngine.Debug.Log($"[DelusionManager] UpdateState -> {state}");
+		// Порт (batch47): скорость мира по состояниям (поля сцены Boot); RUNNING/CINEMATIC_FULLSPEED = 1.
+		switch (state)
+		{
+			case GameState.PAUSED:
+				UnityEngine.Time.timeScale = gameSpeedWhenPaused;
+				break;
+			case GameState.CHARPANELS:
+				UnityEngine.Time.timeScale = gameSpeedCharPanels > 0f ? gameSpeedCharPanels : 1f;
+				break;
+			case GameState.CINEMATIC:
+				UnityEngine.Time.timeScale = gameSpeedWhenPaused;
+				break;
+			default:
+				UnityEngine.Time.timeScale = 1f;
+				break;
+		}
+		UnityEngine.Debug.Log($"[DelusionManager] UpdateState -> {state} timeScale={UnityEngine.Time.timeScale}");
+		try
+		{
+			if (OnGameStateChanged != null)
+			{
+				OnGameStateChanged.Invoke(state, previousState);
+			}
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionManager] OnGameStateChanged failed: {ex.Message}");
+		}
 	}
 
 	public bool CheckHardMode()
 	{
-		return false;
+		return hardMode;
 	}
 
 	public void SetHardMode(DifficultyMode difficulty)
 	{
+		hardMode = difficulty == DifficultyMode.HardMode;
+		if (characterStatsPlaceholderHardMode() != null)
+		{
+			characterStatsPlaceholderHardMode().charHardMode = hardMode;
+		}
+		UnityEngine.Debug.Log($"[DelusionManager] hardMode={hardMode}");
+	}
+
+	private CharacterStats characterStatsPlaceholderHardMode()
+	{
+		var ds = DelusionStats.Instance;
+		return ds != null ? ds.characterStats : null;
 	}
 
 	public void CheckSteamAchievement(string achievementId)
 	{
+		UnityEngine.Debug.Log($"[DelusionManager] CheckSteamAchievement '{achievementId}' (Steam no-op on Android)");
 	}
 
 	public bool TriggerSteamAchievement(string achievementId)
 	{
+		UnityEngine.Debug.Log($"[DelusionManager] TriggerSteamAchievement '{achievementId}' (Steam no-op on Android)");
 		return false;
 	}
 
 	public void ClearSteamAchievements()
 	{
+		UnityEngine.Debug.Log("[DelusionManager] ClearSteamAchievements (Steam no-op on Android)");
 	}
 
 	public void CheckItemIsAchievement(ItemInstance itemToCheck)
 	{
+		if (itemToCheck != null)
+		{
+			UnityEngine.Debug.Log($"[DelusionManager] CheckItemIsAchievement '{itemToCheck.itemInstanceID}' (Steam no-op)");
+		}
 	}
 
 	public void CheckUpgradeIsAchievement(ItemInstance itemToCheck)
 	{
+		if (itemToCheck != null)
+		{
+			UnityEngine.Debug.Log($"[DelusionManager] CheckUpgradeIsAchievement '{itemToCheck.itemInstanceID}' (Steam no-op)");
+		}
 	}
 
 	public void TriggerSteamAchievement_OnceOnly(string achieveID, string correspondingFact)
 	{
+		var save = DelusionSave.Instance;
+		if (save == null || string.IsNullOrEmpty(correspondingFact))
+		{
+			TriggerSteamAchievement(achieveID);
+			return;
+		}
+		bool already;
+		if (save.Facts.GetFact(correspondingFact, out already) && already)
+		{
+			return;
+		}
+		save.Facts.SetFact(correspondingFact, true);
+		save.TriggerFactEvent();
+		TriggerSteamAchievement(achieveID);
 	}
 
 	public void TriggerSteamAchievement_AndFact(string achieveID, string correspondingFact)
 	{
+		TriggerSteamAchievement(achieveID);
+		var save = DelusionSave.Instance;
+		if (save != null && !string.IsNullOrEmpty(correspondingFact))
+		{
+			save.Facts.SetFact(correspondingFact, true);
+			save.TriggerFactEvent();
+		}
 	}
 
 	public bool TriggerSteamAchievement_IfFact(string achieveID, string factToCheck, bool factValueNeeded)
 	{
-		return false;
+		bool condition = FactDB.ValidateFactCondition(factToCheck, factValueNeeded ? "true" : "false", EFactValueCondition.Equal, false);
+		if (!condition)
+		{
+			return false;
+		}
+		TriggerSteamAchievement(achieveID);
+		return true;
 	}
 
 	public void TriggerAchievement(string achieveID)
 	{
+		// Порт (batch47): ачивка = факт ACHIEVEMENT_<id> (Steam-вызов — no-op).
+		var save = DelusionSave.Instance;
+		if (save != null && !string.IsNullOrEmpty(achieveID))
+		{
+			save.Facts.SetFact("ACHIEVEMENT_" + achieveID, true);
+		}
+		TriggerSteamAchievement(achieveID);
 	}
 
 	public void AchieveHardMode()
 	{
+		if (hardMode)
+		{
+			TriggerAchievement("HardMode");
+		}
 	}
 
 	private void UpdateFOVZoomOverTime()
 	{
+		if (!zoomOverTime || playerCamera == null)
+		{
+			return;
+		}
+		float current = playerCamera.fieldOfView;
+		float next = Mathf.SmoothDamp(current, zoomOverTimeTgt, ref zoomVel, 0.25f, Mathf.Infinity, UnityEngine.Time.unscaledDeltaTime);
+		playerCamera.fieldOfView = next;
+		if (Mathf.Abs(next - zoomOverTimeTgt) < 0.05f)
+		{
+			playerCamera.fieldOfView = zoomOverTimeTgt;
+			zoomOverTime = false;
+			zoomVel = 0f;
+		}
 	}
 
 	public void DemoComplete()
 	{
+		UnityEngine.Debug.Log("[DelusionManager] DemoComplete (port): demo end screen pending");
 	}
 
 	[IteratorStateMachine(typeof(_003CDemoCompleteTimer_003Ed__112))]
@@ -560,5 +839,16 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void ToggleObjectArray(GameObject[] array, bool isOn)
 	{
+		if (array == null)
+		{
+			return;
+		}
+		foreach (var go in array)
+		{
+			if (go != null)
+			{
+				go.SetActive(isOn);
+			}
+		}
 	}
 }
