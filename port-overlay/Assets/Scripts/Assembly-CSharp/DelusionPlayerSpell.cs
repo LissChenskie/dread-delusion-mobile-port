@@ -829,7 +829,16 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	private void SpellAirshipReturn()
 	{
-		UnityEngine.Debug.Log("[DelusionPlayerSpell] airship return (pending airship port)");
+		// Batch60: варп ближайшего дирижабля к игроку.
+		var ship = FindObjectOfType<AirshipController>();
+		if (ship != null)
+		{
+			ship.WarpToClosestDockToPlayer();
+		}
+		else
+		{
+			UnityEngine.Debug.LogWarning("[DelusionPlayerSpell] airship return: no AirshipController in scene");
+		}
 	}
 
 	private bool CheckCanTeleport()
