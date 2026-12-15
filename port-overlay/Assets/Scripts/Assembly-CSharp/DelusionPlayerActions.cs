@@ -1805,7 +1805,8 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		}
 		else if (id.Contains("throw") || id.Contains("knife") || id.Contains("bomb"))
 		{
-			UnityEngine.Debug.Log($"[DelusionPlayerActions] throwable '{itemToUse.ReturnItemName()}' (ThrowableItem port pending)");
+			StartCoroutine(ThrowWeapon(isQuickSlot, itemToUse, 0));
+			consumed = false;
 		}
 		else if (id.Contains("summon") || id.Contains("syringe"))
 		{
@@ -2037,7 +2038,28 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private IEnumerator ThrowWeapon(bool isQuickSlot, ItemInstance itemInst, int which)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims == null || playerAnims.itemCamera == null) yield break;
+	ROT_HOLD = playerAnims.itemCamera.transform.rotation;
+	if (playerAnims.throwable != null)
+	{
+		var container = playerAnims.throwable.transform.GetChild(0);
+		foreach (Transform child in container) child.gameObject.SetActive(false);
+		int index = which;
+		if (itemInst != null)
+		{
+			if ((int)itemInst.rarity > 0) index++;
+			if ((int)itemInst.rarity > 1) index++;
+		}
+		playerAnims.throwable.SetActive(true);
+		container.GetChild(index).gameObject.SetActive(true);
+		playerAnims.TriggerUseAnimation(playerAnims.throwable, null);
+		// Выдержка [0x181DAFC14] не разрешена; принята 0.5f.
+		yield return new WaitForSeconds(0.5f);
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.weaponSlash_Instant);
+		playerAnims.Throw(index, ROT_HOLD);
+	}
 	}
 
 	private void SeperateAlcoholEffects(ItemInstance itemInst)
