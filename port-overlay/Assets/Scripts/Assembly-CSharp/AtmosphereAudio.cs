@@ -178,14 +178,31 @@ public class AtmosphereAudio : MonoBehaviour
 		SetReverb(reverbMixCurrent, m_currentDecay);
 	}
 
+	private float m_lastReverbVol = float.NaN;
+	private float m_lastReverbDecay = float.NaN;
+	private bool m_reverbUnavailable;
+
 	private void SetReverb(float vol, float decay)
 	{
-		if (mixer == null)
+		if (mixer == null || m_reverbUnavailable)
 		{
 			return;
 		}
-		// Имена exposed-параметров реверба в микшере оригинала неизвестны — false-safe вызовы.
-		mixer.SetFloat("ReverbLevel", vol);
-		mixer.SetFloat("ReverbDecay", decay);
+		// SmoothReverb зовёт каждый кадр: без кэша SetFloat спамит ворнингами микшера,
+		// а exposed-параметров ReverbLevel/ReverbDecay в портовом микшере нет — отключаемся после первого отказа.
+		if (!float.IsNaN(m_lastReverbVol) && Mathf.Abs(vol - m_lastReverbVol) < 0.001f && Mathf.Abs(decay - m_lastReverbDecay) < 0.001f)
+		{
+			return;
+		}
+		bool okLevel = mixer.SetFloat("ReverbLevel", vol);
+		bool okDecay = mixer.SetFloat("ReverbDecay", decay);
+		if (!okLevel || !okDecay)
+		{
+			m_reverbUnavailable = true;
+			UnityEngine.Debug.LogWarning("[AtmosphereAudio] reverb exposed params missing in mixer — reverb control disabled");
+			return;
+		}
+		m_lastReverbVol = vol;
+		m_lastReverbDecay = decay;
 	}
 }

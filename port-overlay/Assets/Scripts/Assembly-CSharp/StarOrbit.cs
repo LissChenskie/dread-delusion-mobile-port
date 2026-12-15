@@ -82,11 +82,24 @@ public class StarOrbit : MonoBehaviour, ISaveable
 					mainLight.intensity = CalcDifferenceAdd(noonLight, nightLight, seconds);
 				}
 				float daylight = CalcDifferenceSubtract(1f, 0f, seconds);
-				RenderSettings.ambientIntensity = Mathf.Lerp(0.3f, maxAmbient > 0f ? maxAmbient : 1f, daylight);
-				RenderSettings.ambientSkyColor = new Color(
-					Mathf.Lerp(minAmbientRed, 1f, daylight),
-					Mathf.Lerp(minAmbientGreen, 1f, daylight),
-					Mathf.Lerp(minAmbientBlue, 1f, daylight), 1f);
+				// Серийные значения сцены — на шкале 0-255 (maxAmbient=240, minAmbientRGB=45/65/110):
+				// оригинал делит на 255. Сырые значения давали ambientIntensity ~200 и выбивали экспозицию в белое.
+				float maxAmb = NormalizeAmbient(maxAmbient);
+				if (maxAmb <= 0f)
+				{
+					maxAmb = 1f;
+				}
+				RenderSettings.ambientIntensity = Mathf.Lerp(0.25f, maxAmb, daylight);
+				Color minCol = new Color(
+					NormalizeAmbient(minAmbientRed),
+					NormalizeAmbient(minAmbientGreen),
+					NormalizeAmbient(minAmbientBlue), 1f);
+				RenderSettings.ambientSkyColor = Color.Lerp(minCol, Color.white, daylight);
+	}
+
+	private float NormalizeAmbient(float value)
+	{
+		return value > 1f ? value / 255f : value;
 	}
 
 	private float CalculateDifference(float maxValue, float minValue, float seconds)
