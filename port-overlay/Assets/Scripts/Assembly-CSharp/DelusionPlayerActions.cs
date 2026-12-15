@@ -1815,7 +1815,8 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		}
 		else if (id.Contains("vision"))
 		{
-			UnityEngine.Debug.Log($"[DelusionPlayerActions] vision bottle '{itemToUse.ReturnItemName()}' (pending)");
+			StartCoroutine(UseVisionBottle(isQuickSlot, itemToUse));
+			consumed = false;
 		}
 		else if (id.Contains("truth"))
 		{
@@ -2127,7 +2128,38 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private IEnumerator UseVisionBottle(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.visionBottle);
+	// Выдержки [0x181DAFC34]/[0x181DAFC20] не разрешены; приняты 0.8/0.5.
+	yield return new WaitForSeconds(0.8f);
+	if (playerAnims != null && playerAnims.smokePuffEffect != null)
+	{
+		var child = playerAnims.smokePuffEffect.transform.GetChild(0);
+		if (child != null) child.gameObject.SetActive(true);
+		playerAnims.smokePuffEffect.gameObject.SetActive(true);
+		playerAnims.smokePuffEffect.Play();
+	}
+	yield return new WaitForSeconds(0.5f);
+	if (itemInst == null || itemInst.item == null) yield break;
+	string id = itemInst.item.itemID;
+	var dn = DelusionDialogueNEW.Instance;
+	if (dn == null) yield break;
+	if (id.Contains("visionsFrost"))
+	{
+		if (visionFrost == null) yield break;
+		dn.ActivateCharacterName(false, null, false);
+		dn.ActivateDialogueTree(visionFrost, "VisionSpeaker");
+		yield break;
+	}
+	DialogueTree target = null;
+	if (id.Contains("visionsA")) target = visionA;
+	else if (id.Contains("visionsB")) target = visionB;
+	else if (id.Contains("visionsC")) target = visionC;
+	else if (id.Contains("visionsD")) target = visionD;
+	else if (id.Contains("visionsE")) target = visionE;
+	else if (id.Contains("visionsF")) target = visionF;
+	if (target == null) yield break;
+	dn.ActivateDialogueTree(target, null);
 	}
 
 	private IEnumerator UseHealthPotion(bool isQuickSlot, ItemInstance itemInst)
