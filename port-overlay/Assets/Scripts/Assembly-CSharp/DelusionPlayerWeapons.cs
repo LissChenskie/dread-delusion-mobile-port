@@ -663,6 +663,17 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 			{
 				int dmg = CalculateDamage(true, isPower);
 				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
+				// Batch67: отравленное оружие (DelusionBuffs PoisonedWeapons).
+				var save = DelusionSave.Instance;
+				bool poisonedWeapons = false;
+				if (save != null && save.Facts != null)
+				{
+					save.Facts.GetFact("poisonedWeapons", out poisonedWeapons);
+				}
+				if (poisonedWeapons)
+				{
+					stats.ApplyPoison(5);
+				}
 				UnityEngine.Debug.Log($"[DelusionPlayerWeapons] melee hit dmg={dmg} power={isPower}");
 				if (stats.currentHealth <= 0)
 				{
