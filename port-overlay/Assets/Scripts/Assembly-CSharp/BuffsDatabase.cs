@@ -1,12 +1,11 @@
 // Порт (batch67): фабрика баффов BuffsDatabase — создаёт Buff и отдаёт в DelusionBuffs.AddBuff.
 public class BuffsDatabase
 {
-	private static Buff MakeBuff(string buffName, int value, float timer, bool isInfinite, Buff.AbilityBuff ability, Buff.BuffQuality quality, SkillType statType)
+	private static Buff MakeBuff(string buffName, string buffSpriteID, int value, float timer, bool isInfinite, Buff.AbilityBuff ability, Buff.BuffQuality quality, SkillType statType)
 	{
-		var buff = new Buff(buffName, null, value, timer, isInfinite, ability, quality, statType, true, false);
-		// Конструктор базы пустой — поля выставляем явно.
+		var buff = new Buff(buffName, buffSpriteID, value, timer, isInfinite, ability, quality, statType, true, false);
 		buff.buffName = buffName;
-		buff.buffSpriteID = null;
+		buff.buffSpriteID = buffSpriteID;
 		buff.buffValue = value;
 		buff.buffMaxCountdown = timer;
 		buff.buffCountdown = timer;
@@ -30,12 +29,14 @@ public class BuffsDatabase
 
 	public void AddGenericSkillBuff(SkillType skillType, int skillAmt, float timer, bool createNotification)
 	{
-		Apply(MakeBuff("Skill_" + skillType, skillAmt, timer, timer <= 0f, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, skillType));
+		Apply(MakeBuff("Skill_" + skillType, null, skillAmt, timer, timer <= 0f, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, skillType));
 	}
 
 	public void ApplyFatigue()
 	{
-		Apply(MakeBuff("Fatigue", 0, 0f, true, Buff.AbilityBuff.Fatigue, Buff.BuffQuality.Standard, SkillType.None));
+		Apply(MakeBuff("Fatigue", "debuffFatigue", 0, 0f, true, Buff.AbilityBuff.Fatigue, Buff.BuffQuality.Standard, SkillType.None));
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.SetThresholdToHalfStam();
 	}
 
 	public void RemoveFatigue()
@@ -46,7 +47,7 @@ public class BuffsDatabase
 
 	public void ApplyCurse(float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Curse", 0, timer, isInfinite, Buff.AbilityBuff.Curse, Buff.BuffQuality.Standard, SkillType.None));
+		Apply(MakeBuff("Curse", "debuffCurse", 0, timer, isInfinite, Buff.AbilityBuff.Curse, Buff.BuffQuality.Standard, SkillType.None));
 	}
 
 	public void RemoveCurse()
@@ -57,7 +58,7 @@ public class BuffsDatabase
 
 	public void ApplyPoison(int damage, float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Poison", damage, timer, isInfinite, Buff.AbilityBuff.Poison, Buff.BuffQuality.Standard, SkillType.Health));
+		Apply(MakeBuff("Poison", null, damage, timer, isInfinite, Buff.AbilityBuff.Poison, Buff.BuffQuality.Standard, SkillType.Health));
 	}
 
 	public void RemovePoison()
@@ -68,27 +69,27 @@ public class BuffsDatabase
 
 	public void ApplyLuck(float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Luck", 0, timer, isInfinite, Buff.AbilityBuff.Luck, Buff.BuffQuality.Standard, SkillType.None));
+		Apply(MakeBuff("Luck", null, 0, timer, isInfinite, Buff.AbilityBuff.Luck, Buff.BuffQuality.Standard, SkillType.None));
 	}
 
 	public void ApplyRested(float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Rested", 0, timer, isInfinite, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.None));
+		Apply(MakeBuff("Rested", null, 0, timer, isInfinite, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.None));
 	}
 
 	public void ApplyRegenBuff(int buffValue, float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Regen", buffValue, timer, isInfinite, Buff.AbilityBuff.Regen, Buff.BuffQuality.Standard, SkillType.Health));
+		Apply(MakeBuff("Regen", null, buffValue, timer, isInfinite, Buff.AbilityBuff.Regen, Buff.BuffQuality.Standard, SkillType.Health));
 	}
 
 	public void ApplyCastBuff(int buffValue, float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Cast", buffValue, timer, isInfinite, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.Casting));
+		Apply(MakeBuff("Cast", null, buffValue, timer, isInfinite, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.Casting));
 	}
 
 	public void ApplyDefenceBuff(int buffValue, float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Defence", buffValue, timer, isInfinite, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.Defence));
+		Apply(MakeBuff("Defence", null, buffValue, timer, isInfinite, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.Defence));
 	}
 
 	public void RemoveLuck()
@@ -99,47 +100,42 @@ public class BuffsDatabase
 
 	public void ApplyRegenHeal(int healing, float timer)
 	{
-		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.ChangeHealth(healing, false);
-		}
-		Apply(MakeBuff("RegenHeal", healing, timer, false, Buff.AbilityBuff.Regen, Buff.BuffQuality.Standard, SkillType.Health));
+		Apply(MakeBuff("RegenHeal", "smallHeal", healing, timer, false, Buff.AbilityBuff.Regen, Buff.BuffQuality.Standard, SkillType.Health));
 	}
 
 	public void ApplyAllyBuff(int value, float timer)
 	{
-		Apply(MakeBuff("Ally", value, timer, false, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.None));
+		Apply(MakeBuff("Ally", null, value, timer, false, Buff.AbilityBuff.None, Buff.BuffQuality.Standard, SkillType.None));
 	}
 
 	public void ApplyPoisonedWeapons(int enemyDebuffDuration, float playerBuffDuration)
 	{
-		Apply(MakeBuff("PoisonedWeapons", enemyDebuffDuration, playerBuffDuration, false, Buff.AbilityBuff.PoisonedWeapons, Buff.BuffQuality.Standard, SkillType.Damage));
+		Apply(MakeBuff("PoisonedWeapons", null, enemyDebuffDuration, playerBuffDuration, false, Buff.AbilityBuff.PoisonedWeapons, Buff.BuffQuality.Standard, SkillType.Damage));
 	}
 
 	public void ApplyAgility(int amount, float timer)
 	{
-		Apply(MakeBuff("Agility", amount, timer, false, Buff.AbilityBuff.Agility_SpeedOnly, Buff.BuffQuality.Standard, SkillType.Agility));
+		Apply(MakeBuff("Agility", null, amount, timer, false, Buff.AbilityBuff.Agility_SpeedOnly, Buff.BuffQuality.Standard, SkillType.Agility));
 	}
 
 	public void ApplyAgility_SpeedOnly(int amount, float timer)
 	{
-		Apply(MakeBuff("Agility_SpeedOnly", amount, timer, false, Buff.AbilityBuff.Agility_SpeedOnly, Buff.BuffQuality.Standard, SkillType.Agility));
+		Apply(MakeBuff("Agility_SpeedOnly", null, amount, timer, false, Buff.AbilityBuff.Agility_SpeedOnly, Buff.BuffQuality.Standard, SkillType.Agility));
 	}
 
 	public void ApplyTruth(float timer, bool isInfinite)
 	{
-		Apply(MakeBuff("Truth", 0, timer, isInfinite, Buff.AbilityBuff.RevealTruth, Buff.BuffQuality.Standard, SkillType.None));
+		Apply(MakeBuff("Truth", null, 0, timer, isInfinite, Buff.AbilityBuff.RevealTruth, Buff.BuffQuality.Standard, SkillType.None));
 	}
 
 	public void ApplyFade(float timer)
 	{
-		Apply(MakeBuff("Fade", 0, timer, false, Buff.AbilityBuff.Fade, Buff.BuffQuality.Standard, SkillType.None));
+		Apply(MakeBuff("Fade Spell", "smallFade", 0, timer, false, Buff.AbilityBuff.Fade, Buff.BuffQuality.Standard, SkillType.None));
 	}
 
 	public void ApplyDrunk(int amount, float timer)
 	{
-		Apply(MakeBuff("Drunk", amount, timer, false, Buff.AbilityBuff.Drunk, Buff.BuffQuality.Standard, SkillType.Charm));
+		Apply(MakeBuff("Drunk", "BuffDrunk", amount, timer, false, Buff.AbilityBuff.Drunk, Buff.BuffQuality.Standard, SkillType.Charm));
 	}
 
 	public void RemoveTruth()
