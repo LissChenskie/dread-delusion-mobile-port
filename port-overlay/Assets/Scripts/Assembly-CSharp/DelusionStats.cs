@@ -1,0 +1,1308 @@
+using System;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class DelusionStats : MonoSingleton<DelusionStats>
+{
+	public enum CoreStats
+	{
+		Might = 0,
+		Guile = 1,
+		Wisdom = 2,
+		Persona = 3
+	}
+
+	[SerializeField]
+	[Header("Reset")]
+	private bool resetOnAwake;
+
+	[Header("Character Stats SO")]
+	public CharacterStats characterStats;
+
+	[Header("Character Stats GUI Objects")]
+	[SerializeField]
+	private GameObject healthBar;
+
+	[SerializeField]
+	private GameObject manaBar;
+
+	[SerializeField]
+	private GameObject staminaBar;
+
+	[SerializeField]
+	private GameObject stamThresholdBar;
+
+	[SerializeField]
+	private Text healthText;
+
+	[SerializeField]
+	private Text manaText;
+
+	[SerializeField]
+	private Text stamText;
+
+	[SerializeField]
+	private StaminaUI_FlashRed staminaFlashScript;
+
+	public SummonUIParent summonUIParent;
+
+	[SerializeField]
+	private Text coinsAmt;
+
+	[SerializeField]
+	private Text delusionAmt;
+
+	[SerializeField]
+	private Text glimmersNeeded;
+
+	[SerializeField]
+	private Text lockpicksAmt;
+
+	[SerializeField]
+	private Slider glimmersBar;
+
+	[SerializeField]
+	private Text[] coreStatNums;
+
+	[SerializeField]
+	private Button[] coreStatLvlUpBtns;
+
+	[SerializeField]
+	private Slider[] coreStatSliders;
+
+	[Header("Stats Variables")]
+	[SerializeField]
+	private int baseGlimmersNeeded;
+
+	[SerializeField]
+	private int[] delusionThresholds;
+
+	[SerializeField]
+	private float staminaDelayTime;
+
+	private float staminaRegenDelayCounter;
+
+	private float glimmersAsPercentage;
+
+	private int totalGlimmersNeeded;
+
+	[Header("GUI Bar Sizes")]
+	private float defaultHeight;
+
+	private float statBarSize;
+
+	[CompilerGenerated]
+	private Action m_OnSavePointChanged;
+
+	[CompilerGenerated]
+	private Action m_OnCharWorldStateChanged;
+
+	[CompilerGenerated]
+	private Action m_OnStatsRefreshed;
+
+	[HideInInspector]
+	[Header("Buff Variables")]
+	public int playerIsPoisoned;
+
+	[HideInInspector]
+	public int playerIsRegen;
+
+	[HideInInspector]
+	public float healthRegenFactor;
+
+	[HideInInspector]
+	public bool healthRegenerates;
+
+	[HideInInspector]
+	public bool regenPotion;
+
+	[HideInInspector]
+	public bool manaRegenerates;
+
+	[HideInInspector]
+	public bool playerIsFatigued;
+
+	[HideInInspector]
+	public bool playerIsCursed;
+
+	[HideInInspector]
+	public bool playerIsAgility;
+
+	[HideInInspector]
+	public float agilityBuffAmount;
+
+	[HideInInspector]
+	public bool playerManaDrain_Truth;
+
+	[HideInInspector]
+	public bool playerManaDrain_Stamina;
+
+	public bool playerIsLucky;
+
+	[HideInInspector]
+	public bool stamThresholdBuff;
+
+	public const float maxPierceMulti = 0.5f;
+
+	private bool staminaWarningDelay;
+
+	private int oldPicks;
+
+	private int oldCoins;
+
+	private CoreStats coreStat;
+
+	// Порт (batch46): события с рабочими add/remove (в базе аксессоры были пусты).
+	public event Action OnSavePointChanged
+	{
+		[CompilerGenerated]
+		add { m_OnSavePointChanged += value; }
+		[CompilerGenerated]
+		remove { m_OnSavePointChanged -= value; }
+	}
+
+	public event Action OnCharWorldStateChanged
+	{
+		[CompilerGenerated]
+		add { m_OnCharWorldStateChanged += value; }
+		[CompilerGenerated]
+		remove { m_OnCharWorldStateChanged -= value; }
+	}
+
+	public event Action OnStatsRefreshed
+	{
+		[CompilerGenerated]
+		add { m_OnStatsRefreshed += value; }
+		[CompilerGenerated]
+		remove { m_OnStatsRefreshed -= value; }
+	}
+
+	// Порт (batch46): CharacterStats SO — источник правды HP/маны/стамины/монет.
+	// Монеты дополнительно зеркалятся в int-факт "coin" (системы batch44/45 уже читают оттуда);
+	// при Init факт имеет приоритет, если стат ещё нулевой.
+	private float m_slowTimer;
+	private float m_stamWarnTimer;
+
+	private int MaxHealth()
+	{
+		return characterStats != null && characterStats.maxHealth != null ? characterStats.maxHealth.GetValue() : 100;
+	}
+
+	private int MaxMana()
+	{
+		return characterStats != null && characterStats.maxMana != null ? characterStats.maxMana.GetValue() : 0;
+	}
+
+	private int MaxStamina()
+	{
+		return characterStats != null && characterStats.maxStamina != null ? characterStats.maxStamina.GetValue() : 100;
+	}
+
+	private int StatVal(Stat stat)
+	{
+		return stat != null ? stat.GetValue() : 0;
+	}
+
+	private int CoreVal(StatCore core)
+	{
+		return core != null ? core.GetValue(true) : 0;
+	}
+
+	private void SyncCoinFromFactIfNeeded()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		var save = DelusionSave.Instance;
+		if (save == null || save.Facts == null)
+		{
+			return;
+		}
+		int factCoin;
+		if (save.Facts.GetFact("coin", out factCoin) && factCoin != characterStats.coin)
+		{
+			// Факт писали ChangePlayerCoin/TaskStageTrigger до инициализации статов.
+			characterStats.coin = factCoin;
+		}
+	}
+
+	public override void Init()
+	{
+		if (characterStats == null)
+		{
+			Debug.LogWarning("[DelusionStats] Init (port): characterStats SO not assigned");
+			return;
+		}
+		SyncCoinFromFactIfNeeded();
+		if (resetOnAwake)
+		{
+			ResetAllStats();
+		}
+		// Числовые зеркала для ValidateCharmCondition и диалоговых проверок.
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("charm", GetCharmSkill());
+			save.Facts.SetFact("coin", characterStats.coin);
+		}
+		RefreshStats();
+		Debug.Log($"[DelusionStats] Init (port): hp={characterStats.currentHealth:F0}/{MaxHealth()} mana={characterStats.currentMana:F0}/{MaxMana()} stam={characterStats.currentStamina:F0}/{MaxStamina()} coin={characterStats.coin}");
+	}
+
+	public override void OnDestroy()
+	{
+	}
+
+	private void OnEnable()
+	{
+	}
+
+	private void OnDisable()
+	{
+	}
+
+	// Порт: троттлинг SlowUpdate (в оригинале его дёргал менеджер; здесь — свой таймер).
+	private void Update()
+	{
+		m_slowTimer += Time.unscaledDeltaTime;
+		if (m_slowTimer >= 0.25f)
+		{
+			m_slowTimer = 0f;
+			SlowUpdate();
+		}
+		if (staminaWarningDelay)
+		{
+			m_stamWarnTimer += Time.unscaledDeltaTime;
+			if (m_stamWarnTimer >= 2f)
+			{
+				staminaWarningDelay = false;
+				m_stamWarnTimer = 0f;
+			}
+		}
+	}
+
+	private void SlowUpdate()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		CalculateHealthRegen();
+		CalculateManaRegen();
+		CalculateStaminaRegen();
+		UpdateStaminaGUI();
+	}
+
+	private void StaminaWarningDelay()
+	{
+		staminaWarningDelay = true;
+		m_stamWarnTimer = 0f;
+	}
+
+	private void BuffColouredText(StatCore stat, Text text)
+	{
+		if (text != null)
+		{
+			text.color = Color.white;
+		}
+	}
+
+	public void ResetAllStats()
+	{
+		if (characterStats != null)
+		{
+			characterStats.ResetStats();
+		}
+		playerIsPoisoned = 0;
+		playerIsRegen = 0;
+		healthRegenerates = false;
+		regenPotion = false;
+		manaRegenerates = false;
+		playerIsFatigued = false;
+		playerIsCursed = false;
+		playerIsAgility = false;
+		playerManaDrain_Truth = false;
+		playerManaDrain_Stamina = false;
+		playerIsLucky = false;
+		stamThresholdBuff = false;
+		RefreshStats();
+	}
+
+	public void RefreshStats()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		CalulateRegen();
+		CheckCursed();
+		CalculateMaxPicks();
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("charm", GetCharmSkill());
+		}
+		UpdateHealthGUI();
+		UpdateManaGUI();
+		UpdateCharacterGUI();
+		UpdateStaminaGUI();
+		try
+		{
+			m_OnStatsRefreshed?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[DelusionStats] OnStatsRefreshed failed: {ex.Message}");
+		}
+	}
+
+	private void CheckStatsFull()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		bool full = characterStats.currentHealth >= MaxHealth() && characterStats.currentMana >= MaxMana() && characterStats.currentStamina >= MaxStamina();
+		Debug.Log($"[DelusionStats] stats full={full}");
+	}
+
+	private System.Collections.Generic.List<Stat> AllStats()
+	{
+		if (characterStats == null)
+		{
+			return null;
+		}
+		if (characterStats.allStatsList == null)
+		{
+			characterStats.allStatsList = new System.Collections.Generic.List<Stat>
+			{
+				characterStats.maxHealth, characterStats.maxMana, characterStats.maxStamina, characterStats.regen,
+				characterStats.damage, characterStats.lockpick, characterStats.charm, characterStats.lore,
+				characterStats.defence, characterStats.agility, characterStats.casting, characterStats.barter,
+				characterStats.armour, characterStats.weapon1Damage, characterStats.weapon2Damage
+			};
+		}
+		return characterStats.allStatsList;
+	}
+
+	public void RemoveEquipmentStatMods()
+	{
+		RemoveAllModsOfType(StatModifier.StatModType.Equipment);
+	}
+
+	public void RemoveItemBoostStatMods()
+	{
+		RemoveAllModsOfType(StatModifier.StatModType.ItemBoost);
+	}
+
+	public void RemoveAllModsOfType(StatModifier.StatModType modType)
+	{
+		var all = AllStats();
+		if (all == null)
+		{
+			return;
+		}
+		foreach (var stat in all)
+		{
+			if (stat != null)
+			{
+				stat.RemoveAllModsOfType(modType);
+			}
+		}
+		RefreshStats();
+	}
+
+	public void RefreshStoryModifiers()
+	{
+		RefreshStats();
+	}
+
+	public void ResetDelusions()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.delusions = 0;
+		characterStats.totalDelusions = 0;
+		characterStats.glimmers = 0;
+		characterStats.totalGlimmersGained = 0;
+		RefreshStats();
+	}
+
+	public void ApplyCharCreationDelusions()
+	{
+		// Создание персонажа (CharCreation UI) — отдельный этап; здесь только рефреш.
+		RefreshStats();
+	}
+
+	private static void SetBarValue(GameObject bar, float normalized)
+	{
+		if (bar == null)
+		{
+			return;
+		}
+		var slider = bar.GetComponentInChildren<Slider>(true);
+		if (slider != null)
+		{
+			slider.normalizedValue = Mathf.Clamp01(normalized);
+			return;
+		}
+		var image = bar.GetComponentInChildren<Image>(true);
+		if (image != null && image.type == Image.Type.Filled)
+		{
+			image.fillAmount = Mathf.Clamp01(normalized);
+		}
+	}
+
+	private void UpdateHealthGUI()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		SetBarValue(healthBar, MaxHealth() > 0 ? characterStats.currentHealth / MaxHealth() : 0f);
+		if (healthText != null)
+		{
+			healthText.text = $"{Mathf.CeilToInt(characterStats.currentHealth)}/{MaxHealth()}";
+		}
+	}
+
+	private void UpdateManaGUI()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		SetBarValue(manaBar, MaxMana() > 0 ? characterStats.currentMana / MaxMana() : 0f);
+		if (manaText != null)
+		{
+			manaText.text = $"{Mathf.CeilToInt(characterStats.currentMana)}/{MaxMana()}";
+		}
+	}
+
+	private void UpdateCharacterGUI()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		if (coinsAmt != null)
+		{
+			coinsAmt.text = characterStats.coin.ToString();
+		}
+		if (delusionAmt != null)
+		{
+			delusionAmt.text = characterStats.delusions.ToString();
+		}
+		if (lockpicksAmt != null)
+		{
+			lockpicksAmt.text = characterStats.picks.ToString();
+		}
+		int needed = CaluclateGlimmersNeeded();
+		if (glimmersNeeded != null)
+		{
+			glimmersNeeded.text = $"{characterStats.glimmers}/{needed}";
+		}
+		if (glimmersBar != null)
+		{
+			glimmersBar.normalizedValue = needed > 0 ? Mathf.Clamp01((float)characterStats.glimmers / needed) : 0f;
+		}
+		if (coreStatNums != null)
+		{
+			int[] cores = new[] { CoreVal(characterStats.might), CoreVal(characterStats.guile), CoreVal(characterStats.wisdom), CoreVal(characterStats.persona) };
+			for (int i = 0; i < coreStatNums.Length && i < cores.Length; i++)
+			{
+				if (coreStatNums[i] != null)
+				{
+					coreStatNums[i].text = cores[i].ToString();
+					BuffColouredText(null, coreStatNums[i]);
+				}
+			}
+		}
+	}
+
+	private void UpdateStaminaGUI()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		SetBarValue(staminaBar, MaxStamina() > 0 ? characterStats.currentStamina / MaxStamina() : 0f);
+		if (stamText != null)
+		{
+			stamText.text = $"{Mathf.CeilToInt(characterStats.currentStamina)}/{MaxStamina()}";
+		}
+		float thresholdNorm = MaxStamina() > 0 ? characterStats.staminaThreshold / MaxStamina() : 0f;
+		SetBarValue(stamThresholdBar, thresholdNorm);
+	}
+
+	public CharWorldState GetWorldState()
+	{
+		return characterStats != null ? characterStats.charWorldState : CharWorldState.NewGame;
+	}
+
+	public void ChangeCharWorldState(CharWorldState newState)
+	{
+		if (characterStats != null)
+		{
+			characterStats.charWorldState = newState;
+		}
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+		{
+			dm.ChangeWorldState(newState);
+		}
+		try
+		{
+			m_OnCharWorldStateChanged?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[DelusionStats] OnCharWorldStateChanged failed: {ex.Message}");
+		}
+		Debug.Log($"[DelusionStats] ChangeCharWorldState -> {newState}");
+	}
+
+	public int CheckDaysPassed()
+	{
+		return characterStats != null ? characterStats.daysPlayed : 0;
+	}
+
+	private void CalculateMaxPicks()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.maxPicks = Mathf.Max(1, CoreVal(characterStats.guile));
+		if (characterStats.picks > characterStats.maxPicks)
+		{
+			characterStats.picks = characterStats.maxPicks;
+		}
+	}
+
+	public static int CalculateDefReduction(int atk, int def, float piercing)
+	{
+		// Порт (batch46): защита гасит долю урона def/(def+50), piercing срезает до maxPierceMulti.
+		if (atk <= 0 || def <= 0)
+		{
+			return Mathf.Max(0, atk);
+		}
+		float pierce = Mathf.Clamp(piercing, 0f, maxPierceMulti);
+		float reduction = Mathf.Clamp01((float)def / (def + 50f)) * (1f - pierce / maxPierceMulti * 0.5f);
+		int result = Mathf.RoundToInt(atk * (1f - reduction));
+		return Mathf.Max(1, result);
+	}
+
+	public int CalculateFullWeaponDamage(int weaponDamage)
+	{
+		if (characterStats == null)
+		{
+			return weaponDamage;
+		}
+		return weaponDamage + StatVal(characterStats.damage) + CoreVal(characterStats.might);
+	}
+
+	public int SyphonRingDamageMod(int origValue)
+	{
+		// Кольцо-сифон не портировано — модификатор нейтрален.
+		return origValue;
+	}
+
+	public int CalculateStamReducedWpnDamage(int weaponDamage)
+	{
+		if (characterStats == null)
+		{
+			return weaponDamage;
+		}
+		if (characterStats.currentStamina <= characterStats.staminaThreshold)
+		{
+			return Mathf.RoundToInt(weaponDamage * 0.5f);
+		}
+		return weaponDamage;
+	}
+
+	public int CalculateDefencePlusArmour()
+	{
+		if (characterStats == null)
+		{
+			return 0;
+		}
+		return StatVal(characterStats.defence) + StatVal(characterStats.armour);
+	}
+
+	public void CheckCursed()
+	{
+		playerIsCursed = characterStats != null && characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("cursed");
+	}
+
+	public void ToggleHealthRegen()
+	{
+		healthRegenerates = !healthRegenerates;
+	}
+
+	public void CalulateRegen()
+	{
+		// Порт: простые баффы по именам (simpleBuffs) включают регены; фактор — стат regen.
+		if (characterStats == null)
+		{
+			return;
+		}
+		bool hasRegen = characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("regen");
+		bool hasRegenPotion = characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("regenPotion");
+		healthRegenerates = hasRegen || hasRegenPotion;
+		regenPotion = hasRegenPotion;
+		manaRegenerates = characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("manaRegen");
+		healthRegenFactor = StatVal(characterStats.regen);
+		if (characterStats.allBuffs != null)
+		{
+			foreach (var buff in characterStats.allBuffs)
+			{
+				if (buff == null)
+				{
+					continue;
+				}
+				if (buff.abilityBuff == Buff.AbilityBuff.Regen)
+				{
+					healthRegenerates = true;
+				}
+				else if (buff.abilityBuff == Buff.AbilityBuff.RegenPotion)
+				{
+					healthRegenerates = true;
+					regenPotion = true;
+				}
+				else if (buff.abilityBuff == Buff.AbilityBuff.Poison)
+				{
+					playerIsPoisoned = Mathf.Max(playerIsPoisoned, 1);
+				}
+				else if (buff.abilityBuff == Buff.AbilityBuff.Fatigue)
+				{
+					playerIsFatigued = true;
+				}
+				else if (buff.abilityBuff == Buff.AbilityBuff.Curse)
+				{
+					playerIsCursed = true;
+				}
+			}
+		}
+	}
+
+	private void CalculateHealthRegen()
+	{
+		if (characterStats == null || !healthRegenerates || playerIsPoisoned > 0 || characterStats.currentHealth <= 0f)
+		{
+			return;
+		}
+		float amount = Mathf.Max(1f, healthRegenFactor) * 0.25f;
+		ChangeHealth(Mathf.CeilToInt(amount), true);
+	}
+
+	private void CalculateManaRegen()
+	{
+		if (characterStats == null || !manaRegenerates || characterStats.currentMana >= MaxMana())
+		{
+			return;
+		}
+		float amount = Mathf.Max(1, StatVal(characterStats.regen)) * 0.25f;
+		ChangeMana(Mathf.CeilToInt(amount));
+	}
+
+	private void CalculateStaminaRegen()
+	{
+		if (characterStats == null || !CheckCanRegenStamina() || characterStats.currentStamina >= MaxStamina())
+		{
+			return;
+		}
+		float amount = Mathf.Max(1, StatVal(characterStats.regen)) * 0.25f;
+		characterStats.currentStamina = Mathf.Min(MaxStamina(), characterStats.currentStamina + amount);
+		// Реген напрямую, без сброса задержки, которую делает ChangeStamina.
+	}
+
+	private bool CheckCanRegenStamina()
+	{
+		return staminaRegenDelayCounter <= 0f && !playerIsFatigued;
+	}
+
+	public void TakeBuffDamage(int amount, bool canDie)
+	{
+		if (amount <= 0)
+		{
+			return;
+		}
+		Debug.Log($"[DelusionStats] TakeBuffDamage {amount} canDie={canDie}");
+		ChangeHealth(-amount, canDie);
+	}
+
+	public void TakeDamage(int amount, bool canDie, bool modByDefence, bool flashRed)
+	{
+		TakeDamage(amount, 0f, canDie, modByDefence, flashRed);
+	}
+
+	public void TakeDamage(int amount, float pierce, bool canDie, bool modByDefence, bool flashRed)
+	{
+		if (amount <= 0 || characterStats == null)
+		{
+			return;
+		}
+		int finalAmount = amount;
+		if (modByDefence)
+		{
+			finalAmount = CalculateDefReduction(amount, CalculateDefencePlusArmour(), pierce);
+		}
+		Debug.Log($"[DelusionStats] TakeDamage raw={amount} final={finalAmount} pierce={pierce} defMod={modByDefence}");
+		if (flashRed)
+		{
+			var gui = DelusionGUI.instance;
+			if (gui != null)
+			{
+				gui.FlashRedScreen();
+			}
+		}
+		ChangeHealth(-finalAmount, canDie);
+	}
+
+	public void RestoreAllStats()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.currentHealth = MaxHealth();
+		characterStats.currentMana = MaxMana();
+		characterStats.currentStamina = MaxStamina();
+		UpdateHealthGUI();
+		UpdateManaGUI();
+		UpdateStaminaGUI();
+	}
+
+	public void RestoreHalfStats()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.currentHealth = MaxHealth() * 0.5f;
+		characterStats.currentMana = MaxMana() * 0.5f;
+		characterStats.currentStamina = MaxStamina() * 0.5f;
+		UpdateHealthGUI();
+		UpdateManaGUI();
+		UpdateStaminaGUI();
+	}
+
+	public int CheckDeaths()
+	{
+		return characterStats != null ? characterStats.timesDied : 0;
+	}
+
+	public void IncreaseDeathCount()
+	{
+		if (characterStats != null)
+		{
+			characterStats.timesDied++;
+		}
+	}
+
+	public bool ChangeHealth(int amount, bool canDie)
+	{
+		if (characterStats == null)
+		{
+			return false;
+		}
+		characterStats.currentHealth = Mathf.Clamp(characterStats.currentHealth + amount, 0f, MaxHealth());
+		UpdateHealthGUI();
+		if (characterStats.currentHealth <= 0f && canDie)
+		{
+			IncreaseDeathCount();
+			Debug.Log($"[DelusionStats] player DIED (deaths={characterStats.timesDied}) -> respawn");
+			ResetHealthOnDeath();
+			PortBootstrap.HandlePlayerDeath();
+			return true;
+		}
+		return characterStats.currentHealth <= 0f;
+	}
+
+	public void ResetHealthOnDeath()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.currentHealth = MaxHealth();
+		characterStats.currentMana = MaxMana();
+		characterStats.currentStamina = MaxStamina();
+		UpdateHealthGUI();
+		UpdateManaGUI();
+		UpdateStaminaGUI();
+	}
+
+	public void ChangeMana(int amount)
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.currentMana = Mathf.Clamp(characterStats.currentMana + amount, 0f, MaxMana());
+		UpdateManaGUI();
+	}
+
+	public bool CheckStamina(int amount)
+	{
+		return characterStats != null && characterStats.currentStamina >= amount;
+	}
+
+	private void StaminaThresholdMaxed(bool isMaxed)
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.staminaThreshold = isMaxed ? MaxStamina() : MaxStamina() * 0.25f;
+		UpdateStaminaGUI();
+	}
+
+	public void SetThresholdToHalfStam()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.staminaThreshold = MaxStamina() * 0.5f;
+		UpdateStaminaGUI();
+	}
+
+	public void SetStamThresholdByPercentage(float percentOutOf1)
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.staminaThreshold = MaxStamina() * Mathf.Clamp01(percentOutOf1);
+		UpdateStaminaGUI();
+	}
+
+	public void ChangeStaminaThreshold(int amount)
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.staminaThreshold = Mathf.Clamp(characterStats.staminaThreshold + amount, 0f, MaxStamina());
+		UpdateStaminaGUI();
+	}
+
+	public void DelayStaminaRegen()
+	{
+		staminaRegenDelayCounter = staminaDelayTime > 0f ? staminaDelayTime : 1f;
+	}
+
+	public bool ChangeStamina(int amount, bool canFail, float staminaDelayMultiplier = 1f)
+	{
+		if (characterStats == null)
+		{
+			return false;
+		}
+		if (canFail && amount < 0 && !CheckStamina(-amount))
+		{
+			LowStaminaWarning();
+			return false;
+		}
+		characterStats.currentStamina = Mathf.Clamp(characterStats.currentStamina + amount, 0f, MaxStamina());
+		if (amount < 0)
+		{
+			staminaRegenDelayCounter = (staminaDelayTime > 0f ? staminaDelayTime : 1f) * staminaDelayMultiplier;
+		}
+		UpdateStaminaGUI();
+		return true;
+	}
+
+	public void LowStaminaWarning()
+	{
+		if (staminaWarningDelay)
+		{
+			return;
+		}
+		if (staminaFlashScript != null)
+		{
+			staminaFlashScript.EnableFlashes();
+		}
+		StaminaWarningDelay();
+	}
+
+	public void ChangePicks(int amount)
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		CalculateMaxPicks();
+		characterStats.picks = Mathf.Clamp(characterStats.picks + amount, 0, characterStats.maxPicks);
+		UpdateCharacterGUI();
+	}
+
+	public void ChangeSavePoint(string savePointID)
+	{
+		if (characterStats != null)
+		{
+			characterStats.lastSavePoint = savePointID;
+		}
+		try
+		{
+			m_OnSavePointChanged?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning($"[DelusionStats] OnSavePointChanged failed: {ex.Message}");
+		}
+		Debug.Log($"[DelusionStats] ChangeSavePoint '{savePointID}'");
+	}
+
+	public void ReduceCoin(int amount, bool hasPopup)
+	{
+		ChangeCoin(-Mathf.Abs(amount), hasPopup, false);
+	}
+
+	public void ChangeCoin(int amount, bool hasPopup, bool hasAudio)
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		characterStats.coin = Mathf.Max(0, characterStats.coin + amount);
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("coin", characterStats.coin);
+			save.Facts.SetFact("EnoughCoin", characterStats.coin > 0);
+		}
+		if (hasAudio && amount > 0)
+		{
+			var audio = DelusionAudio.Instance;
+			if (audio != null)
+			{
+				audio.PlayAudio(audio.coinJingle);
+			}
+		}
+		UpdateCharacterGUI();
+		Debug.Log($"[DelusionStats] ChangeCoin {amount:+#;-#;0} -> coin={characterStats.coin} popup={hasPopup}");
+	}
+
+	public bool CheckEnoughCoin(int amount)
+	{
+		return characterStats != null && characterStats.coin >= amount;
+	}
+
+	public bool CheckIfPicksAreFull(bool popupIfFull)
+	{
+		if (characterStats == null)
+		{
+			return false;
+		}
+		CalculateMaxPicks();
+		bool full = characterStats.picks >= characterStats.maxPicks;
+		if (full && popupIfFull)
+		{
+			Debug.Log("[DelusionStats] lockpicks full (popup UI pending)");
+		}
+		return full;
+	}
+
+	public void IncreaseLockpics(int amount, bool hasPopup)
+	{
+		ChangePicks(amount);
+	}
+
+	public void AddToMapList(string stringToAdd)
+	{
+		if (characterStats == null || string.IsNullOrEmpty(stringToAdd))
+		{
+			return;
+		}
+		if (characterStats.mapMarkersList == null)
+		{
+			characterStats.mapMarkersList = new System.Collections.Generic.List<string>();
+		}
+		if (!characterStats.mapMarkersList.Contains(stringToAdd))
+		{
+			characterStats.mapMarkersList.Add(stringToAdd);
+		}
+	}
+
+	public bool CheckMapList(string stringToCheck)
+	{
+		return characterStats != null && characterStats.mapMarkersList != null && stringToCheck != null && characterStats.mapMarkersList.Contains(stringToCheck);
+	}
+
+	public int CheckMapCount()
+	{
+		return characterStats != null && characterStats.mapMarkersList != null ? characterStats.mapMarkersList.Count : 0;
+	}
+
+	public void AddToBookList(string stringToAdd)
+	{
+		if (characterStats == null || string.IsNullOrEmpty(stringToAdd))
+		{
+			return;
+		}
+		if (characterStats.booksReadList == null)
+		{
+			characterStats.booksReadList = new System.Collections.Generic.List<string>();
+		}
+		if (!characterStats.booksReadList.Contains(stringToAdd))
+		{
+			characterStats.booksReadList.Add(stringToAdd);
+		}
+	}
+
+	public bool CheckBookList(string stringToCheck)
+	{
+		return characterStats != null && characterStats.booksReadList != null && stringToCheck != null && characterStats.booksReadList.Contains(stringToCheck);
+	}
+
+	public void ChangeFactionAllegiance(Factions factionToChange, int changeAmount)
+	{
+		string name = factionToChange.ToString();
+		int current = GetFactionValue(name);
+		UpdateFactionInList(name, current + changeAmount);
+		Debug.Log($"[DelusionStats] faction '{name}' {changeAmount:+#;-#;0} -> {current + changeAmount}");
+	}
+
+	private int GetFactionValue(string factionAsString)
+	{
+		var save = DelusionSave.Instance;
+		if (save == null || save.Facts == null || string.IsNullOrEmpty(factionAsString))
+		{
+			return 0;
+		}
+		int value;
+		return save.Facts.GetFact("faction_" + factionAsString, out value) ? value : 0;
+	}
+
+	public bool CheckFactionAltered(string factionAsString)
+	{
+		return GetFactionValue(factionAsString) != 0;
+	}
+
+	private void UpdateFactionInList(string newFactionAsString, int newValue)
+	{
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null && !string.IsNullOrEmpty(newFactionAsString))
+		{
+			save.Facts.SetFact("faction_" + newFactionAsString, newValue);
+		}
+		if (characterStats != null && newValue != 0 && !string.IsNullOrEmpty(newFactionAsString))
+		{
+			if (characterStats.factionList == null)
+			{
+				characterStats.factionList = new System.Collections.Generic.List<string>();
+			}
+			if (!characterStats.factionList.Contains(newFactionAsString))
+			{
+				characterStats.factionList.Add(newFactionAsString);
+			}
+		}
+	}
+
+	public int CheckFactionRepAsInt(Factions factionToCheck)
+	{
+		return GetFactionValue(factionToCheck.ToString());
+	}
+
+	public int GetCharmSkill()
+	{
+		if (characterStats != null && characterStats.charm != null)
+		{
+			return characterStats.charm.GetValue();
+		}
+		var save = DelusionSave.Instance;
+		int charm = 0;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.GetFact("charm", out charm);
+		}
+		return charm;
+	}
+
+	private int LoreThreshold(SkillDifficulty diff)
+	{
+		switch (diff)
+		{
+			case SkillDifficulty.veryEasy: return 1;
+			case SkillDifficulty.easy: return 3;
+			case SkillDifficulty.medium: return 6;
+			case SkillDifficulty.hard: return 10;
+			case SkillDifficulty.brutal: return 15;
+			default: return 3;
+		}
+	}
+
+	public bool CheckLoreSkill(SkillDifficulty diff)
+	{
+		int lore = characterStats != null ? StatVal(characterStats.lore) : 0;
+		return lore >= LoreThreshold(diff);
+	}
+
+	public int CheckLoreManaNeeded(SkillDifficulty diff)
+	{
+		switch (diff)
+		{
+			case SkillDifficulty.veryEasy: return 5;
+			case SkillDifficulty.easy: return 10;
+			case SkillDifficulty.medium: return 20;
+			case SkillDifficulty.hard: return 35;
+			case SkillDifficulty.brutal: return 50;
+			default: return 10;
+		}
+	}
+
+	public int CalculateBuyPrice(int buyValue, ItemInstance.BarterValue barterValue)
+	{
+		return Mathf.Max(0, Mathf.RoundToInt(buyValue * MultiplyByBarter(1f, barterValue)));
+	}
+
+	public int CalculateSellPrice(int buyValue, ItemInstance.BarterValue barterValue)
+	{
+		// Продажа: половина базы, бартер инвертирован (дорогой товар магазин берёт охотнее).
+		float mult = barterValue == ItemInstance.BarterValue.Expensive ? 1.25f : barterValue == ItemInstance.BarterValue.Cheap ? 0.75f : 1f;
+		return Mathf.Max(0, Mathf.RoundToInt(buyValue * 0.5f * mult));
+	}
+
+	public float MultiplyByBarter(float value, ItemInstance.BarterValue barterValue)
+	{
+		switch (barterValue)
+		{
+			case ItemInstance.BarterValue.Expensive: return value * 1.25f;
+			case ItemInstance.BarterValue.Cheap: return value * 0.75f;
+			default: return value;
+		}
+	}
+
+	public void IncreaseGlimmers(int newGlimmers, bool popupStacks, bool hasAudio)
+	{
+		if (characterStats == null || newGlimmers <= 0)
+		{
+			return;
+		}
+		characterStats.glimmers += newGlimmers;
+		characterStats.totalGlimmersGained += newGlimmers;
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("glimmers", characterStats.glimmers);
+			save.Facts.SetFact("totalGlimmersGained", characterStats.totalGlimmersGained);
+		}
+		if (hasAudio)
+		{
+			var audio = DelusionAudio.Instance;
+			if (audio != null)
+			{
+				audio.PlayAudio(audio.glimmerGet);
+			}
+		}
+		CheckSpareDelusions();
+		UpdateCharacterGUI();
+	}
+
+	public int CaluclateGlimmersNeeded()
+	{
+		int needed = baseGlimmersNeeded > 0 ? baseGlimmersNeeded : 10;
+		if (characterStats != null && delusionThresholds != null && delusionThresholds.Length > 0)
+		{
+			int idx = Mathf.Clamp(characterStats.totalDelusions, 0, delusionThresholds.Length - 1);
+			if (delusionThresholds[idx] > 0)
+			{
+				needed = delusionThresholds[idx];
+			}
+		}
+		totalGlimmersNeeded = needed;
+		glimmersAsPercentage = characterStats != null && needed > 0 ? (float)characterStats.glimmers / needed : 0f;
+		return needed;
+	}
+
+	private void CheckSpareDelusions()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		int needed = CaluclateGlimmersNeeded();
+		while (needed > 0 && characterStats.glimmers >= needed)
+		{
+			characterStats.glimmers -= needed;
+			characterStats.delusions++;
+			characterStats.totalDelusions++;
+			needed = CaluclateGlimmersNeeded();
+			Debug.Log($"[DelusionStats] delusion gained! total={characterStats.totalDelusions} glimmers left={characterStats.glimmers}");
+		}
+	}
+
+	public void RespecGlimmers()
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		int refund = characterStats.totalAttributePoints * (baseGlimmersNeeded > 0 ? baseGlimmersNeeded : 10);
+		if (characterStats.might != null) characterStats.might.ResetStat();
+		if (characterStats.guile != null) characterStats.guile.ResetStat();
+		if (characterStats.wisdom != null) characterStats.wisdom.ResetStat();
+		if (characterStats.persona != null) characterStats.persona.ResetStat();
+		characterStats.totalAttributePoints = 0;
+		characterStats.glimmers += refund;
+		RefreshStats();
+		Debug.Log($"[DelusionStats] RespecGlimmers refund={refund}");
+	}
+
+	public void LevelUpMight()
+	{
+		LevelUpCoreStat(CoreStats.Might);
+	}
+
+	public void LevelUpGuile()
+	{
+		LevelUpCoreStat(CoreStats.Guile);
+	}
+
+	public void LevelUpWisdom()
+	{
+		LevelUpCoreStat(CoreStats.Wisdom);
+	}
+
+	public void LevelUpPersona()
+	{
+		LevelUpCoreStat(CoreStats.Persona);
+	}
+
+	private void LevelUpCoreStat(CoreStats statToIncrease)
+	{
+		if (characterStats == null)
+		{
+			return;
+		}
+		CheckSpareDelusions();
+		if (characterStats.delusions <= 0)
+		{
+			Debug.LogWarning($"[DelusionStats] LevelUp {statToIncrease}: no delusions available");
+			return;
+		}
+		StatCore core = null;
+		switch (statToIncrease)
+		{
+			case CoreStats.Might: core = characterStats.might; break;
+			case CoreStats.Guile: core = characterStats.guile; break;
+			case CoreStats.Wisdom: core = characterStats.wisdom; break;
+			case CoreStats.Persona: core = characterStats.persona; break;
+		}
+		if (core == null)
+		{
+			return;
+		}
+		core.IncreaseCoreStat();
+		characterStats.delusions--;
+		characterStats.totalAttributePoints++;
+		RefreshStats();
+		Debug.Log($"[DelusionStats] LevelUp {statToIncrease} -> {core.GetValue(true)} (delusions left={characterStats.delusions})");
+	}
+}

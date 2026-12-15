@@ -59,8 +59,37 @@ public class PortBootstrap : MonoBehaviour
 	public static float PlayerHP = 100f;
 	private static readonly Vector3 SpawnPos = new Vector3(262.3f, -59.8f, -956.7f);
 
+	// Batch46: DeathRespawn-обработчик — телепорт в сохранённую/стартовую позицию.
+	// Вызывается из DelusionStats.ChangeHealth при смерти (canDie).
+	public static void HandlePlayerDeath()
+	{
+		var pm = PlayerMove.instance;
+		if (pm != null && pm.controller != null)
+		{
+			// Валидированная позиция (PortPositionStore): мусор/NaN/вне мира -> стартовая точка.
+			Vector3 respawn;
+			if (!PortPositionStore.TryLoad(out respawn))
+			{
+				respawn = SpawnPos;
+			}
+			PortPositionStore.Teleport(pm, respawn);
+			Debug.Log($"[PortBoot] player DIED -> respawn at {respawn}");
+		}
+		PlayerHP = 100f;
+	}
+
 	public static void DamagePlayer(float dmg)
 	{
+		// Batch46: при живом DelusionStats+CharacterStats урон идёт туда (источник правды),
+		// иначе — легаси-static PlayerHP (batch34).
+		var stats = DelusionStats.Instance;
+		if (stats != null && stats.characterStats != null)
+		{
+			stats.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(dmg)), true, false, true);
+			PlayerHP = stats.characterStats.currentHealth;
+			Debug.Log($"[PortBoot] player damaged {dmg:F0} hp={PlayerHP:F0} (via DelusionStats)");
+			return;
+		}
 		PlayerHP -= dmg;
 		// Batch44: красная вспышка урона через DelusionGUI/HUDFlashScript.
 		var gui = DelusionGUI.instance;
@@ -71,19 +100,7 @@ public class PortBootstrap : MonoBehaviour
 		Debug.Log($"[PortBoot] player damaged {dmg:F0} hp={PlayerHP:F0}");
 		if (PlayerHP <= 0f)
 		{
-			PlayerHP = 100f;
-			var pm = PlayerMove.instance;
-			if (pm != null && pm.controller != null)
-			{
-				// Валидированная позиция (PortPositionStore): мусор/NaN/вне мира -> стартовая точка.
-				Vector3 respawn;
-				if (!PortPositionStore.TryLoad(out respawn))
-				{
-					respawn = SpawnPos;
-				}
-				PortPositionStore.Teleport(pm, respawn);
-				Debug.Log($"[PortBoot] player DIED -> respawn at {respawn}");
-			}
+			HandlePlayerDeath();
 		}
 	}
 
