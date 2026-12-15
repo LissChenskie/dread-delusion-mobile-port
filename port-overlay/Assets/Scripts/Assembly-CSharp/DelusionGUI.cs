@@ -538,10 +538,32 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ActivatePlayerHousePanel(PlayerHouse playerHouseScript)
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.journalOpen);
+	gamePanelState = GamePanelState.playerHouse;
+	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
+	var panels = DelusionCharPanels.Instance;
+	if (panels != null) panels.ActivatePlayerHouse(playerHouseScript);
+	if (hudToggle != null) hudToggle.SetActive(true);
+	UpdateMainGameState();
+	ChangeControlInput();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
+	if (m_OnGUIChange != null) m_OnGUIChange.Invoke();
 	}
 
 	public void ActivateLibraryPanel()
 	{
+	gamePanelState = GamePanelState.activeBook;
+	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
+	var panels = DelusionCharPanels.Instance;
+	if (panels != null) panels.ActivateLibraryPanel();
+	if (hudToggle != null) hudToggle.SetActive(true);
+	UpdateMainGameState();
+	ChangeControlInput();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
+	if (m_OnGUIChange != null) m_OnGUIChange.Invoke();
 	}
 
 	private void UpdateStates()
