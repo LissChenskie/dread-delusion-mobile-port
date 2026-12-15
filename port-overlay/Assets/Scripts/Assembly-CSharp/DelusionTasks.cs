@@ -245,6 +245,7 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 			return false;
 		}
 		var task = GetPlayerTask(newTaskID);
+		bool triggered;
 		if (task == null)
 		{
 			var table = GetTableTask(newTaskID);
@@ -253,9 +254,24 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 				UnityEngine.Debug.LogWarning($"[DelusionTasks] TaskStageTrigger: Could not find task in root task data: {newTaskID}");
 				return false;
 			}
-			return StartTask(table, newStageID);
+			triggered = StartTask(table, newStageID);
+			task = GetPlayerTask(newTaskID);
 		}
-		return UpdateTask(task, newStageID);
+		else
+		{
+			triggered = UpdateTask(task, newStageID);
+		}
+		// Batch74: квест-попап через очередь уведомлений.
+		if (triggered && hasPopup && task != null && task.activeStage != null)
+		{
+			var note = DelusionNote.Instance;
+			if (note != null)
+			{
+				string title = !string.IsNullOrEmpty(task.taskTitle) ? task.taskTitle : task.taskID;
+				note.StartNewNote(null, title + ": " + (task.activeStage.stageDescription ?? ""), false);
+			}
+		}
+		return triggered;
 	}
 
 	private bool StartTask(Task rootTask, int newStageID)
