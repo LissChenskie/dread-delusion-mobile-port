@@ -649,7 +649,9 @@ public class EnemyController : Agent
 		{
 			fadeSave.Facts.GetFact("playerFaded", out faded);
 		}
-		bool aggro = hostile && (hasBeenProvoked || (!faded && dist < 14f + bonusAggression));
+		// Batch76: восприятие через EnemyDetector (зрение/слух), дистанция — фолбэк без детектора.
+		bool detected = myDetector != null && myDetector.PlayerDetected();
+		bool aggro = hostile && (hasBeenProvoked || detected || (!faded && dist < 14f + bonusAggression));
 		// Batch59: combat-слой музыки при агрессии любого врага.
 		if (MusicMommy.instance != null)
 		{
