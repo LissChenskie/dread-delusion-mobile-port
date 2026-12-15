@@ -454,6 +454,14 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	private void ResetDoor()
 	{
+	StopAllCoroutines();
+	isAnimating = false;
+	animDisablePending = false;
+	if (doorAnim != null)
+	{
+		doorAnim.enabled = true;
+		doorAnim.Play("Closed");
+	}
 	}
 
 	private bool IsInFront(Transform t)
@@ -475,10 +483,22 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	private void StartOpenFront()
 	{
+	animDisablePending = false;
+	if (doorAnim == null) return;
+	doorAnim.enabled = true;
+	doorAnim.SetTrigger("open");
+	doorAnim.Play("openingFront");
+	isAnimating = true;
 	}
 
 	private void StartOpenBack()
 	{
+	animDisablePending = false;
+	if (doorAnim == null) return;
+	doorAnim.enabled = true;
+	doorAnim.SetTrigger("open");
+	doorAnim.Play("openingBack");
+	isAnimating = true;
 	}
 
 	private void StartClose()
@@ -502,10 +522,14 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	public void DoorOpenFront()
 	{
+	isAnimating = false;
+	isOpen = true;
 	}
 
 	public void DoorOpenBack()
 	{
+	isAnimating = false;
+	isOpen = true;
 	}
 
 	object ISaveable.CaptureState()
@@ -519,15 +543,22 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	private void EnableAnimator()
 	{
+	animDisablePending = false;
+	if (doorAnim != null) doorAnim.enabled = true;
 	}
 
 	private void AnimIdleStateListener_IdleStateEntered(Animator arg1, AnimatorStateInfo arg2, int arg3)
 	{
+	animDisablePending = true;
+	StartCoroutine(DisableAnimAfterDelay());
 	}
 
 	[IteratorStateMachine(typeof(_003CDisableAnimAfterDelay_003Ed__47))]
 	private IEnumerator DisableAnimAfterDelay()
 	{
-		return null;
+	if (CheckIsAnimating()) yield return new WaitForSeconds(1f);
+	if (!animDisablePending) yield break;
+	animDisablePending = false;
+	if (doorAnim != null) doorAnim.enabled = false;
 	}
 }

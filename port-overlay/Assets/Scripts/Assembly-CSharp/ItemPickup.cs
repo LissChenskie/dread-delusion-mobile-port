@@ -139,6 +139,11 @@ public class ItemPickup : MonoBehaviour, ISaveable
 
 	private void PlayerRest()
 	{
+	if (respawn == null) return;
+	if (respawn.IsActive()) return;
+	if (!canRespawn) return;
+	if (!respawn.CheckIfDaysPassed(maxDaysUntilRespawn) && respawn.daysUntilRespawn > 0) return;
+	RespawnItem();
 	}
 
 	private void DayPassed()
@@ -174,7 +179,15 @@ public class ItemPickup : MonoBehaviour, ISaveable
 
 	private void NullifyItem()
 	{
-		// После StoreItem инстанс принадлежит инвентарю; в мире предмет скрыт коллайдером/моделью выше.
+	if (respawn != null)
+	{
+		respawn.ToggleActivate(false);
+		if (canRespawn) respawn.OverrideDaysUntilSpawn(maxDaysUntilRespawn);
+	}
+	if (boxCollider == null) boxCollider = GetComponent<BoxCollider>();
+	if (boxCollider != null) boxCollider.enabled = false;
+	if (itemModel != null) itemModel.SetActive(false);
+	else UnityEngine.Debug.Log("ItemModel is null " + name);
 	}
 
 	public void InstantUse()

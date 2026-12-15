@@ -619,6 +619,24 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	private void RefreshItemFacts()
 	{
+	if (Facts == null) return;
+	var inv = DelusionInventory.Instance;
+	if (inv == null) return;
+	var passport = inv.GetItemFromInvAnyRarity("passport");
+	if (passport != null) Facts.SetFact("passport", passport.amount);
+	var list = inv.InvListPublicForWeapons();
+	if (list == null) return;
+	foreach (var itemInst in list)
+	{
+		if (itemInst == null || itemInst.item == null) continue;
+		if (itemInst.item.isStackable) continue;
+		string id = itemInst.item.itemID;
+		int factAmt;
+		bool has = Facts.GetFact(id, out factAmt);
+		if (has && factAmt == itemInst.amount) continue;
+		UnityEngine.Debug.LogWarning(string.Format("item fact {0} is incorrect, setting to {1}", id, itemInst.amount));
+		Facts.SetFact(id, itemInst.amount);
+	}
 	}
 
 	private void ImmediateRestoreAirship(Dictionary<string, object> state, Dictionary<string, object> restoreState)
