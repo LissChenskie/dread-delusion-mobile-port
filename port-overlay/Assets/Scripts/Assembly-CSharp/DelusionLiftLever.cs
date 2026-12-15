@@ -119,20 +119,21 @@ public class DelusionLiftLever : UsableBase
 
 	public void OnTriggerExit(Collider other)
 	{
-		if (other == null || PlayerMove.instance == null)
-				{
-					return;
-				}
-				if (other.gameObject == PlayerMove.instance.gameObject || other.GetComponentInParent<PlayerMove>() != null)
-				{
-					LiftBounceBack(false);
-				}
+	if (other.CompareTag("RegionTrigger") || other.CompareTag("Player"))
+	{
+		if (liftLeverType == LiftLeverType.proximityBounceBack)
+		{
+			StopCoroutine(DelayedBounceBack());
+			StartCoroutine(DelayedBounceBack());
+		}
+	}
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedBounceBack_003Ed__6))]
 	private IEnumerator DelayedBounceBack()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(2f);
+	delusionLift.PlayerBounceBackTrigger(false);
 	}
 
 	private void LiftBounceBack(bool hasEntered)
