@@ -1,0 +1,899 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class DelusionBooks : MonoSingleton<DelusionBooks>
+{
+	public enum CharStoryStage
+	{
+		Inactive = 0,
+		Youth = 1,
+		Career = 2,
+		Downfall = 3,
+		Prelude = 4
+	}
+
+	[CompilerGenerated]
+	private sealed class _003CDelayedPageCheck_003Ed__63 : IEnumerator<object>, IEnumerator, IDisposable
+	{
+		private int _003C_003E1__state;
+
+		private object _003C_003E2__current;
+
+		public DelusionBooks _003C_003E4__this;
+
+		object IEnumerator<object>.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		object IEnumerator.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		[DebuggerHidden]
+		public _003CDelayedPageCheck_003Ed__63(int _003C_003E1__state)
+		{
+		}
+
+		[DebuggerHidden]
+		void IDisposable.Dispose()
+		{
+		}
+
+		private bool MoveNext()
+		{
+			return false;
+		}
+
+		bool IEnumerator.MoveNext()
+		{
+			//ILSpy generated this explicit interface implementation from .override directive in MoveNext
+			return this.MoveNext();
+		}
+
+		[DebuggerHidden]
+		void IEnumerator.Reset()
+		{
+		}
+	}
+
+	[CompilerGenerated]
+	private sealed class _003CQuickCharLogic_003Ed__88 : IEnumerator<object>, IEnumerator, IDisposable
+	{
+		private int _003C_003E1__state;
+
+		private object _003C_003E2__current;
+
+		object IEnumerator<object>.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		object IEnumerator.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		[DebuggerHidden]
+		public _003CQuickCharLogic_003Ed__88(int _003C_003E1__state)
+		{
+		}
+
+		[DebuggerHidden]
+		void IDisposable.Dispose()
+		{
+		}
+
+		private bool MoveNext()
+		{
+			return false;
+		}
+
+		bool IEnumerator.MoveNext()
+		{
+			//ILSpy generated this explicit interface implementation from .override directive in MoveNext
+			return this.MoveNext();
+		}
+
+		[DebuggerHidden]
+		void IEnumerator.Reset()
+		{
+		}
+	}
+
+	[Header("Book State")]
+	public BookState currentBookState;
+
+	public int currentBookPage;
+
+	public int currentPagesTotal;
+
+	private int nextBookPage;
+
+	[Header("TMP GUI Assignments")]
+	public TextMeshProUGUI titleText;
+
+	public TextMeshProUGUI page1_Text;
+
+	public TextMeshProUGUI page2_Text;
+
+	public TextMeshProUGUI page1_Num;
+
+	public TextMeshProUGUI page2_Num;
+
+	public TextMeshProUGUI questNote_Title;
+
+	public TextMeshProUGUI questNote_Text;
+
+	[Header("General GUI Assignments")]
+	public GameObject doublePageBackImgs;
+
+	public GameObject titleAndImagePage;
+
+	public Image bookImage;
+
+	public GameObject page1;
+
+	public GameObject page2;
+
+	public Button btn_Exit;
+
+	public Button btn_Left;
+
+	public Button btn_Right;
+
+	public RectTransform QuestNotePanel_Inner;
+
+	public GameObject QuestNotePanel_Words;
+
+	public GameObject QuestNotePanel_Sprite;
+
+	private BookTextData currentBookData;
+
+	private bool doublePages;
+
+	private bool hasImage;
+
+	private BookState startingBookState;
+
+	private bool bookHasLoaded;
+
+	[CompilerGenerated]
+	private Action m_RefreshLibrary;
+
+	[Header("Map Stuff")]
+	public MapUserInterface mapUI;
+
+	[Header("Character Creation")]
+	public ButtonCharCreation charStoryBtn_1;
+
+	public ButtonCharCreation charStoryBtn_2;
+
+	public ButtonCharCreation charStoryBtn_3;
+
+	public ButtonCharCreation charStoryBtn_4;
+
+	public TextMeshProUGUI headerText;
+
+	public GameObject charCreateBackBtn;
+
+	private string statMod;
+
+	private string skillMod;
+
+	[HideInInspector]
+	public bool demoFinalNoteActive;
+
+	public CharStoryStage currentCharStoryStage;
+
+	// Порт (batch68): рабочее событие обновления библиотеки.
+	public event Action RefreshLibrary
+	{
+		[CompilerGenerated]
+		add { m_RefreshLibrary += value; }
+		[CompilerGenerated]
+		remove { m_RefreshLibrary -= value; }
+	}
+
+	// Порт (batch68): книга/заметки/карты/создание персонажа. Пагинация по словам (~900/700 симв).
+	private readonly System.Collections.Generic.List<string> m_pages = new System.Collections.Generic.List<string>();
+	private CharBackstoryStat m_chosenYouth = CharBackstoryStat.None;
+	private CharBackstoryStat m_chosenCareer = CharBackstoryStat.None;
+	private CharBackstoryStat m_chosenDownfall = CharBackstoryStat.None;
+
+	public override void Init()
+	{
+		UnityEngine.Debug.Log("[DelusionBooks] Init (port)");
+	}
+
+	public override void OnDestroy()
+	{
+	}
+
+	public bool StartSimpleQuestNote(string titleREF, string contentREF, bool isLarge, string spriteID)
+	{
+		var tf = DelusionTextFiles.Instance;
+		string title = tf != null ? tf.GetText(titleREF) : titleREF;
+		string content = tf != null ? tf.GetText(contentREF) : contentREF;
+		return StartQuestNote(title, content, isLarge, spriteID);
+	}
+
+	public bool StartQuestNote(string titleString, string contentString, bool isLarge, string spriteID)
+	{
+		currentBookState = BookState.QuestNote;
+		if (questNote_Title != null) questNote_Title.text = titleString ?? "";
+		if (questNote_Text != null) questNote_Text.text = contentString ?? "";
+		if (QuestNotePanel_Words != null) QuestNotePanel_Words.SetActive(true);
+		if (QuestNotePanel_Sprite != null)
+		{
+			var img = QuestNotePanel_Sprite.GetComponent<Image>();
+			var db = DelusionItemDatabase.Instance;
+			if (img != null)
+			{
+				img.sprite = db != null ? db.ReturnSprite(spriteID) : null;
+				img.enabled = img.sprite != null;
+			}
+			QuestNotePanel_Sprite.SetActive(img != null && img.sprite != null);
+		}
+		if (QuestNotePanel_Inner != null)
+		{
+			var size = QuestNotePanel_Inner.sizeDelta;
+			size.y = isLarge ? 900f : 600f;
+			QuestNotePanel_Inner.sizeDelta = size;
+		}
+		var panels = DelusionCharPanels.Instance;
+		if (panels != null)
+		{
+			panels.ActivatePanel(DelusionCharPanels.ActiveCharacterPanel.quest);
+		}
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ActivateQuestNote();
+		}
+		return true;
+	}
+
+	private int FactInt(string key)
+	{
+		var save = DelusionSave.Instance;
+		int v = 0;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.GetFact(key, out v);
+		}
+		return v;
+	}
+
+	private void SetFactInt(string key, int value)
+	{
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact(key, value);
+			save.TriggerFactEvent();
+		}
+	}
+
+	public bool AddMapMarker()
+	{
+		var ds = DelusionStats.Instance;
+		string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+		if (ds != null)
+		{
+			ds.AddToMapList(sceneName);
+		}
+		AddChartItem(false);
+		UnityEngine.Debug.Log($"[DelusionBooks] AddMapMarker '{sceneName}' charts={FactInt("chartsCollected")}");
+		return true;
+	}
+
+	private void AddChartItem(bool isLandmark)
+	{
+		string key = isLandmark ? "landmarksCollected" : "chartsCollected";
+		SetFactInt(key, FactInt(key) + 1);
+	}
+
+	public bool CheckMapIDs(List<string> mapsToCheck)
+	{
+		if (mapsToCheck == null || mapsToCheck.Count == 0)
+		{
+			return false;
+		}
+		foreach (var id in mapsToCheck)
+		{
+			if (!CheckIndividualID(id))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private bool CheckIndividualID(string mapID)
+	{
+		var ds = DelusionStats.Instance;
+		return ds != null && ds.CheckMapList(mapID);
+	}
+
+	private List<string> ReturnHallowMapList()
+	{
+		var result = new List<string>();
+		var ds = DelusionStats.Instance;
+		if (ds != null && ds.characterStats != null && ds.characterStats.mapMarkersList != null)
+		{
+			foreach (var id in ds.characterStats.mapMarkersList)
+			{
+				if (id != null && id.IndexOf("Hallow", StringComparison.OrdinalIgnoreCase) >= 0)
+				{
+					result.Add(id);
+				}
+			}
+		}
+		return result;
+	}
+
+	private int ChartRewardCalculate(int amount, int goldPerChart)
+	{
+		return Mathf.Max(0, amount) * Mathf.Max(0, goldPerChart);
+	}
+
+	public void ChartHandIn()
+	{
+		var ds = DelusionStats.Instance;
+		int charts = FactInt("chartsCollected");
+		int landmarks = FactInt("landmarksCollected");
+		int reward = ChartRewardCalculate(charts + landmarks * 2, 10);
+		if (ds != null)
+		{
+			ds.ChangeCoin(reward, false, true);
+			if (ds.characterStats != null && ds.characterStats.mapMarkersList != null)
+			{
+				ds.characterStats.mapMarkersList.Clear();
+			}
+		}
+		SetFactInt("chartsCollected", 0);
+		SetFactInt("landmarksCollected", 0);
+		SetFactInt("chartsHandedIn", FactInt("chartsHandedIn") + 1);
+		RefreshMap();
+		UnityEngine.Debug.Log($"[DelusionBooks] ChartHandIn charts={charts} landmarks={landmarks} reward={reward}");
+	}
+
+	private void CheckRegionCharts()
+	{
+		bool hallow = CheckHallowCharts();
+		bool endless = CheckEndlessCharts();
+		bool clockwork = CheckClockworkCharts();
+		CheckSpecialCharts();
+		CheckAcademyReccomendation();
+		UnityEngine.Debug.Log($"[DelusionBooks] region charts hallow={hallow} endless={endless} clockwork={clockwork}");
+	}
+
+	private bool CheckHallowCharts()
+	{
+		return ReturnHallowMapList().Count >= 3;
+	}
+
+	private bool CheckEndlessCharts()
+	{
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || ds.characterStats.mapMarkersList == null) return false;
+		int count = 0;
+		foreach (var id in ds.characterStats.mapMarkersList)
+		{
+			if (id != null && id.IndexOf("Endless", StringComparison.OrdinalIgnoreCase) >= 0) count++;
+		}
+		return count >= 3;
+	}
+
+	private bool CheckClockworkCharts()
+	{
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || ds.characterStats.mapMarkersList == null) return false;
+		int count = 0;
+		foreach (var id in ds.characterStats.mapMarkersList)
+		{
+			if (id != null && id.IndexOf("Clockwork", StringComparison.OrdinalIgnoreCase) >= 0) count++;
+		}
+		return count >= 3;
+	}
+
+	private void CheckSpecialCharts()
+	{
+		bool special = FactInt("specialCharts") > 0;
+		if (special)
+		{
+			var save = DelusionSave.Instance;
+			if (save != null && save.Facts != null)
+			{
+				save.Facts.SetFact("specialChartsDone", true);
+				save.TriggerFactEvent();
+			}
+		}
+	}
+
+	private void CheckAcademyReccomendation()
+	{
+		if (CheckHallowCharts() && CheckEndlessCharts() && CheckClockworkCharts())
+		{
+			var save = DelusionSave.Instance;
+			if (save != null && save.Facts != null)
+			{
+				save.Facts.SetFact("academyRecommendation", true);
+				save.TriggerFactEvent();
+			}
+			UnityEngine.Debug.Log("[DelusionBooks] academy recommendation earned");
+		}
+	}
+
+	public void RefreshMap()
+	{
+		if (mapUI != null)
+		{
+			mapUI.RefreshData();
+		}
+	}
+
+	public void ResetMap()
+	{
+		var ds = DelusionStats.Instance;
+		if (ds != null && ds.characterStats != null && ds.characterStats.mapMarkersList != null)
+		{
+			ds.characterStats.mapMarkersList.Clear();
+		}
+		RefreshMap();
+	}
+
+	public bool StartBook(string bookID, BookState newBookState, bool needsIdle)
+	{
+		var tf = DelusionTextFiles.Instance;
+		var book = tf != null ? tf.ReturnBook(bookID) : null;
+		if (book == null)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionBooks] StartBook: book '{bookID}' not found in text data");
+			return false;
+		}
+		currentBookData = book;
+		currentBookState = newBookState;
+		startingBookState = newBookState;
+		bookHasLoaded = true;
+		CalculateBookData();
+		var panels = DelusionCharPanels.Instance;
+		if (panels != null)
+		{
+			panels.ActivatePanel(DelusionCharPanels.ActiveCharacterPanel.book);
+		}
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ActivateBook();
+		}
+		if (needsIdle)
+		{
+			var pm = PlayerMove.instance;
+			if (pm != null)
+			{
+				pm.SetFreezeAllMovement(true);
+			}
+		}
+		RefreshBook();
+		UnityEngine.Debug.Log($"[DelusionBooks] StartBook '{bookID}' state={newBookState} pages={currentPagesTotal}");
+		return true;
+	}
+
+	private void CalculateBookData()
+	{
+		m_pages.Clear();
+		currentBookPage = 0;
+		nextBookPage = 0;
+		if (currentBookData == null || string.IsNullOrEmpty(currentBookData.bookText))
+		{
+			currentPagesTotal = 1;
+			m_pages.Add("");
+			return;
+		}
+		string text = currentBookData.bookText;
+		bool isDouble = currentBookState == BookState.DoubleText || currentBookState == BookState.DoubleImage;
+		int charsPerPage = isDouble ? 700 : 900;
+		int index = 0;
+		while (index < text.Length)
+		{
+			int take = Mathf.Min(charsPerPage, text.Length - index);
+			if (index + take < text.Length)
+			{
+				int lastSpace = text.LastIndexOf(' ', index + take);
+				if (lastSpace > index)
+				{
+					take = lastSpace - index;
+				}
+			}
+			m_pages.Add(text.Substring(index, take).Trim());
+			index += take;
+			while (index < text.Length && text[index] == ' ')
+			{
+				index++;
+			}
+		}
+		if (isDouble && m_pages.Count % 2 == 1)
+		{
+			// Двойной разворот: последняя страница парная.
+		}
+		currentPagesTotal = Mathf.Max(1, m_pages.Count);
+	}
+
+	[IteratorStateMachine(typeof(_003CDelayedPageCheck_003Ed__63))]
+	private IEnumerator DelayedPageCheck()
+	{
+		return null;
+	}
+
+	private void SetSingleLayout()
+	{
+		doublePages = false;
+		if (page2 != null) page2.SetActive(false);
+		if (doublePageBackImgs != null) doublePageBackImgs.SetActive(false);
+	}
+
+	private void SetDoubleLayout()
+	{
+		doublePages = true;
+		if (page2 != null) page2.SetActive(true);
+		if (doublePageBackImgs != null) doublePageBackImgs.SetActive(true);
+	}
+
+	private void StartSingleText()
+	{
+		hasImage = false;
+		SetSingleLayout();
+		if (titleAndImagePage != null) titleAndImagePage.SetActive(false);
+		RefreshBook();
+	}
+
+	private void StartSingleImage()
+	{
+		hasImage = true;
+		SetSingleLayout();
+		RefreshBook();
+	}
+
+	private void StartDoubleText()
+	{
+		hasImage = false;
+		SetDoubleLayout();
+		if (titleAndImagePage != null) titleAndImagePage.SetActive(false);
+		RefreshBook();
+	}
+
+	private void StartDoubleImage()
+	{
+		hasImage = true;
+		SetDoubleLayout();
+		RefreshBook();
+	}
+
+	private void RefreshBook()
+	{
+		bool wantsImage = currentBookState == BookState.SingleImage || currentBookState == BookState.DoubleImage;
+		bool wantsDouble = currentBookState == BookState.DoubleText || currentBookState == BookState.DoubleImage;
+		if (wantsDouble) SetDoubleLayout();
+		else SetSingleLayout();
+		hasImage = wantsImage && currentBookData != null && currentBookData.hasSprite;
+		if (titleText != null)
+		{
+			titleText.text = currentBookData != null ? currentBookData.bookTitle : "";
+		}
+		if (bookImage != null)
+		{
+			var db = DelusionItemDatabase.Instance;
+			bookImage.sprite = hasImage && currentBookData != null && db != null ? db.ReturnSprite(currentBookData.bookSpriteID) : null;
+			bookImage.enabled = bookImage.sprite != null;
+		}
+		if (titleAndImagePage != null)
+		{
+			titleAndImagePage.SetActive(hasImage);
+		}
+		string currentText = currentBookPage >= 0 && currentBookPage < m_pages.Count ? m_pages[currentBookPage] : "";
+		if (page1_Text != null) page1_Text.text = wantsImage && currentBookPage == 0 ? "" : currentText;
+		if (page1_Num != null) page1_Num.text = (currentBookPage + 1).ToString();
+		if (wantsDouble)
+		{
+			int secondIndex = currentBookPage + 1;
+			string secondText = secondIndex >= 0 && secondIndex < m_pages.Count ? m_pages[secondIndex] : "";
+			if (page2_Text != null) page2_Text.text = secondText;
+			if (page2_Num != null) page2_Num.text = (secondIndex + 1).ToString();
+		}
+		CalculateBookButtons();
+	}
+
+	private void CalculateBookButtons()
+	{
+		if (btn_Left != null) btn_Left.gameObject.SetActive(currentBookPage > 0);
+		if (btn_Right != null) btn_Right.gameObject.SetActive(currentBookPage < currentPagesTotal - 1);
+		if (btn_Exit != null) btn_Exit.gameObject.SetActive(true);
+	}
+
+	public void BookButtonLeft()
+	{
+		if (currentBookPage > 0)
+		{
+			currentBookPage -= doublePages ? 2 : 1;
+			if (currentBookPage < 0) currentBookPage = 0;
+			RefreshBook();
+		}
+	}
+
+	public void BookButtonRight()
+	{
+		int step = doublePages ? 2 : 1;
+		if (currentBookPage + step < currentPagesTotal)
+		{
+			currentBookPage += step;
+			RefreshBook();
+		}
+	}
+
+	public void BookButtonExit()
+	{
+		bookHasLoaded = false;
+		var pm = PlayerMove.instance;
+		if (pm != null)
+		{
+			pm.SetFreezeAllMovement(false);
+		}
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ToggleCharPanelCanvas(DelusionGUI.GamePanelState.inactive);
+			gui.UpdateMainGameState();
+		}
+		try
+		{
+			m_RefreshLibrary?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionBooks] RefreshLibrary failed: {ex.Message}");
+		}
+	}
+
+	public void CharCreateNoteClosed()
+	{
+		if (currentCharStoryStage == CharStoryStage.Prelude)
+		{
+			EndCharacterCreation();
+		}
+	}
+
+	private bool CheckIfStoryComplete()
+	{
+		return m_chosenYouth != CharBackstoryStat.None && m_chosenCareer != CharBackstoryStat.None && m_chosenDownfall != CharBackstoryStat.None;
+	}
+
+	public void StartDemo()
+	{
+		demoFinalNoteActive = true;
+		StartSimpleQuestNote("DEMO", "DEMO_COMPLETE", true, null);
+	}
+
+	public void StartCharCreation()
+	{
+		currentCharStoryStage = CharStoryStage.Youth;
+		var panels = DelusionCharPanels.Instance;
+		if (panels != null)
+		{
+			panels.ActivatePanel(DelusionCharPanels.ActiveCharacterPanel.charCreate);
+		}
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ActivateCharCreation();
+		}
+		GenerateCoreButtons();
+		if (headerText != null)
+		{
+			headerText.text = GetStatTitle(currentCharStoryStage, CharBackstoryStat.None);
+		}
+		UnityEngine.Debug.Log("[DelusionBooks] StartCharCreation (port)");
+	}
+
+	public void CharacterCreateYouth()
+	{
+		currentCharStoryStage = CharStoryStage.Youth;
+		GenerateCoreButtons();
+	}
+
+	public void CharacterCreateCareer()
+	{
+		currentCharStoryStage = CharStoryStage.Career;
+		GenerateCoreButtons();
+	}
+
+	public void CharacterCreateDownfall()
+	{
+		currentCharStoryStage = CharStoryStage.Downfall;
+		GenerateCoreButtons();
+	}
+
+	public void EndCharacterCreation()
+	{
+		SetCharacterFacts();
+		currentCharStoryStage = CharStoryStage.Inactive;
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ToggleCharPanelCanvas(DelusionGUI.GamePanelState.inactive);
+		}
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+		{
+			dm.StartGame_AfterLoad();
+		}
+		UnityEngine.Debug.Log("[DelusionBooks] EndCharacterCreation (port): facts applied");
+	}
+
+	public void SetCharacterFacts()
+	{
+		var ds = DelusionStats.Instance;
+		var stats = ds != null ? ds.characterStats : null;
+		if (stats != null)
+		{
+			stats.charStoryYouth = m_chosenYouth;
+			stats.charStoryCareer = m_chosenCareer;
+			stats.charStoryDownfall = m_chosenDownfall;
+			ApplyBackstoryStat(stats.might, m_chosenYouth == CharBackstoryStat.Might || m_chosenCareer == CharBackstoryStat.Might || m_chosenDownfall == CharBackstoryStat.Might);
+			ApplyBackstoryStat(stats.guile, m_chosenYouth == CharBackstoryStat.Guile || m_chosenCareer == CharBackstoryStat.Guile || m_chosenDownfall == CharBackstoryStat.Guile);
+			ApplyBackstoryStat(stats.wisdom, m_chosenYouth == CharBackstoryStat.Wisdom || m_chosenCareer == CharBackstoryStat.Wisdom || m_chosenDownfall == CharBackstoryStat.Wisdom);
+			ApplyBackstoryStat(stats.persona, m_chosenYouth == CharBackstoryStat.Persona || m_chosenCareer == CharBackstoryStat.Persona || m_chosenDownfall == CharBackstoryStat.Persona);
+		}
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.SetFact("charYouth", (int)m_chosenYouth);
+			save.Facts.SetFact("charCareer", (int)m_chosenCareer);
+			save.Facts.SetFact("charDownfall", (int)m_chosenDownfall);
+			save.Facts.SetFact("charCreated", true);
+			save.TriggerFactEvent();
+		}
+		if (ds != null)
+		{
+			ds.RefreshStats();
+		}
+	}
+
+	private static void ApplyBackstoryStat(StatCore core, bool chosen)
+	{
+		if (core != null && chosen)
+		{
+			core.IncreaseCoreStat();
+		}
+	}
+
+	public void SetDeathFacts()
+	{
+		var ds = DelusionStats.Instance;
+		if (ds != null)
+		{
+			ds.IncreaseDeathCount();
+		}
+		SetFactInt("timesDied", FactInt("timesDied") + 1);
+	}
+
+	public void SetEnticeFact()
+	{
+		var spellSys = DelusionPlayerSpell.Instance;
+		int power = spellSys != null ? spellSys.EnticePower() : 0;
+		SetFactInt("enticePower", power);
+	}
+
+	public void SetKillFacts()
+	{
+		SetFactInt("playerKills", FactInt("playerKills") + 1);
+	}
+
+	public void QuickCreateCharacter(CharBackstoryStat youth, CharBackstoryStat career, CharBackstoryStat downfall)
+	{
+		m_chosenYouth = youth;
+		m_chosenCareer = career;
+		m_chosenDownfall = downfall;
+		SetCharacterFacts();
+		UnityEngine.Debug.Log($"[DelusionBooks] QuickCreateCharacter youth={youth} career={career} downfall={downfall}");
+	}
+
+	private IEnumerator QuickCharLogic()
+	{
+		return null;
+	}
+
+	private void FillCreationButton(ButtonCharCreation btn, CharStoryStage stage, CharBackstoryStat stat)
+	{
+		if (btn == null)
+		{
+			return;
+		}
+		var db = DelusionItemDatabase.Instance;
+		btn.UpdateText(GetStatTitle(stage, stat), GetStatDescription(stage, stat), stat.ToString(), "+1 " + stat);
+		btn.UpdateImage(db != null ? db.ReturnSprite(GetStatImage(stage, stat)) : null);
+	}
+
+	public void GenerateCoreButtons()
+	{
+		var stats = new[] { CharBackstoryStat.Might, CharBackstoryStat.Guile, CharBackstoryStat.Wisdom, CharBackstoryStat.Persona };
+		ButtonCharCreation[] buttons = new[] { charStoryBtn_1, charStoryBtn_2, charStoryBtn_3, charStoryBtn_4 };
+		for (int i = 0; i < buttons.Length && i < stats.Length; i++)
+		{
+			FillCreationButton(buttons[i], currentCharStoryStage, stats[i]);
+			if (buttons[i] != null)
+			{
+				buttons[i].gameObject.SetActive(true);
+			}
+		}
+		if (headerText != null)
+		{
+			headerText.text = GetStatTitle(currentCharStoryStage, CharBackstoryStat.None);
+		}
+		if (charCreateBackBtn != null)
+		{
+			charCreateBackBtn.SetActive(currentCharStoryStage != CharStoryStage.Youth);
+		}
+	}
+
+	public void GenerateActiveButtons()
+	{
+		GenerateCoreButtons();
+	}
+
+	public void GeneratePassiveButtons()
+	{
+		GenerateCoreButtons();
+	}
+
+	public string GetStatImage(CharStoryStage storyStage, CharBackstoryStat statType)
+	{
+		return (storyStage.ToString() + "_" + statType.ToString()).ToLowerInvariant();
+	}
+
+	public string GetStatTitle(CharStoryStage storyStage, CharBackstoryStat statType)
+	{
+		if (statType == CharBackstoryStat.None)
+		{
+			switch (storyStage)
+			{
+				case CharStoryStage.Youth: return "Youth";
+				case CharStoryStage.Career: return "Career";
+				case CharStoryStage.Downfall: return "Downfall";
+				case CharStoryStage.Prelude: return "Prelude";
+				default: return "Character Creation";
+			}
+		}
+		return statType.ToString();
+	}
+
+	public string GetStatDescription(CharStoryStage storyStage, CharBackstoryStat statType)
+	{
+		// Тексты бэкстори — из текстовых таблиц позже; пока конструктор-строка.
+		return storyStage + " — " + statType + " path.";
+	}
+}

@@ -391,6 +391,17 @@ public class EnemyStats : MonoBehaviour
 	{
 		enemyIsDying = true;
 		wasKilledByPlayer = killedByPlayer;
+		// Batch68: счётчик убийств игрока (DelusionBooks.SetKillFacts читает тот же факт).
+		if (killedByPlayer)
+		{
+			var killSave = DelusionSave.Instance;
+			if (killSave != null && killSave.Facts != null)
+			{
+				int kills;
+				killSave.Facts.GetFact("playerKills", out kills);
+				killSave.Facts.SetFact("playerKills", kills + 1);
+			}
+		}
 		UnityEngine.Debug.Log($"[EnemyStats] '{name}' DIED killedByPlayer={killedByPlayer}");
 		// Batch63: уведомить спавнер (лут/факты/респавн по дням).
 		var spawner = GetComponentInParent<EnemySpawner>();
