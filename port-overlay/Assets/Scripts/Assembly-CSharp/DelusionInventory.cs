@@ -798,12 +798,18 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void ShowItemTooltip(ItemInstance itemInstance)
 	{
+		SwitchInventoryCategory(activeInvCat, false);
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.ActivateItem();
+		if (infoContextual != null) infoContextual.ShowTooltip(itemInstance);
+		StartCoroutine(DelayedItemRefresh(itemInstance));
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedItemRefresh_003Ed__84))]
 	private IEnumerator DelayedItemRefresh(ItemInstance itemInt)
 	{
-		return null;
+		yield return null;
+		if (infoContextual != null) infoContextual.ShowTooltip(itemInt);
 	}
 
 	// Порт (batch54): отображение — слоты сцены наполняем ItemInstance'ами, скролл по страницам слотов.
