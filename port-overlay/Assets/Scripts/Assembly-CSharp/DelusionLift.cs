@@ -252,7 +252,12 @@ public class DelusionLift : MonoBehaviour, ISaveable
 
 	private void OnEnable()
 	{
-		// Состояние восстановления — в Start.
+	StopAllCoroutines();
+	if (liftPosition == LiftPosition.MovingDown || liftPosition == LiftPosition.MovingUp)
+	{
+		isMoving = false;
+		PositionInstant(startingLiftPosition);
+	}
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedReset_003Ed__27))]
@@ -482,7 +487,15 @@ public class DelusionLift : MonoBehaviour, ISaveable
 	[IteratorStateMachine(typeof(_003CMoveToPosition_003Ed__47))]
 	public IEnumerator MoveToPosition(Transform transform, Vector3 position, float timeToMove, LiftPosition finalPos)
 	{
-		return null;
+	// Оригинал: сохраняет start/target/t=0/isMoving и корутиной двигает t (FixedUpdate лерпит).
+	// Порт: FixedUpdate сам ведёт timeLeft — здесь только настройка полей движения.
+	if (transform != null) m_moveFrom = transform.position;
+	moveDestination = position;
+	m_moveDuration = timeToMove > 0f ? timeToMove : 3f;
+	timeLeft = m_moveDuration;
+	m_moveTarget = finalPos;
+	isMoving = true;
+	yield break;
 	}
 
 	private void PositionInstant(LiftPosition finalPos)
