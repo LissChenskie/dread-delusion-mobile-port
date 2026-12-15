@@ -282,30 +282,15 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	public override void Init()
 	{
-		if (cooldownPrefabDict == null)
-		{
-			cooldownPrefabDict = new System.Collections.Generic.Dictionary<string, GameObject>();
-		}
-		if (cooldownPrefabs != null)
-		{
-			foreach (var go in cooldownPrefabs)
-			{
-				if (go != null && !cooldownPrefabDict.ContainsKey(go.name))
-				{
-					cooldownPrefabDict[go.name] = go;
-				}
-			}
-		}
-		if (buffData == null)
-		{
-			buffData = new BuffsDatabase();
-		}
-		UnityEngine.Debug.Log("[DelusionBuffs] Init (port)");
+		DisableAllButtons();
+		if (buffData == null) buffData = new BuffsDatabase();
+		StartCoroutine(PeriodicCheckBuffs());
 	}
 
 	public void Restart()
 	{
 		ResetAllBuffs();
+		DisableAllButtons();
 	}
 
 	private void DisableAllButtons()
@@ -338,47 +323,38 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	public bool CheckIfBuffPresent(string buffNameToCheck)
 	{
-		return GetBuff(buffNameToCheck) != null;
+		checkBuffResult = null;
+		var list = BuffList();
+		if (list == null) return false;
+		bool found = false;
+		foreach (var buff in list)
+	{
+			if (buff != null && buff.buffName != null && buff.buffName.Contains(buffNameToCheck))
+	{
+				checkBuffResult = buff;
+				found = true;
+			}
+		}
+		return found;
 	}
 
 	public Buff GetBuff(string buffName)
 	{
-		checkBuffResult = null;
+		Buff result = null;
 		var list = BuffList();
-		if (list == null || string.IsNullOrEmpty(buffName))
-		{
-			return null;
-		}
+		if (list == null) return null;
 		foreach (var buff in list)
-		{
-			if (buff != null && buff.buffName == buffName)
-			{
-				checkBuffResult = buff;
-				return buff;
-			}
+	{
+			if (buff != null && buff.buffName != null && buff.buffName.Contains(buffName)) result = buff;
 		}
-		return null;
+		return result;
 	}
 
 	public bool CheckItemBuffs(string itemIDtoCheck)
 	{
-		if (string.IsNullOrEmpty(itemIDtoCheck))
-		{
-			return false;
-		}
-		var list = BuffList();
-		if (list == null)
-		{
-			return false;
-		}
-		foreach (var buff in list)
-		{
-			if (buff != null && buff.buffName != null && buff.buffName.Contains(itemIDtoCheck))
-			{
-				return true;
-			}
-		}
-		return false;
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || ds.characterStats.simpleBuffs == null) return false;
+		return ds.characterStats.simpleBuffs.Contains(itemIDtoCheck);
 	}
 
 	public void ResetAllBuffs()
@@ -442,25 +418,16 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	private IEnumerator PeriodicCheckBuffs()
 	{
-		return null;
+		while (enabled)
+	{
+			yield return new WaitForSeconds(0.2f);
+			UpdateCooldownIcons();
+			PeriodicCheckDrunk();
+		}
 	}
 
 	private void PeriodicCheckBuffsTick()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		if (ds.playerIsPoisoned > 0)
-		{
-			m_poisonTimer += 1f;
-			if (m_poisonTimer >= 1f)
-			{
-				m_poisonTimer = 0f;
-				ds.TakeBuffDamage(Mathf.Max(1, ds.playerIsPoisoned), false);
-			}
-		}
 		PeriodicCheckDrunk();
 	}
 
@@ -528,256 +495,254 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	public bool AddBuff(Buff buffToAdd)
 	{
-		if (buffToAdd == null)
-		{
-			return false;
-		}
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || buffToAdd == null) return false;
 		var list = BuffList();
-		if (list == null)
-		{
-			return false;
-		}
-		if (!buffToAdd.canStack)
-		{
-			var existing = GetBuff(buffToAdd.buffName);
-			if (existing != null && !ReferenceEquals(existing, buffToAdd))
-			{
-				RemoveBuff(existing);
+		if (list != null && list.Count > 0 && !buffToAdd.canStack)
+	{
+			foreach (var existing in list)
+	{
+				if (existing == null) continue;
+				if (existing == buffToAdd || (existing.buffName != null && buffToAdd.buffName != null && existing.buffName.Contains(buffToAdd.buffName)))
+	{
+					if (existing.infiniteTimer)
+	{
+						UnityEngine.Debug.Log("Infinite version of buff already exists.");
+						return true;
+					}
+					if (RemoveBuff(existing))
+	{
+						AddBuff(buffToAdd);
+					}
+					UnityEngine.Debug.Log("Replaced old buff with new buff.");
+					return true;
+				}
 			}
 		}
-		if (!list.Contains(buffToAdd))
-		{
+		bool applied = CaluclateAbilities(buffToAdd.abilityBuff, true, buffToAdd.buffValue);
+		var cs = ds.characterStats;
+		Stat targetStat = null;
+		switch (buffToAdd.statType)
+	{
+			case SkillType.Health: targetStat = cs.maxHealth; break;
+			case SkillType.Agility: targetStat = cs.agility; break;
+			case SkillType.Regen: targetStat = cs.regen; break;
+			case SkillType.Casting: targetStat = cs.casting; break;
+			case SkillType.Damage: targetStat = cs.damage; break;
+			case SkillType.Lockpick: targetStat = cs.lockpick; break;
+			case SkillType.Charm: targetStat = cs.charm; break;
+			case SkillType.Lore: targetStat = cs.lore; break;
+			case SkillType.Defence: targetStat = cs.defence; break;
+			case SkillType.Barter: targetStat = cs.barter; break;
+			case SkillType.Mana: targetStat = cs.maxMana; break;
+			case SkillType.Stamina: targetStat = cs.maxStamina; break;
+		}
+		if (targetStat != null) targetStat.AddBuff(buffToAdd);
+		bool added = applied;
+		if (list != null)
+	{
 			list.Add(buffToAdd);
+			added = true;
 		}
-		CaluclateAbilities(buffToAdd.abilityBuff, true, buffToAdd.buffValue);
-		var stat = StatForSkill(buffToAdd.statType);
-		if (stat != null && buffToAdd.buffValue != 0)
-		{
-			var mod = new StatModifier(buffToAdd.buffValue, StatModifier.StatModType.ItemBoost, buffToAdd);
-			mod.modValue = buffToAdd.buffValue;
-			mod.modType = StatModifier.StatModType.ItemBoost;
-			mod.source = buffToAdd;
-			stat.AddModifier(mod);
-		}
-		if (cooldownPrefabs != null && cooldownPrefabs.Length > 0)
-		{
-			CalculateBuffIcons(cooldownPrefabs, Mathf.Min(list.Count - 1, cooldownPrefabs.Length - 1), buffToAdd);
-		}
-		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.RefreshStats();
-		}
-		UnityEngine.Debug.Log($"[DelusionBuffs] AddBuff '{buffToAdd.buffName}' ability={buffToAdd.abilityBuff} value={buffToAdd.buffValue} timer={buffToAdd.buffCountdown:F0}");
-		return true;
+		return added;
 	}
 
 	public void RemoveAllInfiniteBuffs()
 	{
 		var list = BuffList();
-		if (list == null)
-		{
-			return;
-		}
+		if (list == null) return;
 		var copy = new System.Collections.Generic.List<Buff>(list);
 		foreach (var buff in copy)
-		{
-			if (buff != null && buff.infiniteTimer)
-			{
-				RemoveBuff(buff);
-			}
+	{
+			if (buff != null && buff.infiniteTimer) RemoveBuff(buff);
 		}
 	}
 
 	public void DispellAllBuffs()
 	{
-		ResetAllBuffs();
+		var list = BuffList();
+		if (list == null) return;
+		for (int i = list.Count - 1; i >= 0; i--)
+	{
+			var buff = list[i];
+			if (buff != null && buff.canBeDispelled) RemoveBuff(buff);
+		}
 	}
 
 	public void RemoveBuffByName(string buffName)
 	{
-		var buff = GetBuff(buffName);
-		if (buff != null)
-		{
-			RemoveBuff(buff);
+		var list = BuffList();
+		if (list == null) return;
+		for (int i = list.Count - 1; i >= 0; i--)
+	{
+			var buff = list[i];
+			if (buff != null && buff.buffName != null && buff.buffName.Contains(buffName)) RemoveBuff(buff);
 		}
 	}
 
 	private bool RemoveBuff(Buff singleBuff)
 	{
-		if (singleBuff == null)
-		{
-			return false;
-		}
-		var list = BuffList();
-		if (list == null || !list.Contains(singleBuff))
-		{
-			return false;
-		}
-		CaluclateAbilities(singleBuff.abilityBuff, false, singleBuff.buffValue);
-		RemoveModsFromSource(singleBuff);
-		list.Remove(singleBuff);
-		GameObject icon;
-		if (m_icons.TryGetValue(singleBuff, out icon))
-		{
-			if (icon != null)
-			{
-				Destroy(icon);
-			}
-			m_icons.Remove(singleBuff);
-		}
+		bool applied = CaluclateAbilities(singleBuff.abilityBuff, false, singleBuff.buffValue);
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.RefreshStats();
+		if (singleBuff.abilityBuff == Buff.AbilityBuff.RevealTruth && ds != null && !ds.playerManaDrain_Truth)
+	{
+			RemoveRevealTruth();
 		}
-		UnityEngine.Debug.Log($"[DelusionBuffs] RemoveBuff '{singleBuff.buffName}'");
-		return true;
+		bool removed = applied;
+		if (ds != null && ds.characterStats != null)
+	{
+			var cs = ds.characterStats;
+			Stat targetStat = null;
+			switch (singleBuff.statType)
+	{
+				case SkillType.Health: targetStat = cs.maxHealth; break;
+				case SkillType.Agility: targetStat = cs.agility; break;
+				case SkillType.Regen: targetStat = cs.regen; break;
+				case SkillType.Casting: targetStat = cs.casting; break;
+				case SkillType.Damage: targetStat = cs.damage; break;
+				case SkillType.Lockpick: targetStat = cs.lockpick; break;
+				case SkillType.Charm: targetStat = cs.charm; break;
+				case SkillType.Lore: targetStat = cs.lore; break;
+				case SkillType.Defence: targetStat = cs.defence; break;
+				case SkillType.Barter: targetStat = cs.barter; break;
+				case SkillType.Mana: targetStat = cs.maxMana; break;
+				case SkillType.Stamina: targetStat = cs.maxStamina; break;
+			}
+			if (targetStat != null) targetStat.RemoveBuff(singleBuff);
+			removed = true;
+			var list = BuffList();
+			if (list != null)
+	{
+				list.Remove(singleBuff);
+				list.TrimExcess();
+			}
+		}
+		var equip = DelusionEquipment.Instance;
+		if (equip != null) equip.CalculateSpellSlots();
+		return removed;
 	}
 
 	public bool CaluclateAbilities(Buff.AbilityBuff buffAbility, bool isActive, int abilityValue)
 	{
+		var ds = DelusionStats.Instance;
 		switch (buffAbility)
-		{
+	{
 			case Buff.AbilityBuff.Regen:
-				RegenLogic(isActive, abilityValue);
-				break;
-			case Buff.AbilityBuff.RegenPotion:
-				RegenPotionLogic(isActive, abilityValue);
-				break;
+				if (ds == null) return false;
+				ds.playerIsRegen = isActive ? Mathf.Clamp(abilityValue, 1, 9999) : 0;
+				return true;
 			case Buff.AbilityBuff.Poison:
-				PoisonLogic(isActive, abilityValue);
-				break;
+				if (ds == null) return false;
+				ds.playerIsPoisoned = isActive ? Mathf.Clamp(abilityValue, 1, 9999) : 0;
+				return true;
 			case Buff.AbilityBuff.Fatigue:
 				FatigueLogic(isActive);
-				break;
+				return true;
 			case Buff.AbilityBuff.Curse:
 				CurseLogic(isActive);
-				break;
-			case Buff.AbilityBuff.Agility_SpeedOnly:
-				AgilityLogic(isActive);
-				break;
+				return true;
+			case Buff.AbilityBuff.RevealTruth:
+				if (ds != null) ds.playerIsCursed = isActive;
+				RevealTruthLogic(isActive, true);
+				return true;
 			case Buff.AbilityBuff.Luck:
 				LuckLogic(isActive);
-				break;
-			case Buff.AbilityBuff.RevealTruth:
-				RevealTruthLogic(isActive, true);
-				break;
-			case Buff.AbilityBuff.Fade:
-				{
-					var save = DelusionSave.Instance;
-					if (save != null && save.Facts != null)
-					{
-						save.Facts.SetFact("playerFaded", isActive);
-					}
-					break;
-				}
+				return true;
 			case Buff.AbilityBuff.Drunk:
 				DrunkLogic(isActive, abilityValue);
-				break;
-			case Buff.AbilityBuff.PoisonedWeapons:
-				{
-					var save = DelusionSave.Instance;
-					if (save != null && save.Facts != null)
-					{
-						save.Facts.SetFact("poisonedWeapons", isActive);
-					}
-					break;
-				}
+				return true;
+			case Buff.AbilityBuff.RegenPotion:
+				if (ds == null) return false;
+				ds.regenPotion = isActive && abilityValue != 0;
+				return true;
+			case Buff.AbilityBuff.Agility_SpeedOnly:
+				if (ds == null) return false;
+				ds.playerIsAgility = isActive && abilityValue != 0;
+				return true;
 			default:
-				break;
+				return true;
 		}
-		return true;
 	}
 
 	private void RegenLogic(bool isActive, int buffValue)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		ds.healthRegenerates = isActive;
-		ds.healthRegenFactor = buffValue;
-		if (isActive) SimpleBuffAdd("regen");
-		else SimpleBuffRemove("regen");
+		if (ds == null) return;
+		ds.playerIsRegen = isActive ? buffValue : 0;
 	}
 
 	private void RegenPotionLogic(bool isActive, int buffValue)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		ds.regenPotion = isActive;
-		ds.healthRegenerates = isActive;
-		if (isActive) SimpleBuffAdd("regenPotion");
-		else SimpleBuffRemove("regenPotion");
+		if (ds == null) return;
+		ds.regenPotion = isActive ? buffValue != 0 : true;
 	}
 
 	private void PoisonLogic(bool isActive, int buffValue)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		ds.playerIsPoisoned = isActive ? Mathf.Max(1, buffValue) : 0;
-		if (isActive) SimpleBuffAdd("poisoned");
-		else SimpleBuffRemove("poisoned");
+		if (ds == null) return;
+		ds.playerIsPoisoned = isActive ? buffValue : 0;
 	}
 
 	private void FatigueLogic(bool isActive)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.playerIsFatigued = isActive;
+		if (ds == null) return;
+		ds.playerIsFatigued = isActive;
+		if (!ds.playerIsFatigued)
+	{
+			ds.SetThresholdToHalfStam();
+			UnityEngine.Debug.Log("Fatigue removed, stamina threshold reset to half.");
 		}
-		if (isActive) SimpleBuffAdd("fatigued");
-		else SimpleBuffRemove("fatigued");
 	}
 
 	private void CurseLogic(bool isActive)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.playerIsCursed = isActive;
-		}
-		if (isActive) SimpleBuffAdd("cursed");
-		else SimpleBuffRemove("cursed");
+		if (ds == null) return;
+		ds.playerIsCursed = isActive;
+		if (!ds.playerIsFatigued) ds.SetThresholdToHalfStam();
 	}
 
 	private void AgilityLogic(bool isActive)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.playerIsAgility = isActive;
-		}
+		if (ds == null) return;
+		ds.playerIsAgility = isActive;
 	}
 
 	private void LuckLogic(bool isActive)
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.playerIsLucky = isActive;
-		}
+		if (ds == null) return;
+		ds.playerIsLucky = isActive;
+		if (!ds.playerIsFatigued) ds.SetThresholdToHalfStam();
 	}
 
 	public void RevealTruthLogic(bool isActive, bool isBuff)
 	{
-		if (isActive)
-		{
-			AddRevealTruth();
+		if (isBuff)
+	{
+			if (!isActive)
+	{
+				var ds2 = DelusionStats.Instance;
+				if (ds2 != null && ds2.playerManaDrain_Truth == isActive) RemoveRevealTruth();
+				return;
+			}
+			TruthVisualEffect.active = true;
+			return;
 		}
-		else
-		{
-			RemoveRevealTruth();
+		if (!isActive)
+	{
+			if (!CheckIfBuffPresent("Reveal Truth"))
+	{
+				UnityEngine.Debug.Log("removingTruth");
+				TruthVisualEffect.active = false;
+			}
+			return;
 		}
+		TruthVisualEffect.active = true;
 	}
 
 	private void AddRevealTruth()
@@ -805,120 +770,129 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 	private void DrunkLogic(bool isActive, int amount)
 	{
 		if (isActive)
-		{
+	{
 			AddDrunk(amount);
+			return;
 		}
-		else
-		{
-			RemoveDrunk();
-		}
+		var settings = DelusionSettings.Instance;
+		if (settings != null) settings.DrunkFilters(0);
+		RemoveDrunkStatMods();
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null) save.Facts.SetFact("PlayerIsDrunk", false);
+		StartCoroutine(CheckDrunkNote());
 	}
 
 	private void AddDrunk(int amount)
 	{
-		var save = DelusionSave.Instance;
-		int level = 0;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.GetFact("drunkLevel", out level);
-			level += amount;
-			save.Facts.SetFact("drunkLevel", level);
-			save.TriggerFactEvent();
+		int clamped = Mathf.Clamp(amount, 1, 4);
+		var settings = DelusionSettings.Instance;
+		if (settings != null) settings.DrunkFilters(clamped);
+		UpdateDrunkAbilityBuffs(amount);
+		var note = DelusionNote.Instance;
+		if (note != null)
+	{
+			switch (clamped)
+	{
+				case 4: note.StartSimpleNote("winePoor", "NOTE_DRUNK_4", false); break;
+				case 3: note.StartSimpleNote("winePoor", "NOTE_DRUNK_3", false); break;
+				case 2: note.StartSimpleNote("winePoor", "NOTE_DRUNK_2", false); break;
+				default: note.StartSimpleNote("winePoor", "NOTE_DRUNK_1", false); break;
+			}
 		}
-		UpdateDrunkAbilityBuffs(level);
 	}
 
 	private void UpdateDrunkAbilityBuffs(int amount)
 	{
+		amount = Mathf.Clamp(amount, 0, 4);
+		var posMod = new StatModifier(amount * 2, StatModifier.StatModType.Drunk, this);
+		var negMod = new StatModifier(-amount * 2, StatModifier.StatModType.Drunk, this);
 		RemoveDrunkStatMods();
-		if (amount <= 0)
-		{
-			return;
-		}
-		var stats = Stats();
-		if (stats != null && stats.charm != null)
-		{
-			var mod = new StatModifier(-amount, StatModifier.StatModType.Drunk, "drunk");
-			mod.modValue = -amount;
-			mod.modType = StatModifier.StatModType.Drunk;
-			mod.source = "drunk";
-			stats.charm.AddModifier(mod);
-		}
-		var settings = DelusionSettings.Instance;
-		if (settings != null)
-		{
-			settings.DrunkFilters(amount);
-		}
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		if (cs == null) return;
+		cs.regen?.AddModifier(posMod);
+		cs.charm?.AddModifier(posMod);
+		cs.agility?.AddModifier(negMod);
+		cs.defence?.AddModifier(negMod);
+		cs.lockpick?.AddModifier(negMod);
 	}
 
 	private void RemoveDrunk()
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("drunkLevel", 0);
-			save.TriggerFactEvent();
-		}
-		RemoveDrunkStatMods();
 		var settings = DelusionSettings.Instance;
-		if (settings != null)
-		{
-			settings.DrunkFilters(0);
-		}
+		if (settings != null) settings.DrunkFilters(0);
+		RemoveDrunkStatMods();
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null) save.Facts.SetFact("PlayerIsDrunk", false);
+		StartCoroutine(CheckDrunkNote());
 	}
 
 	private void RemoveDrunkStatMods()
 	{
-		var stats = Stats();
-		if (stats != null && stats.charm != null)
-		{
-			stats.charm.RemoveAllModifiersFromSource("drunk");
-		}
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		if (cs == null) return;
+		cs.damage?.RemoveAllModsOfType(StatModifier.StatModType.Drunk);
+		cs.charm?.RemoveAllModsOfType(StatModifier.StatModType.Drunk);
+		cs.regen?.RemoveAllModsOfType(StatModifier.StatModType.Drunk);
+		cs.agility?.RemoveAllModsOfType(StatModifier.StatModType.Drunk);
+		cs.defence?.RemoveAllModsOfType(StatModifier.StatModType.Drunk);
+		cs.lockpick?.RemoveAllModsOfType(StatModifier.StatModType.Drunk);
 	}
 
 	private IEnumerator CheckDrunkNote()
 	{
-		return null;
+		yield return null;
+		if (!CheckIfBuffPresent("Drunk"))
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("winePoor", "NOTE_DRUNK_0", false);
+		}
 	}
 
 	private void PeriodicCheckDrunk(Buff drunkBuff)
 	{
-		if (drunkBuff == null)
-		{
+		UnityEngine.Debug.Log("PeriodicCheckDrunk. ");
+		if (drunkBuff == null) return;
+		var settings = DelusionSettings.Instance;
+		if (drunkBuff.buffCountdown < 20f && drunkBuff.buffValue >= 4)
+	{
+			drunkBuff.buffValue = 3;
+			if (settings != null) settings.DrunkFilters(3);
+			UpdateDrunkAbilityBuffs(3);
 			return;
 		}
-		int level = 0;
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.GetFact("drunkLevel", out level);
+		if (drunkBuff.buffCountdown < 12f && drunkBuff.buffValue >= 3)
+	{
+			drunkBuff.buffValue = 2;
+			if (settings != null) settings.DrunkFilters(2);
+			UpdateDrunkAbilityBuffs(2);
+			return;
 		}
-		ReduceDrunk(drunkBuff, 0f, Mathf.Max(0, level), Mathf.Max(0, level - 1));
+		if (drunkBuff.buffCountdown < 6f && drunkBuff.buffValue >= 2)
+	{
+			drunkBuff.buffValue = 1;
+			if (settings != null) settings.DrunkFilters(1);
+			UpdateDrunkAbilityBuffs(1);
+		}
 	}
 
 	private bool ReduceDrunk(Buff drunkBuff, float countdownLimit, int currentDrunkLimit, int newDrunkAmt)
 	{
-		if (drunkBuff == null || drunkBuff.buffCountdown > countdownLimit)
-		{
-			return false;
-		}
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("drunkLevel", newDrunkAmt);
-			save.TriggerFactEvent();
-		}
-		UpdateDrunkAbilityBuffs(newDrunkAmt);
-		if (newDrunkAmt <= 0)
-		{
-			RemoveBuff(drunkBuff);
-		}
+		if (drunkBuff == null) return false;
+		if (!(countdownLimit < drunkBuff.buffCountdown && drunkBuff.buffValue >= currentDrunkLimit)) return false;
+		int newAmt = newDrunkAmt;
+		drunkBuff.buffValue = newAmt;
+		var settings = DelusionSettings.Instance;
+		if (settings != null) settings.DrunkFilters(newAmt);
+		UpdateDrunkAbilityBuffs(newAmt);
 		return true;
 	}
 
 	private IEnumerator DelayedAddDrunk()
 	{
-		return null;
+		yield return null;
+		if (buffData != null) buffData.ApplyDrunk(1, 20f);
 	}
 
 	internal void ItemEquippedOrRemoved(string itemID, ItemRarity rarity, bool isEquipped)
