@@ -254,14 +254,16 @@ public class EnemyCombat : MonoBehaviour
 
 	public void ResetCombat()
 	{
-		isPerformingAction = false;
-		isBlocking = false;
-		isAimingRanged = false;
+		// Оригинал (batch121): если !initialized — Initialize(); rangedState=0; isPerformingAction=false; animScript.ToggleAttackObjects(false).
+		if (!hasBeenInitialized)
+		{
+			Initialize();
+		}
 		rangedState = RangedFireState.NotFiring;
-		currentSpellType = SpellType.Missile;
+		_isPerformingAction = false;
 		if (animScript != null)
 		{
-			animScript.ResetAnimations();
+			animScript.ToggleAttackObjects(false);
 		}
 	}
 
@@ -416,88 +418,133 @@ public class EnemyCombat : MonoBehaviour
 
 	private void CancelRanged()
 	{
-		rangedState = RangedFireState.NotFiring;
-		isAimingRanged = false;
-		isPerformingAction = false;
-		if (animScript != null)
+		// Оригинал (batch121): если не умирает — trigger "cancelRanged"; combat.isAimingRanged=false. (rangedState/isPerformingAction не трогает.)
+		if (animScript == null)
 		{
-			animScript.OnCancelRanged();
+			return;
 		}
+		if ((myStats == null || !myStats.enemyIsDying) && animScript.animator != null)
+		{
+			animScript.animator.SetTrigger("cancelRanged");
+		}
+		isAimingRanged = false;
 	}
 
 	public void BowIsReady()
 	{
-		if (rangedState == RangedFireState.Readying)
-		{
-			ReleaseBow();
-		}
+		// Оригинал (batch121): StopAllCoroutines; StartCoroutine(BowReleaseDelay(Random.Range(0.1, 1.9))).
+		float delay = UnityEngine.Random.Range(0.1f, 1.9f);
+		StopAllCoroutines();
+		StartCoroutine(BowReleaseDelay(delay));
 	}
 
-	[IteratorStateMachine(typeof(_003CBowReleaseDelay_003Ed__46))]
 	private IEnumerator BowReleaseDelay(float delay)
 	{
-		return null;
+		// Оригинал (batch121): yield WaitForSeconds(delay); ReleaseBow().
+		yield return new WaitForSeconds(delay);
+		ReleaseBow();
 	}
 
 	public void ReleaseBow()
 	{
-		if (rangedState != RangedFireState.Readying)
+		// Оригинал (batch121): dying -> return; TryReduceStamina(cost) (результат игнорируется);
+		// если не умирает — trigger "rangedFire" + Play("RangedFire") + isAimingRanged=false; rangedState=Fired;
+		// bowFire-клип; pool.ShootArrow(targetEnemyObj, rarity по EffectiveLevel (1->1, 2->2, иначе 0), enemyDamage).
+		if (myStats != null && myStats.enemyIsDying)
 		{
 			return;
 		}
-		rangedState = RangedFireState.Fired;
-		isAimingRanged = false;
-		if (animScript != null)
+		if (myStats != null)
 		{
-			animScript.OnFireBow();
+			myStats.TryReduceStamina(myStats.attackStaminaCost);
 		}
-		ShootArrow();
-		BowAttackEnded();
+		if ((myStats == null || !myStats.enemyIsDying) && animScript != null && animScript.animator != null)
+		{
+			animScript.animator.SetTrigger("rangedFire");
+			animScript.animator.Play("RangedFire");
+			isAimingRanged = false;
+		}
+		rangedState = RangedFireState.Fired;
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio != null)
+		{
+			PlayRandomClip(audio.audioBowFire);
+		}
+		if (rangedPool != null && controller != null)
+		{
+			int level = controller.mySpawner != null ? (int)controller.mySpawner.EffectiveLevel() : 0;
+			ItemRarity rarity = level == 1 ? ItemRarity.Unusual : (level == 2 ? ItemRarity.Rare : ItemRarity.Common);
+			rangedPool.ShootArrow(controller.targetEnemyObj, rarity, myStats != null ? myStats.enemyDamage : 0);
+		}
 	}
 
 	public void GrabPotion()
 	{
-		if (potionPrefab == null)
+		// Оригинал (batch121): если potion и pivots заданы — potion в leftHand пивота с offset/rotation.
+		if (potion == null || pivots == null)
 		{
 			return;
 		}
-		if (potion == null)
-		{
-			potion = Instantiate(potionPrefab).transform;
-		}
-		potion.gameObject.SetActive(true);
-		if (pivots != null)
-		{
-			pivots.Attach(potion, HeldObjectPivots.Pivot.Belt);
-		}
+		potion.SetParent(pivots.leftHand, false);
+		potion.localPosition = pivots.leftHandOffset;
+		potion.localRotation = Quaternion.Euler(pivots.leftHandRotation);
 	}
 
 	public void PutAwayPotion()
 	{
-		if (potion != null)
+		// Оригинал (batch121): potion в belt пивота с offset/rotation; AttackEndStuff().
+		if (potion != null && pivots != null)
 		{
-			potion.gameObject.SetActive(false);
+			potion.SetParent(pivots.belt, false);
+			potion.localPosition = pivots.beltOffset;
+			potion.localRotation = Quaternion.Euler(pivots.beltRotation);
 		}
+		AttackEndStuff();
 	}
 
 	public void SpellIsReady()
 	{
-		SpellRelease();
+		// Оригинал (batch121): StopAllCoroutines; StartCoroutine(SpellReleaseDelay(Random.Range(0.1, 1.9))).
+		float delay = UnityEngine.Random.Range(0.1f, 1.9f);
+		StopAllCoroutines();
+		StartCoroutine(SpellReleaseDelay(delay));
 	}
 
-	[IteratorStateMachine(typeof(_003CSpellReleaseDelay_003Ed__51))]
 	private IEnumerator SpellReleaseDelay(float delay)
 	{
-		return null;
+		// Оригинал (batch121): yield WaitForSeconds(delay); тело SpellRelease() (inline в оригинале).
+		yield return new WaitForSeconds(delay);
+		SpellRelease();
 	}
 
 	private void SpellRelease()
 	{
-		if (animScript != null)
+		// Оригинал (batch121): dying -> return; bowFire-клип; TryReduceStamina(cost) (игнорируется);
+		// если не умирает — trigger "rangedFire" + Play("SpellFire1") + isAimingRanged=false.
+		if (myStats != null && myStats.enemyIsDying)
 		{
-			animScript.OnFireSpell();
+			return;
 		}
-		rangedState = RangedFireState.Fired;
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio != null)
+		{
+			PlayRandomClip(audio.audioBowFire);
+		}
+		if (myStats != null)
+		{
+			myStats.TryReduceStamina(myStats.attackStaminaCost);
+		}
+		if ((myStats == null || !myStats.enemyIsDying) && animScript != null && animScript.animator != null)
+		{
+			animScript.animator.SetTrigger("rangedFire");
+			animScript.animator.Play("SpellFire1");
+			isAimingRanged = false;
+		}
+	}
+
+	public void TriggerSpellCast()
+	{
+		// Оригинал (batch121): switch currentSpellType -> CastMissile/CastHeal/CastBuff; rangedState=Fired после каждого.
 		switch (currentSpellType)
 		{
 			case SpellType.Heal:
@@ -510,24 +557,7 @@ public class EnemyCombat : MonoBehaviour
 				CastMissile();
 				break;
 		}
-		SpellAttackEnded();
-	}
-
-	public void TriggerSpellCast()
-	{
-		if (isPerformingAction)
-		{
-			return;
-		}
-		isPerformingAction = true;
-		isAimingRanged = true;
-		rangedState = RangedFireState.Readying;
-		if (animScript != null)
-		{
-			animScript.AttackWeaponOutCheck();
-			animScript.OnReadySpell(currentSpellType);
-		}
-		SpellRelease();
+		rangedState = RangedFireState.Fired;
 	}
 
 	private void ShootArrow()
@@ -544,38 +574,91 @@ public class EnemyCombat : MonoBehaviour
 
 	private void CastMissile()
 	{
-		var target = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-		if (rangedPool == null || target == null)
+		// Оригинал (batch121): pool.target=controller.targetEnemyObj; missile active+StartRespawn; позиция/ротация из defaultPosition; ShootMissile(2*dmg, dmg, 0, 0, 0, target).
+		if (myStats == null || controller == null || rangedPool == null || rangedPool.missile == null)
 		{
-			UnityEngine.Debug.LogWarning("[EnemyCombat] CastMissile: no rangedPool/target (projectile pool port pending)");
 			return;
 		}
-		int dmg = myStats != null ? myStats.enemyDamage : 8;
-		int poison = myStats != null ? myStats.poisonDuration : 0;
-		rangedPool.ShootMissile(target, dmg, dmg / 2, 0, poison);
+		int dmg = myStats.enemyDamage;
+		rangedPool.target = controller.targetEnemyObj;
+		var missile = rangedPool.missile;
+		missile.gameObject.SetActive(true);
+		missile.StartRespawn();
+		if (rangedPool.defaultPosition != null)
+		{
+			missile.transform.position = rangedPool.defaultPosition.position;
+			missile.transform.rotation = rangedPool.defaultPosition.rotation;
+		}
+		missile.ShootMissile(dmg * 2, dmg, 0, 0, 0, rangedPool.target);
 	}
 
 	private void CastBuff()
 	{
-		if (controller != null)
+		// Оригинал (batch121): цель=controller.targetFriendObj; EnemyController-цель: ApplyBuff(15) + ToggleSpellEffect(spellBuffFX,1);
+		// игрок: BuffsDatabase.AddGenericSkillBuff((SkillType)5, 10, 40, true).
+		if (controller == null || controller.targetFriendObj == null)
 		{
-			controller.Spell_ApplyBuff();
+			return;
 		}
-		if (animScript != null)
+		var targetEc = controller.targetFriendObj.GetComponent<EnemyController>();
+		if (targetEc != null)
 		{
-			animScript.ActivateBuffEffect(SpellType.Buff);
+			if (targetEc.myStats != null)
+			{
+				targetEc.myStats.ApplyBuff(15);
+			}
+			if (targetEc.myAnim != null)
+			{
+				targetEc.myAnim.ToggleSpellEffect(targetEc.myAnim.spellBuffFX, 1);
+			}
+			return;
+		}
+		if (controller.targetFriendObj.GetComponent<PlayerMove>() != null)
+		{
+			var buffs = DelusionBuffs.Instance;
+			if (buffs != null && buffs.buffData != null)
+			{
+				buffs.buffData.AddGenericSkillBuff(SkillType.Damage, 10, 40f, true);
+			}
 		}
 	}
 
 	private void CastHeal()
 	{
-		if (controller != null && myStats != null)
+		// Оригинал (batch121): heal=(int)(enemyDamage*3*healMultiplier); цель=controller.targetFriendObj;
+		// EnemyController-цель: ApplyHeal + ToggleSpellEffect(spellBuffFX,0) на её аниматоре;
+		// игрок: BuffsDatabase.ApplyRegenHeal(5*(level+2), 15) + SpellEffectActivator.ActivateSpiral(15).
+		if (myStats == null || controller == null || controller.targetFriendObj == null)
 		{
-			controller.Spell_ApplyHeal(Mathf.Max(1, myStats.maxHealth / 4));
+			return;
 		}
-		if (animScript != null)
+		int heal = (int)(myStats.enemyDamage * 3.0f * myStats.healMultiplier);
+		var targetEc = controller.targetFriendObj.GetComponent<EnemyController>();
+		if (targetEc != null)
 		{
-			animScript.ActivateBuffEffect(SpellType.Heal);
+			if (targetEc.myStats != null)
+			{
+				targetEc.myStats.ApplyHeal(heal);
+			}
+			if (targetEc.myAnim != null)
+			{
+				targetEc.myAnim.ToggleSpellEffect(targetEc.myAnim.spellBuffFX, 0);
+			}
+			return;
+		}
+		if (controller.targetFriendObj.GetComponent<PlayerMove>() != null)
+		{
+			int level = controller.mySpawner != null ? (int)controller.mySpawner.EffectiveLevel() : 0;
+			var buffs = DelusionBuffs.Instance;
+			if (buffs != null && buffs.buffData != null)
+			{
+				buffs.buffData.ApplyRegenHeal(5 * (level + 2), 15f);
+			}
+			var activator = SpellEffectActivator.Instance;
+			if (activator != null)
+			{
+				activator.ActivateSpiral(15f);
+			}
 		}
 	}
 
@@ -655,31 +738,48 @@ public class EnemyCombat : MonoBehaviour
 
 	public void DrinkHealthPotion()
 	{
+		// Оригинал (batch121): potions>0; anim.hyperArmor=40; если не умирает trigger "drink"; performing; AIDebug; StopAllCoroutines; ToggleAttackObjects(true); justTaunted=false; burn-урон.
 		if (myStats == null || myStats.currentPotions <= 0)
 		{
 			return;
 		}
-		isPerformingAction = true;
-		GrabPotion();
-		if (animScript != null)
+		if (animScript == null)
 		{
-			animScript.OnDrinkPotion();
+			return;
 		}
-		ApplyPotion();
-		PutAwayPotion();
-		isPerformingAction = false;
+		animScript.hyperArmor = 40;
+		if ((myStats == null || !myStats.enemyIsDying) && animScript.animator != null)
+		{
+			animScript.animator.SetTrigger("drink");
+		}
+		isPerformingAction = true;
+		if (controller != null)
+		{
+			controller.AIDebugMessage("isPerformingAction = true");
+		}
+		StopAllCoroutines();
+		animScript.ToggleAttackObjects(true);
+		justTaunted = false;
+		if (myStats.isBurned > 0)
+		{
+			myStats.EnemyTakesBuffDamage(myStats.burnPerSec);
+		}
 	}
 
 	public void ApplyPotion()
 	{
+		// Оригинал (batch121): drink-клип PlayOneShot; currentPotions--; ApplyHeal(100).
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio != null)
+		{
+			PlayRandomClip(audio.audioDrink);
+		}
 		if (myStats == null)
 		{
 			return;
 		}
-		int heal = Mathf.RoundToInt(myStats.maxHealth * 0.35f * (myStats.healMultiplier > 0f ? myStats.healMultiplier : 1f));
-		myStats.ApplyHeal(heal);
-		myStats.currentPotions = Mathf.Max(0, myStats.currentPotions - 1);
-		UnityEngine.Debug.Log($"[EnemyCombat] '{name}' drank potion +{heal} (left {myStats.currentPotions})");
+		myStats.currentPotions--;
+		myStats.ApplyHeal(100);
 	}
 
 	private void PlayRandomClip(AudioClip[] clips)
@@ -732,8 +832,22 @@ public class EnemyCombat : MonoBehaviour
 
 	public void AttackOneTwo()
 	{
-		AttackOne();
-		AttackTwo();
+		// Оригинал (batch121): TryReduceStamina(cost) иначе выход; hasComboAttack=true; OnAttack; OnAttackTwo; SharedAttackStuff(false,false,true); EnemyAudioAttack.
+		if (myStats == null || !myStats.TryReduceStamina(myStats.attackStaminaCost))
+		{
+			return;
+		}
+		hasComboAttack = true;
+		if (animScript != null)
+		{
+			animScript.OnAttack();
+			animScript.OnAttackTwo();
+		}
+		SharedAttackStuff(false, false, true);
+		if (controller != null && controller.myAudio != null)
+		{
+			controller.myAudio.EnemyAudioAttack();
+		}
 	}
 
 	public void AttackStrong()
@@ -768,16 +882,22 @@ public class EnemyCombat : MonoBehaviour
 
 	public void Wakeup()
 	{
-		isPerformingAction = true;
-		if (animScript != null)
+		// Оригинал (batch121): animScript (GetComponent если null); animator.SetTrigger("wakeup"); isPerformingAction=true.
+		if (animScript == null)
 		{
-			animScript.Wakeup();
+			animScript = GetComponent<EnemyAnimator>();
 		}
+		if (animScript != null && animScript.animator != null)
+		{
+			animScript.animator.SetTrigger("wakeup");
+		}
+		isPerformingAction = true;
 	}
 
 	public void WakeupEnded()
 	{
-		isPerformingAction = false;
+		// Оригинал (batch121): AttackEndStuff().
+		AttackEndStuff();
 	}
 
 	public void Taunt()
@@ -802,27 +922,76 @@ public class EnemyCombat : MonoBehaviour
 
 	public void AttackOneStarted()
 	{
+		// Оригинал (batch121): animScript.hyperArmor=130; TriggerWeaponDamage().
+		if (animScript != null)
+		{
+			animScript.hyperArmor = 130;
+		}
 		TriggerWeaponDamage();
 	}
 
 	public void AttackTwoStarted()
 	{
-		TriggerWeaponDamageAltAttack();
+		// Оригинал (batch121): hyperArmor=130; без alt-клипа — TriggerWeaponDamage; иначе LogError если клип null + статы на wpnScriptAttack2 + ClearHitList + клип active.
+		if (animScript != null)
+		{
+			animScript.hyperArmor = 130;
+		}
+		if (!hasDiffClipForAtk2)
+		{
+			TriggerWeaponDamage();
+			return;
+		}
+		if (weaponAttack2Clip == null)
+		{
+			UnityEngine.Debug.LogError("enemy has no alt attack CLIP.");
+		}
+		if (myStats != null && wpnScriptAttack2 != null)
+		{
+			wpnScriptAttack2.damage = myStats.enemyDamage;
+			wpnScriptAttack2.chanceOfPoisonDecimal = myStats.chanceOfPoisonDecimal;
+			wpnScriptAttack2.poisonTimer = myStats.poisonDuration;
+			wpnScriptAttack2.ClearHitList();
+		}
+		if (weaponAttack2Clip != null)
+		{
+			weaponAttack2Clip.SetActive(true);
+		}
 	}
 
 	public void AttackStrongStarted()
 	{
+		// Оригинал (batch121): animScript.hyperArmor=130; TriggerWeaponDamage().
+		if (animScript != null)
+		{
+			animScript.hyperArmor = 130;
+		}
 		TriggerWeaponDamage();
 	}
 
 	internal void TauntStarted()
 	{
-		UnityEngine.Debug.Log($"[EnemyCombat] '{name}' taunt started");
+		// Оригинал (batch121): animScript.hyperArmor=20.
+		if (animScript != null)
+		{
+			animScript.hyperArmor = 20;
+		}
 	}
 
 	private void AttackEndStuff()
 	{
+		// Оригинал (batch121): animScript.hyperArmor=0; isPerformingAction=false; AIDebugMessage; hasComboAttack=false; rangedState=NotFiring; ToggleAttackObjects(false).
+		if (animScript != null)
+		{
+			animScript.hyperArmor = 0;
+		}
 		isPerformingAction = false;
+		if (controller != null)
+		{
+			controller.AIDebugMessage("isPerformingAction = false");
+		}
+		hasComboAttack = false;
+		rangedState = RangedFireState.NotFiring;
 		if (animScript != null)
 		{
 			animScript.ToggleAttackObjects(false);
@@ -831,7 +1000,7 @@ public class EnemyCombat : MonoBehaviour
 
 	internal void TauntEnded()
 	{
-		justTaunted = false;
+		// Оригинал (batch121): AttackEndStuff().
 		AttackEndStuff();
 	}
 
@@ -859,9 +1028,18 @@ public class EnemyCombat : MonoBehaviour
 
 	public void SpellAttackEnded()
 	{
-		rangedState = RangedFireState.NotFiring;
-		isAimingRanged = false;
+		// Оригинал (batch121): AttackEndStuff(); spellCastFX все выключить.
 		AttackEndStuff();
+		if (animScript != null && animScript.spellCastFX != null)
+		{
+			foreach (var go in animScript.spellCastFX)
+			{
+				if (go != null)
+				{
+					go.SetActive(false);
+				}
+			}
+		}
 	}
 
 	private void TriggerWeaponDamage()

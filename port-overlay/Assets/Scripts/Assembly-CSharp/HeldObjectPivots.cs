@@ -48,7 +48,7 @@ public class HeldObjectPivots : MonoBehaviour
 				break;
 			case Pivot.Belt:
 				AttachToTransform(toAttach, belt, setScale);
-				toAttach.localPosition = Vector3.zero;
+				toAttach.localPosition = beltOffset;
 				toAttach.localEulerAngles = beltRotation;
 				break;
 		}
