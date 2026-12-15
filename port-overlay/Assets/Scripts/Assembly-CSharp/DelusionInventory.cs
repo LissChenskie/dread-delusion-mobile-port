@@ -902,6 +902,14 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		{
 			return;
 		}
+		// Batch70: каноническая экипировка через DelusionEquipment (стат-моды, кнопки, баффы предметов).
+		var equipment = DelusionEquipment.Instance;
+		if (equipment != null)
+		{
+			equipment.EquipItem(itemInst, equipmentSlotToFill);
+			ReturnToEquipmentScreen();
+			return;
+		}
 		var list = InvList();
 		if (list != null)
 		{
