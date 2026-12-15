@@ -98,7 +98,7 @@ public class ClockworkReplicator : UsableBase
 				{
 					doorAudio.Play();
 				}
-				Invoke(nameof(OpenDoorsNow), 0.6f);
+				StartCoroutine(OpenDoors());
 	}
 
 	public override void ActivateObject()
@@ -126,7 +126,9 @@ public class ClockworkReplicator : UsableBase
 	[IteratorStateMachine(typeof(_003COpenDoors_003Ed__9))]
 	private IEnumerator OpenDoors()
 	{
-		return null;
+	if (doorsAnim != null) doorsAnim.SetBool("open", true);
+	yield return new WaitForSeconds(1f);
+	if (doorClip != null) doorClip.SetActive(false);
 	}
 	private void OpenDoorsNow()
 	{

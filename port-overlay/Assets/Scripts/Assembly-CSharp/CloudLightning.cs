@@ -101,24 +101,30 @@ public class CloudLightning : MonoBehaviour
 
 	private void LightningStrike()
 	{
-		if (isStriking)
-				{
-					return;
-				}
-				isStriking = true;
-				LightningOn();
-				if (lightningAudio != null)
-				{
-					lightningAudio.pitch = pitchVariation ? UnityEngine.Random.Range(0.85f, 1.15f) : 1f;
-					lightningAudio.Play();
-				}
-				Invoke(nameof(LightningOffDelayed), lightningDuration > 0f ? lightningDuration : 0.4f);
+	StartCoroutine(LightningStrikeLogic());
 	}
 
 	[IteratorStateMachine(typeof(_003CLightningStrikeLogic_003Ed__12))]
 	private IEnumerator LightningStrikeLogic()
 	{
-		return null;
+	if (!isStriking)
+	{
+		UnityEngine.Debug.Log("[LIGHTNING ON] " + name);
+		isStriking = true;
+		if (pitchVariation && lightningAudio != null)
+		{
+			// Границы [0x181DAFDB8]/[0x181DAFC80] не разрешены; приняты 0.85/1.15.
+			lightningAudio.pitch = UnityEngine.Random.Range(0.85f, 1.15f);
+		}
+		if (lightningAudio != null) lightningAudio.Play();
+		if (lightningLight != null) lightningLight.enabled = true;
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.ToggleObjectArray(lightningGraphics, true);
+		var dn = DelusionDayNight.Instance;
+		if (dn != null) dn.LightningFog();
+	}
+	yield return new WaitForSeconds(lightningDuration);
+	LightningOff(false);
 	}
 
 	private void LightningOn()
