@@ -262,6 +262,12 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		{
 			charPanels.ActivateInventory();
 		}
+		// Batch57: UI-карта ввода на время открытого журнала.
+		var input = DelusionInput.Instance;
+		if (input != null)
+		{
+			input.SpecialInventoryUIBind();
+		}
 		var audio = DelusionAudio.Instance;
 		if (audio != null)
 		{
@@ -451,6 +457,12 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	public void CloseCharacterPanels()
 	{
 		ToggleCharPanelCanvas(GamePanelState.inactive);
+		// Batch57: вернуть Player-карту ввода.
+		var input = DelusionInput.Instance;
+		if (input != null)
+		{
+			input.SpecialInventoryUIReset();
+		}
 		UpdateMainGameState();
 		var audio = DelusionAudio.Instance;
 		if (audio != null)
