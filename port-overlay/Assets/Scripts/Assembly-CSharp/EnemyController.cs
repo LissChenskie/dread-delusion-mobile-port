@@ -665,6 +665,12 @@ public class EnemyController : Agent
 			{
 				loggedAggro = true;
 				UnityEngine.Debug.Log($"[EnemyAI] '{name}' aggro dist={dist:F1} provoked={hasBeenProvoked}");
+				// Batch72: звук агрессии.
+				var enemyAudio = GetComponent<EnemyAudio>();
+				if (enemyAudio != null)
+				{
+					enemyAudio.EnemyAudioAlert();
+				}
 			}
 			if (dist > 1.9f)
 			{

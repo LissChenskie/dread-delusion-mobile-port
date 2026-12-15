@@ -1,0 +1,191 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Audio;
+
+public class AtmosphereAudio : MonoBehaviour
+{
+	public float masterVolume;
+
+	public AtmosphereStyle[] atmosphereDatabase;
+
+	private List<AtmosphereSource> srcs;
+
+	[Tooltip("AudioMixerGroup group which envnt audio routes out of")]
+	public AudioMixerGroup mixerGroup;
+
+	[Tooltip("AudioMixer with attached reverb effect. Used only to adjust reverb settings")]
+	public AudioMixer mixer;
+
+	private AtmosphereType currentType;
+
+	private float reverbMixCurrent;
+
+	private float reverbMixTarget;
+
+	private float reverbSmoothVel;
+
+	private const float reverbSmoothTime = 1f;
+
+	private List<AtmosphereType> triggersImInside;
+
+	public static AtmosphereAudio instance;
+
+	// Порт (batch72): атмосферные зоны — лупы по AtmosphereType с кроссфейдами и ревербом микшера.
+	private float m_currentDecay;
+
+	private AtmosphereStyle StyleFor(AtmosphereType a)
+	{
+		if (atmosphereDatabase == null)
+		{
+			return null;
+		}
+		int idx = (int)a;
+		return idx >= 0 && idx < atmosphereDatabase.Length ? atmosphereDatabase[idx] : null;
+	}
+
+	private void Awake()
+	{
+		instance = this;
+		if (srcs == null) srcs = new List<AtmosphereSource>();
+		if (triggersImInside == null) triggersImInside = new List<AtmosphereType>();
+	}
+
+	private void Update()
+	{
+		if (srcs != null)
+		{
+			foreach (var s in srcs)
+			{
+				if (s != null) s.Update();
+			}
+		}
+		SmoothReverb();
+	}
+
+	public void EnterZone(AtmosphereType a)
+	{
+		if (triggersImInside == null) triggersImInside = new List<AtmosphereType>();
+		if (!triggersImInside.Contains(a))
+		{
+			triggersImInside.Add(a);
+		}
+		SetZone(a);
+	}
+
+	private void SetZone(AtmosphereType a)
+	{
+		if (srcs != null)
+		{
+			for (int i = 0; i < srcs.Count; i++)
+			{
+				if (srcs[i] != null && srcs[i].isOn && srcs[i].atype == a)
+				{
+					FadeOut(i);
+					return;
+				}
+			}
+		}
+		int freeIndex = -1;
+		if (srcs != null)
+		{
+			for (int i = 0; i < srcs.Count; i++)
+			{
+				if (srcs[i] != null && !srcs[i].isOn)
+				{
+					freeIndex = i;
+					break;
+				}
+			}
+		}
+		if (freeIndex < 0)
+		{
+			AddNewSource();
+			freeIndex = srcs.Count - 1;
+		}
+		SetAtmosphere(a, freeIndex);
+		FadeOut(freeIndex);
+	}
+
+	public void ExitZone(AtmosphereType a)
+	{
+		if (triggersImInside != null)
+		{
+			triggersImInside.Remove(a);
+		}
+		if (triggersImInside != null && triggersImInside.Count > 0)
+		{
+			SetZone(triggersImInside[triggersImInside.Count - 1]);
+		}
+		else
+		{
+			FadeOut(-1);
+			reverbMixTarget = 0f;
+		}
+	}
+
+	private void SetAtmosphere(AtmosphereType a, int aSrcIndex)
+	{
+		if (srcs == null || aSrcIndex < 0 || aSrcIndex >= srcs.Count)
+		{
+			return;
+		}
+		var style = StyleFor(a);
+		if (style == null)
+		{
+			UnityEngine.Debug.LogWarning($"[AtmosphereAudio] SetAtmosphere: no style for {a}");
+			return;
+		}
+		srcs[aSrcIndex].StartAtmosphere(a, style);
+		reverbMixTarget = style.reverbVol;
+		m_currentDecay = style.reverbDecay;
+	}
+
+	private void AddNewSource()
+	{
+		if (srcs == null) srcs = new List<AtmosphereSource>();
+		var go = new GameObject("PortAtmoSrc_" + srcs.Count);
+		go.transform.SetParent(transform, false);
+		var audioSrc = go.AddComponent<AudioSource>();
+		audioSrc.loop = true;
+		audioSrc.playOnAwake = false;
+		if (mixerGroup != null)
+		{
+			audioSrc.outputAudioMixerGroup = mixerGroup;
+		}
+		var source = new AtmosphereSource(audioSrc);
+		source.daddy = this;
+		srcs.Add(source);
+	}
+
+	private void FadeOut(int exception)
+	{
+		if (srcs == null)
+		{
+			return;
+		}
+		for (int i = 0; i < srcs.Count; i++)
+		{
+			if (i != exception && srcs[i] != null)
+			{
+				srcs[i].FadeOut();
+			}
+		}
+	}
+
+	private void SmoothReverb()
+	{
+		reverbMixCurrent = Mathf.SmoothDamp(reverbMixCurrent, reverbMixTarget, ref reverbSmoothVel, reverbSmoothTime, Mathf.Infinity, Time.unscaledDeltaTime);
+		SetReverb(reverbMixCurrent, m_currentDecay);
+	}
+
+	private void SetReverb(float vol, float decay)
+	{
+		if (mixer == null)
+		{
+			return;
+		}
+		// Имена exposed-параметров реверба в микшере оригинала неизвестны — false-safe вызовы.
+		mixer.SetFloat("ReverbLevel", vol);
+		mixer.SetFloat("ReverbDecay", decay);
+	}
+}

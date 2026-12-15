@@ -531,6 +531,12 @@ public class EnemyCombat : MonoBehaviour
 			return;
 		}
 		isPerformingAction = true;
+		// Batch72: звук атаки врага.
+		var enemyAudio = GetComponent<EnemyAudio>();
+		if (enemyAudio != null)
+		{
+			enemyAudio.EnemyAudioAttack();
+		}
 		SharedAttackStuff(false, false, true);
 		DecideAttack();
 	}

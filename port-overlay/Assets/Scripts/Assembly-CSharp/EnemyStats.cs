@@ -389,6 +389,12 @@ public class EnemyStats : MonoBehaviour
 
 	public virtual void Die(bool killedByPlayer)
 	{
+		// Batch72: звук смерти до отключения объекта в StartDeath.
+		var enemyAudio = GetComponent<EnemyAudio>();
+		if (enemyAudio != null)
+		{
+			enemyAudio.EnemyAudioDie();
+		}
 		enemyIsDying = true;
 		wasKilledByPlayer = killedByPlayer;
 		// Batch68: счётчик убийств игрока (DelusionBooks.SetKillFacts читает тот же факт).
