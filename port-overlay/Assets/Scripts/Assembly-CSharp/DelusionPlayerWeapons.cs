@@ -525,7 +525,9 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 			playerAnims.CalculateActiveWeapon(currentWeapon);
 			playerAnims.SetWeaponAnimation("unsheathe");
 		}
-		// Порт: звук доставания (DelusionAudio @440) и сброс счётчика @728 опущены.
+		var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.weaponDraw);
+	// Оригинал (batch124): сброс счётчика @728 не портирован (singleton-поле).
 		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed && playerAnims != null && playerAnims.bowWeapon != null)
 	{
 			if (!CheckAmmo()) playerAnims.bowWeapon.ToggleArrows(false);
@@ -797,7 +799,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 			if (playerAnims != null && playerAnims.bowWeapon != null) playerAnims.bowWeapon.ToggleArrows(false);
 			return;
 		}
-		// Порт: звук нажатия лука (DelusionAudio @448) опущен.
+		var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.bowDraw);
 		if (playerAnims != null && playerAnims.bowWeapon != null)
 	{
 			if (!CheckAmmo()) playerAnims.bowWeapon.ToggleArrows(false);
@@ -823,7 +826,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		DepleteAmmo();
 		var ds = DelusionStats.Instance;
 		if (ds != null) ds.ChangeStamina(largeStaminaAttack, false, 1f);
-		// Порт: звук выстрела (DelusionAudio @456) опущен.
+		var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.bowFire);
 		_currentWeaponState = WeaponState.Attacking;
 		var actions = DelusionPlayerActions.Instance;
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
@@ -885,7 +889,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		}
 		var ds = DelusionStats.Instance;
 		if (ds != null && !ds.ChangeStamina(smallStaminaAttack, false, 1f)) return;
-		// Порт: звук взмаха (DelusionAudio @408) опущен — имя клипа не разрешено.
+		var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.weaponSlash);
 		_currentWeaponState = WeaponState.Attacking;
 		var actions = DelusionPlayerActions.Instance;
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
@@ -1147,7 +1152,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 	{
 		var ds = DelusionStats.Instance;
 		if (ds != null) ds.ChangeStamina(smallStaminaAttack, true, 1f);
-		// Порт: звук блока (DelusionAudio @408) опущен — имя клипа не разрешено.
+		var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.weaponSlash);
 		_currentWeaponState = WeaponState.Blocking;
 		var actions = DelusionPlayerActions.Instance;
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
@@ -1184,15 +1190,17 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 			var note = DelusionNote.Instance;
 			if (note != null) note.ConsoleLine("[BLOCK] fail, no stamina");
 			if (CheckBlockAnimPlaying() && playerAnims != null) playerAnims.SetWeaponAnimation("blockNoStam");
-			// Порт: звук провала блока (DelusionAudio @392) опущен.
+			var audio = DelusionAudio.Instance;
+			if (audio != null) audio.PlayAudio(audio.outOfBreath);
 			isBlocking = false;
 			if (playerAnims != null) playerAnims.SetWeaponBool("blocking", false);
 			return false;
 		}
 		if (CheckBlockAnimPlaying() && playerAnims != null) playerAnims.SetWeaponAnimation("blockDamage");
-		// Порт: звук парирования (DelusionAudio @424) опущен.
 		if (isParry)
 	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.weaponParry);
 		}
 		return true;
 	}
