@@ -354,21 +354,33 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	public override void Init()
 	{
-		if (playerAnims == null)
-		{
-			playerAnims = FindObjectOfType<PlayerAnimations>();
-		}
-		player = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-		if (castBarParent != null && castBar == null)
-		{
-			castBar = castBarParent.GetComponentInChildren<Image>(true);
+		summons = new Dictionary<SummonType, SummonReferences>();
+		charmed = null;
+		if (summonReferences != null)
+	{
+			foreach (var r in summonReferences)
+	{
+				if (r == null) continue;
+				summons[r.type] = r;
+				r.namePoolIndex = UnityEngine.Random.Range(0, r.namePoolSize);
+			}
 		}
 		if (castBarParent != null)
-		{
+	{
+			castBar = castBarParent.GetComponentInParent<Image>();
 			castBarParent.SetActive(false);
 		}
-		_currentSpellState = SpellState.None;
-		UnityEngine.Debug.Log("[DelusionPlayerSpell] Init (port)");
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.OnPlayerDeath += ReturnToIdle;
+		var sc = DelusionSceneControl.Instance;
+		if (sc != null && sc.OnSceneSwitch != null)
+	{
+			sc.OnSceneSwitch.AddListener(RestartStates);
+		}
+		else
+	{
+			UnityEngine.Debug.LogError("PlayerActions cannot find the SceneControl OnSceneSwitch Unity Event.");
+		}
 	}
 
 	public override void OnDestroy()
@@ -507,33 +519,25 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	public void StartCharging(ItemInstance spellToUse)
 	{
-		if (spellToUse == null)
-		{
-			UnityEngine.Debug.LogWarning("[DelusionPlayerSpell] StartCharging: null spell");
-			return;
-		}
-		int cost = GetSpellCost(spellToUse);
-		var ds = DelusionStats.Instance;
-		if (ds != null && ds.characterStats != null && ds.characterStats.currentMana < cost)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionPlayerSpell] StartCharging: not enough mana {ds.characterStats.currentMana:F0}/{cost}");
-			return;
-		}
+		var actions = DelusionPlayerActions.Instance;
+		UnityEngine.Debug.Log("[START CAST] spellState:" + _currentSpellState.ToString() + " /Player state: " + (actions != null ? actions.playerState.ToString() : "null"));
 		currentSpell = spellToUse;
-		loreNotCharm = true;
-		castCharge = 0f;
-		chargeOverTime = CastTime() > 0f ? 1f / CastTime() : 1f;
-		_currentSpellState = SpellState.Charging;
+		if (playerAnims != null) playerAnims.StartCastAnim();
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.CastingSpell;
 		SpellSprite(spellToUse);
-		if (castBarParent != null)
-		{
-			castBarParent.SetActive(true);
+		if (spellToUse != null && spellToUse.item != null && spellToUse.item.itemID.Contains("spellShield"))
+	{
+			_currentSpellState = SpellState.SpellShield;
+			if (playerAnims != null) playerAnims.ToggleSpellEffect(playerAnims.blockSpellEffect, true);
+			StopCoroutine("DelayedSpellShield");
+			StartCoroutine("DelayedSpellShield");
+			return;
 		}
-		if (playerAnims != null)
-		{
-			playerAnims.StartCastAnim();
-		}
-		UnityEngine.Debug.Log($"[DelusionPlayerSpell] StartCharging '{spellToUse.ReturnItemName()}' cost={cost} castTime={CastTime():F1}");
+		_currentSpellState = SpellState.Charging;
+		chargeOverTime = spellToUse.item.castTime * 50f;
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null && weapons.currentWeaponRarity == ItemRarity.Shroomweave) chargeOverTime *= 1.5f;
+		if (castBarParent != null) castBarParent.SetActive(true);
 	}
 
 	private float CastTime()
@@ -773,35 +777,40 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	public static int GetSpellCost(ItemInstance spell)
 	{
-		if (spell == null)
-		{
-			return 0;
-		}
 		int cost = spell.ReturnStatValue();
-		return cost > 0 ? cost : 10;
+		var dm = DelusionManager.Instance;
+		if (dm != null && dm.CheckHardMode()) cost = (int)Math.Round(cost * 1.1f);
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null && weapons.CheckWeaponIsEquipped() && weapons.currentWeapon != null && weapons.currentWeapon.rarity == ItemRarity.Shroomweave)
+	{
+			return (int)(cost * 0.7f);
+		}
+		return cost;
 	}
 
 	public int CalculateSpellValue(int baseValue, float dmgPerStat, bool usesCritical, bool usesCharm = false)
 	{
 		var ds = DelusionStats.Instance;
-		int stat = 0;
-		if (ds != null && ds.characterStats != null)
-		{
-			stat = usesCharm
-				? (ds.characterStats.charm != null ? ds.characterStats.charm.GetValue() : 0)
-				: (ds.characterStats.wisdom != null ? ds.characterStats.wisdom.GetValue(true) : 0);
+		var cs = ds != null ? ds.characterStats : null;
+		float stat = 0f;
+		if (cs != null)
+	{
+			var st = usesCharm ? cs.charm : cs.casting;
+			if (st != null) stat = st.GetValue();
 		}
-		float value = baseValue + stat * dmgPerStat;
+		float value = stat * dmgPerStat;
 		if (usesCritical)
-		{
-			float critChance = SpellCritical();
-			if (UnityEngine.Random.value < critChance)
-			{
-				value *= 2f;
-				UnityEngine.Debug.Log($"[DelusionPlayerSpell] critical spell x{value:F0}");
+	{
+			var buffs = DelusionBuffs.Instance;
+			if (buffs != null && buffs.CheckItemBuffs("ringSpellcraft") && UnityEngine.Random.value < 0.25f)
+	{
+				// Порт: звук крита (DelusionAudio @104) опущен.
+				var note = DelusionNote.Instance;
+				if (note != null) note.StartSimpleNote("IconCasting", "NOTE_CRITICAL_CAST", false);
+				value *= 1.3f;
 			}
 		}
-		return Mathf.Max(1, Mathf.RoundToInt(value));
+		return baseValue + (int)Math.Round(value);
 	}
 
 	private float SpellCritical()
@@ -1010,33 +1019,29 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 	public int EnticePower()
 	{
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			return ds.GetCharmSkill();
+		var cs = ds != null ? ds.characterStats : null;
+		int power = cs != null && cs.charm != null ? (int)Math.Round(cs.charm.GetValue()) : 0;
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null)
+	{
+			if (buffs.CheckItemBuffs("clothesEnticePoor")) power += 10;
+			else if (buffs.CheckItemBuffs("clothesEnticeCommon")) power += 20;
+			else if (buffs.CheckItemBuffs("clothesEnticeFine")) power += 30;
+			if (buffs.CheckItemBuffs("enticeRing")) power += 20;
+			if (buffs.CheckItemBuffs("hypnoticBrooch")) power += 10;
 		}
-		var save = DelusionSave.Instance;
-		int charm = 0;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.GetFact("charm", out charm);
-		}
-		return charm;
+		return power;
 	}
 
 	public void CharmEnemy(EnemyController e)
 	{
-		if (e == null)
-		{
-			return;
+		if (e == charmed) return;
+		if (charmed != null)
+	{
+			if (charmed.myStats != null) charmed.myStats.isCharmed = 0;
+			if (charmed.myStats != null) charmed.myStats.RecoverCharmed();
 		}
 		charmed = e;
-		m_charmTimer = 15f;
-		var stats = e.GetComponent<EnemyStats>();
-		if (stats != null)
-		{
-			stats.ApplyCharm(EnticePower());
-		}
-		UnityEngine.Debug.Log($"[DelusionPlayerSpell] charmed '{e.name}' power={EnticePower()}");
 	}
 
 	private int SummonLimit(bool useCharm = false)

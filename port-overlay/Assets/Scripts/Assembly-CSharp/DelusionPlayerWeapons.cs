@@ -427,7 +427,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		return clip.Contains("idle") || clip.Contains("idleAlt") || clip.Contains("cwk_Idle") || clip.Contains("idle_bows") || clip.Contains("idle_bowsStealth") || clip.Contains("cwk_Idle_bows") || clip.Contains("idle_bowsSprint") || clip.Contains("BowAttackReturn_bows") || clip.Contains("BowAttackReturn_bowsStealth") || clip.Contains("idle_DaggersAlt") || clip.Contains("idle_DaggersBored") || clip.Contains("runLoop_DaggersAlt") || clip.Contains("idle_DaggersSteath") || clip.Contains("cwk_Idle_Daggers") || clip.Contains("idle_GSwords") || clip.Contains("runLoop_GSwordsAlt") || clip.Contains("idle_GSwordsStealth") || clip.Contains("bored_GSwords") || clip.Contains("cwk_Idle_GSwords") || clip.Contains("runLoop") || clip.Contains("runLoopAlt") || clip.Contains("runStart") || clip.Contains("runEnd") || clip.Contains("bored") || clip.Contains("stealth") || clip.Contains("sprint");
 	}
 
-	private bool CheckWeaponIsEquipped()
+	internal bool CheckWeaponIsEquipped()
 	{
 		var eq = DelusionEquipment.Instance;
 		if (eq != null)
@@ -858,8 +858,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		var ds = DelusionStats.Instance;
 		if (ds == null || ds.characterStats == null) return 0;
 		var cs = ds.characterStats;
-		float a = cs.maxMana != null ? cs.maxMana.GetValue() : 0f;
-		float b = cs.charm != null ? cs.charm.GetValue() : 0f;
+		float a = cs.damage != null ? cs.damage.GetValue() : 0f;
+		float b = cs.agility != null ? cs.agility.GetValue() : 0f;
 		if (id.Contains("bow") || id.Contains("dagger"))
 	{
 			return (int)(a * 0.7f + b * 0.3f);
