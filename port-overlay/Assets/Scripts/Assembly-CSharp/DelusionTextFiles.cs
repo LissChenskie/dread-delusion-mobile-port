@@ -333,11 +333,52 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 
 	public void StartParsingBook(TextAsset textAsset)
 	{
-		UnityEngine.Debug.Log("[DelusionTextFiles] StartParsingBook (port): deferred, books unavailable");
+		// Порт (batch58): bookData_AllLanguages.txt — 0:id 1:imageID 2:EN-заголовок 3:EN-текст, далее FR/DE/ES/IT.
+		if (textAsset == null)
+		{
+			UnityEngine.Debug.LogWarning("[DelusionTextFiles] StartParsingBook (port): null TextAsset");
+			return;
+		}
+		PullDataFromBook(textAsset.text.Split('\n'), 2, 3);
+		UnityEngine.Debug.Log($"[DelusionTextFiles] books parsed: {(bookTextData != null ? bookTextData.Count : 0)}");
 	}
 
 	private void PullDataFromBook(string[] bookData, int titleColumn, int textColumn)
 	{
+		if (bookData == null)
+		{
+			return;
+		}
+		if (bookTextData == null)
+		{
+			bookTextData = new Dictionary<string, BookTextData>();
+		}
+		foreach (string rawLine in bookData)
+		{
+			string line = rawLine.TrimEnd('\r');
+			if (string.IsNullOrWhiteSpace(line))
+			{
+				continue;
+			}
+			string[] row = line.Split('|');
+			if (row.Length < 4)
+			{
+				continue;
+			}
+			string id = Col(row, 0).Trim();
+			if (string.IsNullOrEmpty(id) || id == "0: stringID")
+			{
+				continue;
+			}
+			var book = new BookTextData();
+			book.bookID = id;
+			book.bookSpriteID = Col(row, 1).Trim();
+			book.hasSprite = !string.IsNullOrEmpty(book.bookSpriteID);
+			book.bookTitle = Col(row, titleColumn);
+			// '#' в текстах книг = перенос строки (как в описаниях предметов).
+			book.bookText = Col(row, textColumn).Replace("#", "\n");
+			bookTextData[id] = book;
+		}
 	}
 
 	public BookTextData ReturnBook(string bookID)
