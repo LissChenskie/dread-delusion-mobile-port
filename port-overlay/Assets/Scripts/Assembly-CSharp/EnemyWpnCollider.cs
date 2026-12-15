@@ -190,6 +190,17 @@ public class EnemyWpnCollider : MonoBehaviour
 	{
 		TryPlayerBlock();
 		int dmg = damage;
+		// Batch55: блок/парирование игрока через DelusionPlayerWeapons.
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null && weapons.TryBlockEnemy(false))
+		{
+			int reduced = weapons.ReduceBlockDamage(dmg > 0 ? dmg : 8);
+			if (reduced <= 0)
+			{
+				return;
+			}
+			dmg = reduced;
+		}
 		if (dmg <= 0 && myController != null)
 		{
 			var stats = myController.GetComponent<EnemyStats>();

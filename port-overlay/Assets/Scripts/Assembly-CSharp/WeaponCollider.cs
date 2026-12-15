@@ -101,7 +101,19 @@ public class WeaponCollider : WeaponColliderBase
 			return;
 		}
 		TryPlayerBlock();
-		DamagePlayer(damage, false);
+		// Batch55: блок/парирование игрока.
+		var weapons = DelusionPlayerWeapons.Instance;
+		int dmg = damage;
+		if (weapons != null && weapons.TryBlockEnemy(false))
+		{
+			int reduced = weapons.ReduceBlockDamage(dmg);
+			if (reduced <= 0)
+			{
+				return;
+			}
+			dmg = reduced;
+		}
+		DamagePlayer(dmg, false);
 	}
 
 	private void TryPlayerBlock()

@@ -213,6 +213,19 @@ public class PortBootstrap : MonoBehaviour
 			{
 				InteractForward();
 			}
+			// Batch55: блок оружия по удерживаемой кнопке Block (тач-кнопка появится с вводом).
+			var weaponsBlock = DelusionPlayerWeapons.Instance;
+			if (weaponsBlock != null)
+			{
+				if (SimpleInput.GetButtonDown("Block"))
+				{
+					weaponsBlock.BlockRoot();
+				}
+				else if (SimpleInput.GetButtonUp("Block"))
+				{
+					weaponsBlock.BlockCancel();
+				}
+			}
 			float punchT = Time.unscaledTime - punchStart;
 			if (weaponRig != null && punchT < 0.22f)
 			{
@@ -957,6 +970,13 @@ public class PortBootstrap : MonoBehaviour
 		if (audio != null)
 		{
 			audio.PlayAudio(audio.weaponSlash_Instant != null ? audio.weaponSlash_Instant : audio.weaponSlash);
+		}
+		// Batch55: если DelusionPlayerWeapons знает экипированное оружие — бой ведёт она (стамины/урон).
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null && weapons.currentWeapon != null)
+		{
+			weapons.AttackRoot();
+			return;
 		}
 		if (Physics.Raycast(PlayerCam.transform.position, PlayerCam.transform.forward, out var hit, 2.8f))
 		{

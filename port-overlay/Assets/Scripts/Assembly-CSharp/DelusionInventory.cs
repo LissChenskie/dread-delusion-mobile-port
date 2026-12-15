@@ -593,6 +593,12 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		RemoveItemFromShop(stackable, amount);
 	}
 
+	// Порт (batch55): публичный доступ к живому списку для оружейной системы.
+	public List<ItemInstance> InvListPublicForWeapons()
+	{
+		return InvList();
+	}
+
 	// Порт (batch42): персистентность инвентаря в PlayerPrefs (id/rarity/amount/equipped).
 	// Требует DelusionItemDatabase.GetItem для восстановления Item-объектов при загрузке.
 	[Serializable]
@@ -1500,6 +1506,12 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 			UnityEngine.Debug.Log($"[DelusionInventory] equipped '{itemInst.ReturnItemName()}' slot={itemInst.equippedSlot}");
 		}
 		SaveInventoryToPrefs();
+		// Batch55: текущее оружие игрока следует за экипированным предметом.
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null)
+		{
+			weapons.RestartStates("inventory");
+		}
 		if (switchToEquipment)
 		{
 			SwitchInventoryCategory(activeInvCat, false);
