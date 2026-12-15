@@ -38,7 +38,7 @@ public class Block : AIState
 				if (agent.IsIdle() && UnityEngine.Random.value < blockingAttackChance)
 				{
 					agent.Stop();
-					agent.MeleeAttack(output.target, Agent.MeleeAttackType.AttackOne);
+					agent.MeleeAttack(output.target, global::Agent.MeleeAttackType.AttackOne);
 				}
 				attacked = true;
 			}

@@ -125,7 +125,7 @@ public class FindAgent : AITransition
 					return 0f;
 				}
 				var known = self.GetKnownAgents();
-				KnownAgentData data;
+				Agent.KnownAgentData data;
 				if (known == null || !known.TryGetValue(agent, out data))
 				{
 					return 0f;

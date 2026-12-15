@@ -602,7 +602,7 @@ public class EnemyController : Agent
 		var dm = DelusionManager.Instance;
 		if (dm != null)
 		{
-			player = dm.GetPlayer();
+			player = dm.GetPlayer(false);
 		}
 		enemyStartPos = transform.position;
 		if (mySpawner == null)
@@ -732,19 +732,19 @@ public class EnemyController : Agent
 		{
 			return hostileType;
 		}
-		if (regions.PlayerIsDisguisedAsFaction(myCombatantType))
+		if (regions.PlayerIsDisguisedAsFaction(myFaction))
 		{
 			return HostileType.Passive;
 		}
-		if (regions.CheckPlayerIsEnemy(myCombatantType))
+		if (regions.CheckPlayerIsEnemy(myFaction))
 		{
 			return HostileType.Aggressive;
 		}
-		if (regions.CheckPlayerIsFriend(myCombatantType))
+		if (regions.CheckPlayerIsFriend(myFaction))
 		{
 			return HostileType.Passive;
 		}
-		bool hostile = hostileType == HostileType.Aggressive ? regions.isHostileToPlayerByDefault(myCombatantType) : hasBeenProvoked;
+		bool hostile = hostileType == HostileType.Aggressive ? regions.isHostileToPlayerByDefault(myFaction) : hasBeenProvoked;
 		return hostile ? HostileType.Aggressive : HostileType.Passive;
 	}
 
@@ -1239,7 +1239,7 @@ public class EnemyController : Agent
 	private void HandleCalculatedPath()
 	{
 		// Оригинал (batch109): onNavMesh && !pathPending && needsPathAssignment && pathStatus<=1 -> SetPath, isStopped=false, needsPathAssignment=false.
-		if (agent != null && agent.isOnNavMesh && !agent.pathPending && needsPathAssignment && agent.pathStatus <= UnityEngine.AI.PathStatus.PathPartial)
+		if (agent != null && agent.isOnNavMesh && !agent.pathPending && needsPathAssignment && agent.pathStatus <= UnityEngine.AI.NavMeshPathStatus.PathPartial)
 		{
 			if (currentPath != null)
 			{
@@ -1457,7 +1457,7 @@ public class EnemyController : Agent
 			bool skipSpeed = false;
 			if (combatMode == CombatModes.FollowingFriend)
 			{
-				var playerGo = DelusionManager.Instance != null ? DelusionManager.Instance.GetPlayer() : null;
+				var playerGo = DelusionManager.Instance != null ? DelusionManager.Instance.GetPlayer(false) : null;
 				if (playerGo != null && followTarget == playerGo.transform)
 				{
 					if (agent != null && agent.remainingDistance > 8f)

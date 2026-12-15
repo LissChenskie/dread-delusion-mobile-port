@@ -19,7 +19,7 @@ public class PerformMeleeAttack : AIState
 
 	public float consecutiveAttackWeightMultiplier;
 
-	private Agent.MeleeAttackType lastAttackType;
+	private global::Agent.MeleeAttackType lastAttackType;
 
 	private bool isDone;
 
@@ -65,29 +65,29 @@ public class PerformMeleeAttack : AIState
 		var data = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
 		isDone = false;
 		float w1 = attackOne;
-		if (lastAttackType == Agent.MeleeAttackType.AttackOne)
+		if (lastAttackType == global::Agent.MeleeAttackType.AttackOne)
 		{
 			w1 *= consecutiveAttackWeightMultiplier;
 		}
 		float w2 = attackTwo;
-		if (lastAttackType == Agent.MeleeAttackType.AttackTwo)
+		if (lastAttackType == global::Agent.MeleeAttackType.AttackTwo)
 		{
 			w2 *= consecutiveAttackWeightMultiplier;
 		}
 		float w3 = attackStrong;
-		if (lastAttackType == Agent.MeleeAttackType.StrongAttack)
+		if (lastAttackType == global::Agent.MeleeAttackType.StrongAttack)
 		{
 			w3 *= consecutiveAttackWeightMultiplier;
 		}
 		float w4 = taunt;
-		if (noConsecutiveTaunts && lastAttackType == Agent.MeleeAttackType.Taunt)
+		if (noConsecutiveTaunts && lastAttackType == global::Agent.MeleeAttackType.Taunt)
 		{
 			w4 = 0f;
 		}
-		var types = new Agent.MeleeAttackType[] { Agent.MeleeAttackType.AttackOne, Agent.MeleeAttackType.AttackTwo, Agent.MeleeAttackType.StrongAttack, Agent.MeleeAttackType.Taunt };
+		var types = new global::Agent.MeleeAttackType[] { global::Agent.MeleeAttackType.AttackOne, global::Agent.MeleeAttackType.AttackTwo, global::Agent.MeleeAttackType.StrongAttack, global::Agent.MeleeAttackType.Taunt };
 		float[] weights = new float[] { w1, w2, w3, w4 };
 		float total = w1 + w2 + w3 + w4;
-		Agent.MeleeAttackType chosen = types[0];
+		global::Agent.MeleeAttackType chosen = types[0];
 		if (total > 0f)
 		{
 			float roll = UnityEngine.Random.value * total;
