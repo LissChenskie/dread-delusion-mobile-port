@@ -201,6 +201,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 	public void ResetGameSave()
 	{
 		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
+		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
+		PortPositionStore.Clear();
 		UnityEngine.PlayerPrefs.Save();
 		Facts.ResetFacts();
 		UnityEngine.Debug.Log("[DelusionSave] ResetGameSave (port)");
@@ -213,45 +215,68 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 	public void Save()
 	{
 		string json = UnityEngine.JsonUtility.ToJson(Facts.GetFactsSaveData());
-		UnityEngine.PlayerPrefs.SetString("PortSaveFacts", json);
-		var pm = PlayerMove.instance;
-		if (pm != null)
+		// Резервная копия предыдущего сейва: если новый окажется повреждённым, Load() откатится на неё.
+		string previous = UnityEngine.PlayerPrefs.GetString("PortSaveFacts", null);
+		if (!string.IsNullOrEmpty(previous))
 		{
-			UnityEngine.PlayerPrefs.SetFloat("PortPlayerPosX", pm.transform.position.x);
-			UnityEngine.PlayerPrefs.SetFloat("PortPlayerPosY", pm.transform.position.y);
-			UnityEngine.PlayerPrefs.SetFloat("PortPlayerPosZ", pm.transform.position.z);
+			UnityEngine.PlayerPrefs.SetString("PortSaveFactsBak", previous);
 		}
+		UnityEngine.PlayerPrefs.SetString("PortSaveFacts", json);
+		// Позиция — только безопасная (на земле, конечные координаты); иначе остаётся прошлая.
+		PortPositionStore.TrySave(PlayerMove.instance, false);
 		UnityEngine.PlayerPrefs.Save();
 		UnityEngine.Debug.Log("[DelusionSave] Save (port) facts+position");
 	}
 
 	public void Load()
 	{
-		string json = UnityEngine.PlayerPrefs.GetString("PortSaveFacts", null);
-		if (string.IsNullOrEmpty(json))
+		// Основной сейв, затем резервная копия. Раньше повреждённый JSON молча оставался навсегда,
+		// а пустой/некорректный объект мог тихо обнулить факты.
+		string[] keys = new string[2] { "PortSaveFacts", "PortSaveFactsBak" };
+		bool loaded = false;
+		for (int i = 0; i < keys.Length && !loaded; i++)
 		{
-			UnityEngine.Debug.Log("[DelusionSave] Load (port): no save data");
-			return;
-		}
-		try
-		{
-			var data = UnityEngine.JsonUtility.FromJson<FactSaveData>(json);
-			Facts.LoadFacts(data);
-			loadedState = new Dictionary<string, object>();
+			string json = UnityEngine.PlayerPrefs.GetString(keys[i], null);
+			if (string.IsNullOrEmpty(json))
+			{
+				continue;
+			}
 			try
 			{
-				OnLoad?.Invoke();
+				var data = UnityEngine.JsonUtility.FromJson<FactSaveData>(json);
+				if (data == null)
+				{
+					continue;
+				}
+				Facts.LoadFacts(data);
+				loaded = true;
+				if (i > 0)
+				{
+					UnityEngine.Debug.LogWarning("[DelusionSave] primary save unreadable, restored from backup");
+					UnityEngine.PlayerPrefs.SetString("PortSaveFacts", json);
+					UnityEngine.PlayerPrefs.Save();
+				}
 			}
 			catch (Exception ex)
 			{
-				UnityEngine.Debug.LogWarning($"[DelusionSave] OnLoad failed: {ex.Message}");
+				UnityEngine.Debug.LogWarning($"[DelusionSave] Load of {keys[i]} failed: {ex.Message}");
 			}
-			UnityEngine.Debug.Log("[DelusionSave] Load (port) facts applied");
+		}
+		if (!loaded)
+		{
+			UnityEngine.Debug.Log("[DelusionSave] Load (port): no usable save data");
+			return;
+		}
+		loadedState = new Dictionary<string, object>();
+		try
+		{
+			OnLoad?.Invoke();
 		}
 		catch (Exception ex)
 		{
-			UnityEngine.Debug.LogWarning($"[DelusionSave] Load failed: {ex.Message}");
+			UnityEngine.Debug.LogWarning($"[DelusionSave] OnLoad failed: {ex.Message}");
 		}
+		UnityEngine.Debug.Log("[DelusionSave] Load (port) facts applied");
 	}
 
 	private void SaveFile(object state)
@@ -336,6 +361,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 	public void EraseData(SaveSlot eraseSlot)
 	{
 		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
+		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
+		PortPositionStore.Clear();
 		UnityEngine.PlayerPrefs.Save();
 	}
 

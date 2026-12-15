@@ -23,6 +23,14 @@ public class PortBootstrap : MonoBehaviour
 		Debug.Log("[PortBoot] initialized");
 	}
 
+	private static void OnAnySrpEndCamera(UnityEngine.Rendering.ScriptableRenderContext ctx, Camera cam)
+	{
+		if (cam == PlayerCam)
+		{
+			playerCamRenders++;
+		}
+	}
+
 	private static void OnAnyPostRender(Camera cam)
 	{
 		if (cam == PlayerCam)
@@ -61,14 +69,13 @@ public class PortBootstrap : MonoBehaviour
 			var pm = PlayerMove.instance;
 			if (pm != null && pm.controller != null)
 			{
-				Vector3 respawn = SpawnPos;
-				if (PlayerPrefs.HasKey("PortPlayerPosX"))
+				// Валидированная позиция (PortPositionStore): мусор/NaN/вне мира -> стартовая точка.
+				Vector3 respawn;
+				if (!PortPositionStore.TryLoad(out respawn))
 				{
-					respawn = new Vector3(PlayerPrefs.GetFloat("PortPlayerPosX"), PlayerPrefs.GetFloat("PortPlayerPosY"), PlayerPrefs.GetFloat("PortPlayerPosZ"));
+					respawn = SpawnPos;
 				}
-				pm.controller.enabled = false;
-				pm.transform.position = respawn;
-				pm.controller.enabled = true;
+				PortPositionStore.Teleport(pm, respawn);
 				Debug.Log($"[PortBoot] player DIED -> respawn at {respawn}");
 			}
 		}
@@ -80,6 +87,8 @@ public class PortBootstrap : MonoBehaviour
 	private float lastSaveTime;
 	private Vector3 lastSavedPos = new Vector3(float.NaN, 0f, 0f);
 	private static Transform weaponRig;
+	// Исходная (авторская) localPosition ItemCamera: раньше после взмаха риг возвращали в Vector3.zero.
+	private static Vector3 weaponRigHome;
 	private static readonly string[] WeaponNames = { "wpn_ShortSwords", "fbx_wpn_GSwords", "fbx_wpn_Daggers", "fbx_wpn_Bows" };
 	private static int weaponIndex;
 
@@ -129,13 +138,18 @@ public class PortBootstrap : MonoBehaviour
 		if (paused)
 		{
 			PortTouchUI.ResetSticksIfIdle();
+			// Сворачивание на Android может закончиться убийством процесса: фиксируем безопасную позицию сейчас.
+			if (MainReady)
+			{
+				PortPositionStore.TrySave(PlayerMove.instance);
+			}
 		}
 	}
 
 	private void Update()
 	{
 		// Batch23: Attack — смена оружия + взмах рига; Interact — рейкаст вперёд.
-		if (MainReady && weaponRig != null)
+		if (MainReady)
 		{
 			if (SimpleInput.GetButtonDown("Attack"))
 			{
@@ -157,14 +171,14 @@ public class PortBootstrap : MonoBehaviour
 				InteractForward();
 			}
 			float punchT = Time.unscaledTime - punchStart;
-			if (punchT < 0.22f)
+			if (weaponRig != null && punchT < 0.22f)
 			{
 				float k = Mathf.Sin(Mathf.Clamp01(punchT / 0.22f) * Mathf.PI);
-				weaponRig.localPosition = new Vector3(0f, -0.05f * k, -0.35f * k);
+				weaponRig.localPosition = weaponRigHome + new Vector3(0f, -0.05f * k, -0.35f * k);
 			}
-			else if (weaponRig.localPosition != Vector3.zero)
+			else if (weaponRig != null && weaponRig.localPosition != weaponRigHome)
 			{
-				weaponRig.localPosition = Vector3.zero;
+				weaponRig.localPosition = weaponRigHome;
 			}
 		}
 		// Автосейв позиции каждые 15с при сдвиге >3м (минимальный прогресс до порта сейвов оригинала).
@@ -174,11 +188,16 @@ public class PortBootstrap : MonoBehaviour
 			var pmSave = PlayerMove.instance;
 			if (pmSave != null && (float.IsNaN(lastSavedPos.x) || Vector3.Distance(pmSave.transform.position, lastSavedPos) > 3f))
 			{
-				lastSavedPos = pmSave.transform.position;
-				PlayerPrefs.SetFloat("PortPlayerPosX", lastSavedPos.x);
-				PlayerPrefs.SetFloat("PortPlayerPosY", lastSavedPos.y);
-				PlayerPrefs.SetFloat("PortPlayerPosZ", lastSavedPos.z);
-				PlayerPrefs.Save();
+				// Только безопасная позиция (на земле, конечные координаты). В прыжке/падении — повтор через ~1 с,
+				// иначе плохая позиция сохранялась бы и восстанавливалась при каждом запуске.
+				if (PortPositionStore.TrySave(pmSave))
+				{
+					lastSavedPos = pmSave.transform.position;
+				}
+				else
+				{
+					lastSaveTime = Time.time - 14f;
+				}
 			}
 		}
 		framesSinceLog++;
@@ -378,6 +397,9 @@ public class PortBootstrap : MonoBehaviour
 				PlayerCam = cam;
 				cam.depth = 10;
 				Camera.onPostRender += OnAnyPostRender;
+				// Camera.onPostRender в URP не вызывается — считаем кадры через RenderPipelineManager.
+				UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= OnAnySrpEndCamera;
+				UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += OnAnySrpEndCamera;
 				Debug.Log($"[PortBoot] player camera kept: {path} pos={cam.transform.position}");
 			}
 			else if (cam.enabled)
@@ -419,16 +441,11 @@ public class PortBootstrap : MonoBehaviour
 					InitWeaponRig(itemCam);
 					// Восстановление позиции из сейва (batch23, минимальный прогресс).
 					var pmRestore = PlayerMove.instance;
-					if (pmRestore != null && pmRestore.controller != null
-						&& PlayerPrefs.HasKey("PortPlayerPosX"))
+					Vector3 savedPos;
+					if (pmRestore != null && pmRestore.controller != null && PortPositionStore.TryLoad(out savedPos))
 					{
-						var savedPos = new Vector3(
-							PlayerPrefs.GetFloat("PortPlayerPosX"),
-							PlayerPrefs.GetFloat("PortPlayerPosY"),
-							PlayerPrefs.GetFloat("PortPlayerPosZ"));
-						pmRestore.controller.enabled = false;
-						pmRestore.transform.position = savedPos;
-						pmRestore.controller.enabled = true;
+						PortPositionStore.Teleport(pmRestore, savedPos);
+						lastSavedPos = savedPos;
 						Debug.Log($"[PortBoot] player position restored from save: {savedPos}");
 					}
 				}
@@ -855,6 +872,7 @@ public class PortBootstrap : MonoBehaviour
 	private static void InitWeaponRig(Transform itemCam)
 	{
 		weaponRig = itemCam;
+		weaponRigHome = itemCam.localPosition;
 		var keepOff = new[] { "potionDrink_AllDrinks", "throwing_wpn", "bookSpellCastblend", "fbx_compass", "fbx_scope", "fbx_map" };
 		foreach (var n in keepOff)
 		{
@@ -938,7 +956,23 @@ public class PortBootstrap : MonoBehaviour
 		{
 			return;
 		}
-		if (Physics.Raycast(PlayerCam.transform.position, PlayerCam.transform.forward, out var hit, 3.5f))
+		// Ближайшее попадание, не принадлежащее самому игроку (триггеры допускаются: часть интерактивов — триггеры).
+		RaycastHit hit = default(RaycastHit);
+		bool gotHit = false;
+		var rayHits = Physics.RaycastAll(PlayerCam.transform.position, PlayerCam.transform.forward, 3.5f, ~0, QueryTriggerInteraction.Collide);
+		System.Array.Sort(rayHits, (a, b) => a.distance.CompareTo(b.distance));
+		var selfPm = PlayerMove.instance;
+		for (int ri = 0; ri < rayHits.Length; ri++)
+		{
+			if (selfPm != null && rayHits[ri].collider.transform.IsChildOf(selfPm.transform))
+			{
+				continue;
+			}
+			hit = rayHits[ri];
+			gotHit = true;
+			break;
+		}
+		if (gotHit)
 		{
 			Debug.Log($"[PortBoot] INTERACT hit '{hit.collider.gameObject.name}' path={GetPath(hit.collider.transform)} dist={hit.distance:F1}");
 			var qoHit = hit.collider.GetComponentInParent<QuestObject>();
@@ -1027,17 +1061,24 @@ public static class PortTouchUI
 
 	// Уничтожает только Boot-канвасы меню (см. IsBootCanvas) + "Option"-объекты под ними.
 	// Вызывается в Boot/Main и периодически (аддитивные сцены подгружают свои меню).
+	private static int lastSweepCount = -1;
+
 	public static void SweepForeignCanvases()
 	{
 		var all = UnityEngine.Object.FindObjectsOfType<Canvas>(true);
-		var names = new System.Text.StringBuilder();
-		foreach (var c in all)
+		// Лог со списком канвасов только при изменении их числа (раньше — строка и Debug.Log каждые 2 с).
+		if (all.Length != lastSweepCount)
 		{
-			if (names.Length > 0) names.Append(" | ");
-			names.Append(c.gameObject.name).Append("(sort=").Append(c.sortingOrder)
-				.Append(",en=").Append(c.enabled).Append(",scene=").Append(c.gameObject.scene.name).Append(")");
+			lastSweepCount = all.Length;
+			var names = new System.Text.StringBuilder();
+			foreach (var c in all)
+			{
+				if (names.Length > 0) names.Append(" | ");
+				names.Append(c.gameObject.name).Append("(sort=").Append(c.sortingOrder)
+					.Append(",en=").Append(c.enabled).Append(",scene=").Append(c.gameObject.scene.name).Append(")");
+			}
+			Debug.Log($"[PortBoot] sweep canvases found={all.Length}: {names}");
 		}
-		Debug.Log($"[PortBoot] sweep canvases found={all.Length}: {names}");
 		foreach (var c in all)
 		{
 			if (c == PortCanvas)

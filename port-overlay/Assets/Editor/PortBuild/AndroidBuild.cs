@@ -19,6 +19,16 @@ namespace PortBuild
 
         // AUDIT-023: критичные шаги сборки больше не проглатываются молча. По умолчанию — Error в логе
         // (сборка продолжается, как раньше); PORT_STRICT=1 в CI делает такой сбой фатальным.
+        private static bool TextureHasAlpha(Texture t)
+        {
+            if (t == null)
+            {
+                return false;
+            }
+            var imp = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t)) as TextureImporter;
+            return imp == null || imp.DoesSourceTextureHaveAlpha();
+        }
+
         private static void ReportStepFailure(string step, Exception ex)
         {
             Debug.LogError($"[PortBuild] STEP FAILED: {step}: {ex}");
@@ -331,7 +341,10 @@ namespace PortBuild
                             || matLower.Contains("grass") || matLower.Contains("flower") || matLower.Contains("nature")
                             || matLower.Contains("leaf") || matLower.Contains("vine") || matLower.Contains("canopy")
                             || matLower.Contains("plant") || matLower.Contains("bark");
-                        bool wantAlphaClip = origAlphaClip > 0.5f || shLower.Contains("cutout") || (psxHandled && foliageHeuristic);
+                        // Эвристика по имени материала применяется только если у текстуры реально есть альфа-канал
+                        // (иначе «земля» с именем nature/plant не должна получать alpha-clip и дыры).
+                        bool wantAlphaClip = origAlphaClip > 0.5f || shLower.Contains("cutout")
+                            || (psxHandled && foliageHeuristic && TextureHasAlpha(mainTex));
                         mat.shader = target;
                         // Старые ключевые слова dummy-шейдеров ломают компиляцию Lit (маджента) — чистим.
                         mat.shaderKeywords = System.Array.Empty<string>();
