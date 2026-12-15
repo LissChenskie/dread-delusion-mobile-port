@@ -277,12 +277,54 @@ public class ItemInstance : IComparable<ItemInstance>
 
 	public ItemUpgradeMats ReturnUpgradeMatsNeeded()
 	{
-		var db = DelusionItemDatabase.Instance;
-		if (db == null)
+	if (item == null) return null;
+	var db = DelusionItemDatabase.Instance;
+	if (db == null || db.itemUpgradeData == null) return null;
+	var d = db.itemUpgradeData;
+	if (item.subItemCategory == SubItemCategory.Weapon)
+	{
+		switch (rarity)
 		{
-			return null;
+			case ItemRarity.Common:
+				return barterValue == BarterValue.Cheap ? d.weaponCommonCheap : barterValue == BarterValue.Expensive ? d.weaponCommonExpensive : d.weaponCommon;
+			case ItemRarity.Fine:
+				return barterValue == BarterValue.Cheap ? d.weaponFineCheap : barterValue == BarterValue.Expensive ? d.weaponFineExpensive : d.weaponFine;
+			case ItemRarity.Shroomweave:
+				return d.weaponShroom;
+			case ItemRarity.Clockwork:
+				return d.weaponClockwork;
+			case ItemRarity.Void:
+				return d.weaponVoid;
+			case ItemRarity.Emberian:
+				return barterValue == BarterValue.Cheap ? d.weaponEmberianCheap : barterValue == BarterValue.Expensive ? d.weaponEmberianExpensive : d.weaponEmberian;
+			default:
+				return d.itemNull;
 		}
-		return db.GetUpgradeMatsFor(this, rarity);
+	}
+	bool emberianNamed = item.itemID != null && (item.itemID.Contains("hatEmberian") || item.itemID.Contains("clothesEmberian"));
+	if (emberianNamed && rarity == ItemRarity.Emberian) return d.armourEmberian;
+	if (item.subItemCategory == SubItemCategory.Head || item.subItemCategory == SubItemCategory.Body)
+	{
+		bool armour = CheckIfArmourClothing(item.itemID);
+		if (emberianNamed)
+		{
+			if (armour) return d.armourCommon;
+			return item.subItemCategory == SubItemCategory.Head ? d.hatsCommon : d.clothingCommon;
+		}
+		switch (rarity)
+		{
+			case ItemRarity.Common:
+				if (armour) return d.armourCommon;
+				return item.subItemCategory == SubItemCategory.Head ? d.hatsCommon : d.clothingCommon;
+			case ItemRarity.Fine:
+				UnityEngine.Debug.Log("[FINE CLOTHES]");
+				if (armour) return d.armourFine;
+				return item.subItemCategory == SubItemCategory.Head ? d.hatsFine : d.clothingFine;
+			default:
+				return d.itemNull;
+		}
+	}
+	return null;
 	}
 
 	public void OnEquip()
