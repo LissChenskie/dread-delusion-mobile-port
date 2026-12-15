@@ -233,28 +233,21 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private void SyncWeaponFromEquipped()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds == null || ds.characterStats == null)
-		{
-			return;
-		}
 		var inv = DelusionInventory.Instance;
 		if (inv == null)
-		{
+	{
 			return;
 		}
 		var list = inv.InvListPublicForWeapons();
 		if (list == null)
-		{
+	{
 			return;
 		}
 		foreach (var it in list)
-		{
+	{
 			if (it != null && it.isEquipped && it.item != null && it.item.itemCategory == ItemCategory.EQUIPMENT)
-			{
-				currentWeapon = it;
-				currentWeaponRarity = it.rarity;
-				currentWeaponType = DetectWeaponType(it);
+	{
+				UpdateCurrentWeapon(it);
 				return;
 			}
 		}
@@ -290,15 +283,18 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	public override void Init()
 	{
-		playerAnims = FindObjectOfType<PlayerAnimations>();
-		player = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-		SyncWeaponFromEquipped();
-		if (smallStaminaAttack <= 0) smallStaminaAttack = 10;
-		if (largeStaminaAttack <= 0) largeStaminaAttack = 25;
-		if (parryTimer <= 0f) parryTimer = 0.35f;
-		_currentWeaponState = CheckWeaponIsEquipped() ? WeaponState.Idle : WeaponState.Holstered;
-		ApplyWeaponRigVisibility(_currentWeaponState == WeaponState.Holstered);
-		UnityEngine.Debug.Log($"[DelusionPlayerWeapons] Init (port): equipped={CheckWeaponIsEquipped()} type={currentWeaponType} rarity={currentWeaponRarity} state={_currentWeaponState}");
+		// Порт: playerAnims в оригинале назначается инспектором.
+		if (playerAnims == null) playerAnims = FindObjectOfType<PlayerAnimations>();
+		var sceneControl = DelusionSceneControl.Instance;
+		if (sceneControl != null && sceneControl.OnSceneSwitch != null)
+	{
+			sceneControl.OnSceneSwitch.AddListener(RestartStates);
+		}
+		else
+	{
+			Debug.LogError("[ERROR] DelusionPlayerWeapons cannot find the SceneControl OnSceneSwitch Unity Event.");
+		}
+		InvokeRepeating("BlockUpdateEverySecond", 1f, 1f);
 	}
 
 	public override void OnDestroy()
@@ -378,7 +374,22 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private bool CheckWeaponIsEquipped()
 	{
-		return currentWeapon != null && currentWeapon.item != null;
+		var eq = DelusionEquipment.Instance;
+		if (eq != null)
+	{
+			eq.RefreshQuickWeapons();
+			eq.RefreshAmmo();
+		}
+		if (currentWeapon != null && currentWeapon.isEquipped) return true;
+		cwkWpnIsTransformed = false;
+		_currentWeaponState = WeaponState.Holstered;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.WeaponAction)
+	{
+			actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+		}
+		currentAttack = AttackType.None;
+		return false;
 	}
 
 	public bool CheckShroomweaveWeapon()
@@ -492,25 +503,80 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void AttackRoot()
 	{
-		if (!CheckWeaponIsEquipped())
-		{
-			UnityEngine.Debug.Log("[DelusionPlayerWeapons] AttackRoot: no weapon equipped (punch via PortBootstrap)");
+		if (attackIsDelayed)
+	{
+			// Оригинал: при bow-неразвёрнутом оружии сбрасывает поле @728 синглтона [0x18252BF50] (не разрешено).
 			return;
 		}
-		if (ClockworkGunEquipped())
-		{
-			ClockworkAttack();
-			return;
-		}
-		CalculateNextAttack(false);
-		if (currentAttack == AttackType.AttackTwo)
-		{
-			StartAttackTwo();
+		if (!CheckWeaponIsEquipped()) return;
+		if (playerAnims != null) playerAnims.CalculateActiveWeapon(currentWeapon);
+		var actions = DelusionPlayerActions.Instance;
+		bool playerActive = actions != null && actions.CheckIfPlayerActive();
+		if (playerActive && actions.playerState == DelusionPlayerActions.PlayerState.Idle)
+	{
+			if (_currentWeaponState == WeaponState.Holstered) UnholsterWeapon();
+			else if (_currentWeaponState == WeaponState.Idle) StartAttackOne();
 		}
 		else
-		{
-			StartAttackOne();
+	{
+			if (_currentWeaponState == WeaponState.Attacking)
+	{
+				if (currentAttack == AttackType.AttackOne)
+	{
+					if (nextAttack == AttackType.None) nextAttack = AttackType.AttackTwo;
+				}
+				else if (currentAttack == AttackType.AttackTwo)
+	{
+					if (nextAttack == AttackType.None) nextAttack = AttackType.AttackOne;
+				}
+				else if (currentAttack == AttackType.BowFire)
+	{
+					// Оригинал: сброс поля @728 синглтона (не разрешено).
+				}
+				else
+	{
+					if (nextAttack == AttackType.None) nextAttack = AttackType.AttackOne;
+				}
+				if (playerAnims != null) playerAnims.SetWeaponBool("attack1", true);
+			}
+			else if (_currentWeaponState == WeaponState.ReturningToIdle || _currentWeaponState == WeaponState.StrongReturningToIdle)
+	{
+				// Оригинал: switch по currentAttack (jump table восстановлен по блокам ISIL).
+				switch (currentAttack)
+	{
+					case AttackType.AttackTwo:
+						StartAttackTwo();
+						break;
+					case AttackType.AttackOne:
+						ComboAttackOne();
+						break;
+					case AttackType.Clockwork:
+						ClockworkAttack();
+						break;
+					default:
+						idleAttackClick = IdleAttackClick.NormalAttack;
+						break;
+				}
+			}
+			else if (_currentWeaponState == WeaponState.Blocking)
+	{
+				StartAttackOne();
+				BlockCancel();
+			}
+			else if (_currentWeaponState == WeaponState.Transforming)
+	{
+				if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed)
+	{
+					// Оригинал: сброс поля @728 синглтона (не разрешено).
+				}
+			}
 		}
+		if (!overrideAttackDelayForUnfiredBow)
+	{
+			StopAllCoroutines();
+			StartCoroutine(AttackClickDelay());
+		}
+		overrideAttackDelayForUnfiredBow = false;
 	}
 
 	internal void PowerAttackRoot()
@@ -540,13 +606,48 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private void CalculateNextAttack(bool wasPower = false)
 	{
-		if (wasPower)
-		{
-			currentAttack = AttackType.AttackOne;
-			return;
+		bowReadyToFire = false;
+		if (playerAnims != null)
+	{
+			playerAnims.SetWeaponBool("attack1", false);
+			playerAnims.DisableAllWeaponClips();
 		}
-		currentAttack = currentAttack == AttackType.AttackOne ? AttackType.AttackTwo : AttackType.AttackOne;
-		UnityEngine.Debug.Log($"[DelusionPlayerWeapons] next attack -> {currentAttack}");
+		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed)
+	{
+			nextAttack = AttackType.None;
+			if (playerAnims != null && playerAnims.bowWeapon != null)
+	{
+				if (!CheckAmmo()) playerAnims.bowWeapon.ToggleArrows(false);
+				else playerAnims.bowWeapon.ToggleSingleArrow(currentWeaponRarity, true);
+			}
+		}
+		if (currentWeaponType == WeaponType.Dagger && !cwkWpnIsTransformed) nextAttack = AttackType.None;
+		if (currentWeaponType == WeaponType.Greatsword && cwkWpnIsTransformed) nextAttack = AttackType.None;
+		switch (nextAttack)
+	{
+			case AttackType.AttackOne:
+				ComboAttackOne();
+				nextAttack = AttackType.None;
+				return;
+			case AttackType.AttackTwo:
+				StartAttackTwo();
+				nextAttack = AttackType.None;
+				return;
+			case AttackType.Vertical:
+				StartVertical();
+				nextAttack = AttackType.None;
+				return;
+			case AttackType.Thrust:
+				StartThrust();
+				nextAttack = AttackType.None;
+				return;
+			default:
+				_currentWeaponState = wasPower ? WeaponState.StrongReturningToIdle : WeaponState.ReturningToIdle;
+				var actions = DelusionPlayerActions.Instance;
+				if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
+				nextAttack = AttackType.None;
+				return;
+		}
 	}
 
 	private bool CheckAmmo()
@@ -583,65 +684,133 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private int CalculateDamage(bool usesStamina, bool isPower)
 	{
-		int baseDamage = currentWeapon != null ? currentWeapon.ReturnStatValue() : 0;
+		if (currentWeapon == null) return 0;
+		float dmg = (float)currentWeapon.ReturnStatValue();
+		dmg = (int)Math.Round(dmg * 0.9f * 1.5f);
+		if (isPower) dmg = (int)Math.Round(dmg + dmg);
 		var ds = DelusionStats.Instance;
-		int total = ds != null ? ds.CalculateFullWeaponDamage(baseDamage) : baseDamage + 10;
-		if (usesStamina && ds != null)
-		{
-			total = ds.CalculateStamReducedWpnDamage(total);
-		}
-		if (isPower)
-		{
-			total = Mathf.RoundToInt(total * 1.5f);
-		}
-		if (ds != null)
-		{
-			total = ds.SyphonRingDamageMod(total);
-		}
-		return Mathf.Max(1, total);
+		if (ds == null) return (int)dmg;
+		if (!usesStamina) return ds.CalculateFullWeaponDamage((int)dmg);
+		return ds.CalculateStamReducedWpnDamage((int)dmg);
 	}
 
 	public int GetCurrentWeaponStatModifiers()
 	{
+		if (currentWeapon == null || currentWeapon.item == null) return 0;
+		string id = currentWeapon.item.itemID ?? "";
 		var ds = DelusionStats.Instance;
-		return ds != null ? ds.CalculateFullWeaponDamage(0) : 0;
+		if (ds == null || ds.characterStats == null) return 0;
+		var cs = ds.characterStats;
+		float a = cs.maxMana != null ? cs.maxMana.GetValue() : 0f;
+		float b = cs.charm != null ? cs.charm.GetValue() : 0f;
+		if (id.Contains("bow") || id.Contains("dagger"))
+	{
+			return (int)(a * 0.7f + b * 0.3f);
+		}
+		if (id.Contains("greatsword"))
+	{
+			return (int)a;
+		}
+		return (int)(a * 0.9f + b * 0.1f);
 	}
 
 	private void StartAttackOne()
 	{
+		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed)
+	{
+			overrideAttackDelayForUnfiredBow = true;
+			return;
+		}
+		if (currentWeaponRarity == (ItemRarity)4 && cwkWpnIsTransformed)
+	{
+			ClockworkAttack();
+			return;
+		}
+		var ds = DelusionStats.Instance;
+		if (ds != null && !ds.ChangeStamina(smallStaminaAttack, false, 1f)) return;
+		// Порт: звук взмаха (DelusionAudio @408) опущен — имя клипа не разрешено.
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.AttackOne;
-		EnableWeapon(false, smallStaminaAttack);
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("attack1Trig");
+		// Порт: синхронный рейкаст-урон (анимационный пайплайн PlayerAnimations — стаб).
 		MeleeRaycastDamage(false);
-		AttackEndStuffLocal();
 	}
 
 	private void ComboAttackOne()
 	{
-		StartAttackOne();
+		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed) return;
+		if (currentWeaponType == WeaponType.Dagger && cwkWpnIsTransformed) return;
+		if (currentWeaponType == WeaponType.Greatsword && cwkWpnIsTransformed) return;
+		var ds = DelusionStats.Instance;
+		if (ds != null && !ds.ChangeStamina(smallStaminaAttack, false, 1f)) return;
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
+		currentAttack = AttackType.AttackOne;
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("combo1Trig");
+		MeleeRaycastDamage(false);
 	}
 
 	private void StartAttackTwo()
 	{
+		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed) return;
+		if (currentWeaponType == WeaponType.Dagger && cwkWpnIsTransformed) return;
+		if (currentWeaponType == WeaponType.Greatsword && cwkWpnIsTransformed) return;
+		if (currentWeaponRarity == (ItemRarity)4 && cwkWpnIsTransformed)
+	{
+			ClockworkAttack();
+			return;
+		}
+		var ds = DelusionStats.Instance;
+		if (ds != null && !ds.ChangeStamina(smallStaminaAttack, false, 1f)) return;
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.AttackTwo;
-		EnableWeapon(false, smallStaminaAttack);
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("combo2Trig");
 		MeleeRaycastDamage(false);
-		AttackEndStuffLocal();
 	}
 
 	private void StartVertical()
 	{
+		if (currentWeaponType == WeaponType.Bow)
+	{
+			if (!cwkWpnIsTransformed) return;
+			if (currentWeaponRarity == (ItemRarity)4) { ClockworkPowerAttack(); return; }
+		}
+		else if (currentWeaponType == WeaponType.Dagger && cwkWpnIsTransformed) { ClockworkAttack(); return; }
+		else if (currentWeaponType == WeaponType.Greatsword && cwkWpnIsTransformed) { ClockworkAttack(); return; }
+		else if (currentWeaponRarity == (ItemRarity)4 && cwkWpnIsTransformed) { ClockworkPowerAttack(); return; }
+		var ds = DelusionStats.Instance;
+		if (ds != null && !ds.ChangeStamina(largeStaminaAttack, false, 1f)) return;
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Vertical;
-		EnableWeapon(false, largeStaminaAttack);
+		if (playerAnims != null) playerAnims.SetWeaponAnimation("attackVerticalCharge");
 		MeleeRaycastDamage(false);
-		AttackEndStuffLocal();
 	}
 
 	private void StartThrust()
 	{
+		if (currentWeaponType == WeaponType.Bow)
+	{
+			if (!cwkWpnIsTransformed) return;
+			if (currentWeaponRarity == (ItemRarity)4) { ClockworkPowerAttack(); return; }
+		}
+		else if (currentWeaponType == WeaponType.Dagger && cwkWpnIsTransformed) { ClockworkAttack(); return; }
+		else if (currentWeaponType == WeaponType.Greatsword && cwkWpnIsTransformed) { ClockworkAttack(); return; }
+		else if (currentWeaponRarity == (ItemRarity)4 && cwkWpnIsTransformed) { ClockworkPowerAttack(); return; }
+		var ds = DelusionStats.Instance;
+		if (ds != null && !ds.ChangeStamina(largeStaminaAttack, false, 1f)) return;
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Thrust;
-		EnableWeapon(true, largeStaminaAttack);
+		if (playerAnims != null) playerAnims.SetWeaponAnimation("attackThrustCharge");
 		MeleeRaycastDamage(true);
-		AttackEndStuffLocal();
 	}
 
 	private void AttackEndStuffLocal()
@@ -1055,5 +1224,14 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void UpdateCurrentWeapon(ItemInstance wpnItemInst)
 	{
+		currentWeapon = wpnItemInst;
+		if (wpnItemInst == null) return;
+		currentWeaponRarity = wpnItemInst.rarity;
+		string id = wpnItemInst.item != null ? (wpnItemInst.item.itemID ?? "") : "";
+		if (id.Contains("sword")) currentWeaponType = WeaponType.Sword;
+		else if (id.Contains("dagger")) currentWeaponType = WeaponType.Dagger;
+		else if (id.Contains("greatsword")) currentWeaponType = WeaponType.Greatsword;
+		else if (id.Contains("bow")) currentWeaponType = WeaponType.Bow;
+		else Debug.LogError("[Player Weapon Error] Trying to update weapon (DelusionPlayerWeapon.UpdateCurrentWeapon) but the weapon ID is not in the list: " + id);
 	}
 }
