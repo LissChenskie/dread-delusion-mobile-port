@@ -12,17 +12,19 @@ public class Cooldown : AITransition
 
 	public override AIState Evaluate(TransitionData data)
 	{
-		float now = Time.time;
-				if (now - lastTransitionTime >= cooldown)
-				{
-					lastTransitionTime = now;
-					return Traverse("output");
-				}
-				return Traverse("elseOut");
+		// Оригинал (batch113): input=data; now=timeSinceLevelLoad; now-lastTransitionTime > cooldown -> lastTransitionTime=now, output; иначе elseOut.
+		input = data;
+		float now = Time.timeSinceLevelLoad;
+		if (now - lastTransitionTime > cooldown)
+		{
+			lastTransitionTime = now;
+			return Traverse("output");
+		}
+		return Traverse("elseOut");
 	}
 
 	public override void ClearState()
 	{
-		lastTransitionTime = 0f;
+		// Оригинал (batch113): пустой.
 	}
 }

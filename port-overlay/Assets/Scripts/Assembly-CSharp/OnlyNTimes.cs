@@ -11,16 +11,18 @@ public class OnlyNTimes : AITransition
 
 	public override AIState Evaluate(TransitionData data)
 	{
-		count++;
-				if (count <= times)
-				{
-					return Traverse("output");
-				}
-				return Traverse("elseOut");
+		// Оригинал (batch113): input=data; count < times -> count++, output; иначе elseOut.
+		input = data;
+		if (count < times)
+		{
+			count++;
+			return Traverse("output");
+		}
+		return Traverse("elseOut");
 	}
 
 	public override void ClearState()
 	{
-		count = 0;
+		// Оригинал (batch113): пустой (count не сбрасывается).
 	}
 }

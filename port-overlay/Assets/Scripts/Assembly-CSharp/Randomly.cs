@@ -24,31 +24,30 @@ public class Randomly : AITransition
 
 	private float RandomValue()
 	{
+		// Оригинал (batch113): PeriodicReroll — refresh storedRandomValue если now-lastEvalTime > rerollPeriod; lastEvalTime=now всегда; OnEvaluation — свежий Random.value.
 		if (mode == RandomlyMode.PeriodicReroll)
-				{
-					float now = Time.time;
-					if (rerollPeriod > 0f && now - lastEvalTime >= rerollPeriod)
-					{
-						lastEvalTime = now;
-						storedRandomValue = Random.value;
-					}
-					return storedRandomValue;
-				}
+		{
+			float now = Time.timeSinceLevelLoad;
+			if (now - lastEvalTime > rerollPeriod)
+			{
 				storedRandomValue = Random.value;
-				lastEvalTime = Time.time;
-				return storedRandomValue;
+			}
+			lastEvalTime = now;
+			return storedRandomValue;
+		}
+		return Random.value;
 	}
 
 	public override AIState Evaluate(TransitionData data)
 	{
+		// Оригинал (batch113): input=data; RandomValue() < chance -> output, иначе elseOut.
+		input = data;
 		float roll = RandomValue();
-				bool success = roll < chance;
-				return Traverse(success ? "output" : "elseOut");
+		return Traverse(roll < chance ? "output" : "elseOut");
 	}
 
 	public override void ClearState()
 	{
-		storedRandomValue = 0f;
-				lastEvalTime = 0f;
+		// Оригинал (batch113): пустой.
 	}
 }
