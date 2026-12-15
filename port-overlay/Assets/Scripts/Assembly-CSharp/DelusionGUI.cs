@@ -257,6 +257,11 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		{
 			inv.StartInventoryDisplay();
 		}
+		var charPanels = DelusionCharPanels.Instance;
+		if (charPanels != null)
+		{
+			charPanels.ActivateInventory();
+		}
 		var audio = DelusionAudio.Instance;
 		if (audio != null)
 		{

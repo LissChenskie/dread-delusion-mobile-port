@@ -688,12 +688,44 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		return null;
 	}
 
+	// Порт (batch54): отображение — слоты сцены наполняем ItemInstance'ами, скролл по страницам слотов.
+	private GameObject[] ActiveSlots()
+	{
+		return gridType == GridType.smallGrid && smallGridDisplaySlots != null && smallGridDisplaySlots.Length > 0
+			? smallGridDisplaySlots
+			: inventoryDisplaySlots;
+	}
+
+	private int SlotCount()
+	{
+		var slots = ActiveSlots();
+		return slots != null ? slots.Length : 0;
+	}
+
 	public void ScrollDownList()
 	{
+		if (!scrollDownPossible)
+		{
+			return;
+		}
+		currentTopRow += SlotCount() > 0 ? SlotCount() : 12;
+		FillInventoryDisplay(currentlyShownItemsList);
+		RefreshScrollButtons();
 	}
 
 	public void ScrollUpList()
 	{
+		if (!scrollUpPossible)
+		{
+			return;
+		}
+		currentTopRow -= SlotCount() > 0 ? SlotCount() : 12;
+		if (currentTopRow < 0)
+		{
+			currentTopRow = 0;
+		}
+		FillInventoryDisplay(currentlyShownItemsList);
+		RefreshScrollButtons();
 	}
 
 	public void StartUpgradeSelection(ItemInstance itemInst)
@@ -765,10 +797,14 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void DisplayEssentials()
 	{
+		// Базовая рамка инвентаря (кнопки/вкладки — авторские GO сцены CharPanels).
 	}
 
 	public void StartInventoryDisplay()
 	{
+		activeSelectionMode = SelectionMode.defaultInventory;
+		SwitchInventoryCategory(activeInvCat != 0 ? activeInvCat : ActiveInventoryCategory.equipment, false);
+		UnityEngine.Debug.Log($"[DelusionInventory] StartInventoryDisplay (port): cat={activeInvCat} shown={(currentlyShownItemsList != null ? currentlyShownItemsList.Count : 0)}");
 	}
 
 	internal void StartCraft()
@@ -781,14 +817,42 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void StartShop(List<ItemInstance> itemList, SellCategory[] sellCategories)
 	{
+		// Порт (batch54): магазин — список покупки в actualShopList, показ слотов как в инвентаре.
+		actualShopList = itemList != null ? new List<ItemInstance>(itemList) : new List<ItemInstance>();
+		activeSellCategories = sellCategories;
+		activeSelectionMode = SelectionMode.Buy;
+		PopulateBuyList(actualShopList);
+		RefreshBuy();
+		UnityEngine.Debug.Log($"[DelusionInventory] StartShop (port): {actualShopList.Count} buy items, sellCats={(sellCategories != null ? sellCategories.Length : 0)}");
 	}
 
 	private void SellDisplay()
 	{
+		activeSelectionMode = SelectionMode.Sell;
+		var sellable = new List<ItemInstance>();
+		var list = InvList();
+		if (list != null)
+		{
+			foreach (var it in list)
+			{
+				if (it != null && it.item != null && it.item.isSellable && !it.isEquipped)
+				{
+					if (activeSellCategories == null || activeSellCategories.Length == 0 || Array.IndexOf(activeSellCategories, it.item.sellCategory) >= 0)
+					{
+						sellable.Add(it);
+					}
+				}
+			}
+		}
+		currentlyShownItemsList = sellable;
+		currentTopRow = 0;
+		RefreshSell();
 	}
 
 	private void RefreshSell()
 	{
+		FillInventoryDisplay(currentlyShownItemsList);
+		RefreshScrollButtons();
 	}
 
 	private void SellDisplayEssentials()
@@ -797,10 +861,15 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void BuyDisplay()
 	{
+		activeSelectionMode = SelectionMode.Buy;
+		PopulateBuyList(actualShopList);
+		RefreshBuy();
 	}
 
 	private void RefreshBuy()
 	{
+		FillInventoryDisplay(currentlyShownItemsList);
+		RefreshScrollButtons();
 	}
 
 	private void BuyDisplayEssentials()
@@ -809,14 +878,36 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void EnableGrid(GridType newGridType)
 	{
+		gridType = newGridType;
+		if (inventoryGridOfTwelve != null)
+		{
+			inventoryGridOfTwelve.SetActive(newGridType == GridType.largeGrid);
+		}
+		if (inventoryGridOfThree != null)
+		{
+			inventoryGridOfThree.SetActive(newGridType == GridType.smallGrid);
+		}
+		if (newGridType == GridType.smallGrid)
+		{
+			SmallGridCalculate();
+		}
+		else
+		{
+			LargeGridCalculate();
+		}
 	}
 
 	private void SwitchCategoryEssentials()
 	{
+		currentTopRow = 0;
+		RefreshScrollButtons();
+		CalculateExitButton();
 	}
 
 	private void PopulateBuyList(List<ItemInstance> buyList)
 	{
+		currentlyShownItemsList = buyList != null ? new List<ItemInstance>(buyList) : new List<ItemInstance>();
+		currentTopRow = 0;
 	}
 
 	public void PopulateCraftingList(CraftType craftType)
@@ -825,10 +916,50 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void PopulateInventoryListGeneric(List<ItemInstance> listToUse)
 	{
+		currentlyShownItemsList = listToUse != null ? new List<ItemInstance>(listToUse) : new List<ItemInstance>();
+		currentlyShownItemsList.RemoveAll(it => it == null || it.item == null || it.amount <= 0);
+		currentTopRow = 0;
+	}
+
+	private List<ItemInstance> GetCategoryList(ActiveInventoryCategory category)
+	{
+		var result = new List<ItemInstance>();
+		var list = InvList();
+		if (list == null)
+		{
+			return result;
+		}
+		ItemCategory wanted;
+		switch (category)
+		{
+			case ActiveInventoryCategory.accessories: wanted = ItemCategory.ACCESSORY; break;
+			case ActiveInventoryCategory.useables: wanted = ItemCategory.USEABLE; break;
+			case ActiveInventoryCategory.spells: wanted = ItemCategory.SPELL; break;
+			case ActiveInventoryCategory.key: wanted = ItemCategory.KEY; break;
+			case ActiveInventoryCategory.airshipParts: wanted = ItemCategory.AIRSHIP; break;
+			default: wanted = ItemCategory.EQUIPMENT; break;
+		}
+		foreach (var it in list)
+		{
+			if (it != null && it.item != null && it.item.itemCategory == wanted)
+			{
+				result.Add(it);
+			}
+		}
+		return result;
 	}
 
 	public void SwitchInventoryCategory(ActiveInventoryCategory newCategory, bool isSelling)
 	{
+		activeInvCat = newCategory;
+		if (isSelling)
+		{
+			SellDisplay();
+			return;
+		}
+		PopulateInventoryListGeneric(GetCategoryList(newCategory));
+		SwitchCategoryEssentials();
+		RefreshInventory();
 	}
 
 	private bool ItemInSellList(SellCategory sellCat, SellCategory[] sellCatsToCheck)
@@ -838,73 +969,133 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void RefreshInventory()
 	{
+		FillInventoryDisplay(currentlyShownItemsList);
+		RefreshScrollButtons();
+		CalculateExitButton();
+		if (firstSelected != null)
+		{
+			firstSelected.SetActive(true);
+		}
 	}
 
 	private void SmallGridCalculate()
 	{
+		inventoryColumns = 3;
+		inventoryRows = 4;
+		numberOfRows = CalculateRows(currentlyShownItemsList != null ? currentlyShownItemsList.Count : 0);
 	}
 
 	private void LargeGridCalculate()
 	{
+		inventoryColumns = 4;
+		inventoryRows = 3;
+		numberOfRows = CalculateRows(currentlyShownItemsList != null ? currentlyShownItemsList.Count : 0);
 	}
 
 	private void CalculateCurrentRange(List<ItemInstance> itemList)
 	{
+		currentlyShownItemsList = itemList;
 	}
 
 	private void FillInventoryDisplay(List<ItemInstance> invList)
 	{
+		var slots = ActiveSlots();
+		if (slots == null || slots.Length == 0)
+		{
+			UnityEngine.Debug.LogWarning("[DelusionInventory] FillInventoryDisplay (port): no display slots assigned in scene");
+			return;
+		}
+		int count = invList != null ? invList.Count : 0;
+		for (int i = 0; i < slots.Length; i++)
+		{
+			var slotGo = slots[i];
+			if (slotGo == null)
+			{
+				continue;
+			}
+			var slotBase = slotGo.GetComponentInChildren<SlotBase>(true);
+			if (slotBase == null)
+			{
+				slotBase = slotGo.GetComponent<SlotBase>();
+			}
+			int itemIndex = currentTopRow + i;
+			ItemInstance item = invList != null && itemIndex >= 0 && itemIndex < count ? invList[itemIndex] : null;
+			if (slotBase != null)
+			{
+				slotBase.itemInst = item;
+				slotBase.ItemSlotInteractible(item != null);
+			}
+		}
 	}
 
 	private void ChangeItemCategorySpecific(ActiveInventoryCategory newCategory, SubItemCategory subItemCategory)
 	{
+		SwitchInventoryCategory(newCategory, false);
+		UnityEngine.Debug.Log($"[DelusionInventory] ChangeItemCategorySpecific {newCategory}/{subItemCategory} (subcat filter pending)");
 	}
 
 	private void RemoveNullItemsFromLists()
 	{
+		var list = InvList();
+		if (list != null)
+		{
+			list.RemoveAll(it => it == null || it.item == null || it.amount <= 0);
+		}
+		if (currentlyShownItemsList != null)
+		{
+			currentlyShownItemsList.RemoveAll(it => it == null || it.item == null || it.amount <= 0);
+		}
 	}
 
 	public void SwitchToEquipment()
 	{
+		SwitchInventoryCategory(ActiveInventoryCategory.equipment, false);
 	}
 
 	public void SwitchToAccessories()
 	{
+		SwitchInventoryCategory(ActiveInventoryCategory.accessories, false);
 	}
 
 	public void SwitchToUseables()
 	{
+		SwitchInventoryCategory(ActiveInventoryCategory.useables, false);
 	}
 
 	public void SwitchToSpells()
 	{
+		SwitchInventoryCategory(ActiveInventoryCategory.spells, false);
 	}
 
 	public void SwitchToKeys()
 	{
+		SwitchInventoryCategory(ActiveInventoryCategory.key, false);
 	}
 
 	internal void SwitchToSell()
 	{
+		SellDisplay();
 	}
 
 	internal void SwitchToBuy()
 	{
+		BuyDisplay();
 	}
 
 	private int CalculateTotalRows(List<ItemInstance> itemList)
 	{
-		return 0;
+		return CalculateRows(itemList != null ? itemList.Count : 0);
 	}
 
 	private int CalculateTotalQuestRows(List<Task> questList)
 	{
-		return 0;
+		return CalculateRows(questList != null ? questList.Count : 0);
 	}
 
 	private int CalculateRows(int listCount)
 	{
-		return 0;
+		int cols = inventoryColumns > 0 ? inventoryColumns : 4;
+		return listCount <= 0 ? 0 : (listCount + cols - 1) / cols;
 	}
 
 	[IteratorStateMachine(typeof(_003CScrollDelay_003Ed__138))]
@@ -919,81 +1110,292 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void RefreshScrollButtons()
 	{
+		int shown = currentlyShownItemsList != null ? currentlyShownItemsList.Count : 0;
+		scrollUpPossible = currentTopRow > 0;
+		scrollDownPossible = currentTopRow + SlotCount() < shown;
+		if (scrollUp != null)
+		{
+			scrollUp.interactable = scrollUpPossible;
+		}
+		if (scrollDown != null)
+		{
+			scrollDown.interactable = scrollDownPossible;
+		}
+		if (scrollBarObject != null)
+		{
+			scrollBarObject.SetActive(shown > SlotCount() && SlotCount() > 0);
+		}
 	}
 
 	public void CalculateExitButton()
 	{
+		if (noItemCancelBtn != null)
+		{
+			bool empty = currentlyShownItemsList == null || currentlyShownItemsList.Count == 0;
+			noItemCancelBtn.SetActive(empty);
+		}
+	}
+
+	private List<Task> BuildQuestListFromPersistent(bool completed)
+	{
+		var result = new List<Task>();
+		var tasks = DelusionTasks.Instance;
+		var tf = DelusionTextFiles.Instance;
+		if (tasks == null || tf == null)
+		{
+			return result;
+		}
+		var data = tasks.GetPersistentTaskData();
+		if (data == null || data.list == null)
+		{
+			return result;
+		}
+		foreach (var entry in data.list)
+		{
+			bool isComplete = entry.stage >= 9999;
+			if (isComplete != completed)
+			{
+				continue;
+			}
+			var table = tf.ReturnTask(entry.id);
+			if (table == null)
+			{
+				continue;
+			}
+			var clone = table.CloneTask();
+			if (isComplete)
+			{
+				clone.isComplete = true;
+			}
+			else
+			{
+				clone.activeStage = tasks.GetStage(clone, entry.stage);
+			}
+			result.Add(clone);
+		}
+		result.Sort((a, b) => a.sortNum.CompareTo(b.sortNum));
+		return result;
 	}
 
 	public void StartActiveQuests()
 	{
+		activeQuestCat = ActiveQuestCategory.active;
+		PopulateQuestList(activeQuestCat, BuildQuestListFromPersistent(false));
+		QuestScreen();
 	}
 
 	public void StartCompletedQuests()
 	{
+		activeQuestCat = ActiveQuestCategory.completed;
+		PopulateQuestList(activeQuestCat, BuildQuestListFromPersistent(true));
+		QuestScreen();
 	}
 
 	private void QuestScreen()
 	{
+		RefreshQuests();
+		UnityEngine.Debug.Log($"[DelusionInventory] QuestScreen (port): cat={activeQuestCat} count={(currentlyShownQuestsList != null ? currentlyShownQuestsList.Count : 0)}");
 	}
 
 	public void SwitchQuestsToActive()
 	{
+		StartActiveQuests();
 	}
 
 	public void SwitchQuestsToComplete()
 	{
+		StartCompletedQuests();
 	}
 
 	private void PopulateQuestList(ActiveQuestCategory questCat, List<Task> questList)
 	{
+		activeQuestCat = questCat;
+		currentlyShownQuestsList = questList != null ? new List<Task>(questList) : new List<Task>();
+		currentTopRow = 0;
 	}
 
 	private void RefreshQuests()
 	{
+		FillQuestDisplay(currentlyShownQuestsList);
+		CalculateQuestScrollbar(currentlyShownQuestsList);
 	}
 
 	private void CalculateQuestRange(List<Task> questList)
 	{
+		currentlyShownQuestsList = questList;
 	}
 
 	private void FillQuestDisplay(List<Task> questList)
 	{
+		var slots = ActiveSlots();
+		if (slots == null || slots.Length == 0)
+		{
+			UnityEngine.Debug.LogWarning("[DelusionInventory] FillQuestDisplay (port): no display slots assigned");
+			return;
+		}
+		int count = questList != null ? questList.Count : 0;
+		for (int i = 0; i < slots.Length; i++)
+		{
+			var slotGo = slots[i];
+			if (slotGo == null)
+			{
+				continue;
+			}
+			var slotBase = slotGo.GetComponentInChildren<SlotBase>(true);
+			int idx = currentTopRow + i;
+			Task task = questList != null && idx >= 0 && idx < count ? questList[idx] : null;
+			if (slotBase != null)
+			{
+				slotBase.SetQuest(task);
+				slotBase.ItemSlotInteractible(task != null);
+			}
+		}
 	}
 
 	private void CalculateQuestScrollbar(List<Task> questList)
 	{
+		int count = questList != null ? questList.Count : 0;
+		scrollUpPossible = currentTopRow > 0;
+		scrollDownPossible = currentTopRow + SlotCount() < count;
+		if (scrollUp != null) scrollUp.interactable = scrollUpPossible;
+		if (scrollDown != null) scrollDown.interactable = scrollDownPossible;
 	}
 
 	public int ReturnTotalStackablePrice(int multiple)
 	{
-		return 0;
+		if (itemToTrade == null)
+		{
+			return 0;
+		}
+		int price = CurrentShopPrice(itemToTrade);
+		return price * Mathf.Max(1, multiple);
+	}
+
+	private int CurrentShopPrice(ItemInstance item)
+	{
+		if (item == null)
+		{
+			return 0;
+		}
+		var ds = DelusionStats.Instance;
+		int basePrice = item.ReturnItemBuyValue();
+		if (activeSelectionMode == SelectionMode.Sell)
+		{
+			return ds != null ? ds.CalculateSellPrice(basePrice, item.barterValue) : basePrice / 2;
+		}
+		return ds != null ? ds.CalculateBuyPrice(basePrice, item.barterValue) : basePrice;
+	}
+
+	private bool PlayerCanAfford(int price)
+	{
+		var ds = DelusionStats.Instance;
+		if (ds != null && ds.characterStats != null)
+		{
+			return ds.characterStats.coin >= price;
+		}
+		var save = DelusionSave.Instance;
+		int coin = 0;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.GetFact("coin", out coin);
+		}
+		return coin >= price;
+	}
+
+	private void PayCoin(int price)
+	{
+		var ds = DelusionStats.Instance;
+		if (ds != null && ds.characterStats != null)
+		{
+			ds.ChangeCoin(-price, false, false);
+		}
+	}
+
+	private void EarnCoin(int price)
+	{
+		var ds = DelusionStats.Instance;
+		if (ds != null && ds.characterStats != null)
+		{
+			ds.ChangeCoin(price, false, true);
+		}
+		else
+		{
+			var save = DelusionSave.Instance;
+			if (save != null && save.Facts != null)
+			{
+				int coin;
+				save.Facts.GetFact("coin", out coin);
+				save.Facts.SetFact("coin", coin + price);
+			}
+		}
 	}
 
 	public bool CanAffordStackableAmount()
 	{
-		return false;
+		return PlayerCanAfford(ReturnTotalStackablePrice(tradeAmount > 0 ? tradeAmount : 1));
 	}
 
 	public void StartBuyItem(ItemInstance itemToBuy)
 	{
+		itemToTrade = itemToBuy;
+		tradeAmount = 1;
+		currentPrice = ReturnTotalStackablePrice(1);
+		UnityEngine.Debug.Log($"[DelusionInventory] StartBuyItem '{(itemToBuy != null ? itemToBuy.ReturnItemName() : "null")}' price={currentPrice} afford={PlayerCanAfford(currentPrice)}");
 	}
 
 	public void FinishBuyItem(bool sellingMultiple)
 	{
+		if (itemToTrade == null)
+		{
+			return;
+		}
+		int amount = sellingMultiple && tradeAmount > 0 ? tradeAmount : 1;
+		int price = ReturnTotalStackablePrice(amount);
+		if (!PlayerCanAfford(price))
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionInventory] FinishBuyItem: cannot afford {price}");
+			return;
+		}
+		PayCoin(price);
+		var bought = itemToTrade.item != null && itemToTrade.item.isStackable
+			? new ItemInstance(itemToTrade.item, itemToTrade.rarity, amount)
+			: itemToTrade.CloneItem();
+		StoreItem(bought, ItemPopupMode.NoNote, amount, true);
+		if (actualShopList != null && bought != itemToTrade)
+		{
+			RemoveItemFromShop(itemToTrade, amount);
+		}
+		itemToTrade = null;
+		RefreshBuy();
 	}
 
 	private int ReturnBargain(int basePrice)
 	{
-		return 0;
+		var ds = DelusionStats.Instance;
+		return ds != null ? ds.CalculateBuyPrice(basePrice, ItemInstance.BarterValue.Normal) : basePrice;
 	}
 
 	public void StartSellItem(ItemInstance itemToSell)
 	{
+		itemToTrade = itemToSell;
+		tradeAmount = 1;
+		currentPrice = ReturnTotalStackablePrice(1);
+		UnityEngine.Debug.Log($"[DelusionInventory] StartSellItem '{(itemToSell != null ? itemToSell.ReturnItemName() : "null")}' price={currentPrice}");
 	}
 
 	public void FinishSellItem(bool sellingMultiple)
 	{
+		if (itemToTrade == null)
+		{
+			return;
+		}
+		int amount = sellingMultiple && tradeAmount > 0 ? tradeAmount : 1;
+		int price = ReturnTotalStackablePrice(amount);
+		bool depleted = RemoveItem(itemToTrade, amount, false);
+		EarnCoin(price);
+		StoreItemInShop(itemToTrade.CloneItem(), depleted ? 0 : itemToTrade.amount);
+		itemToTrade = null;
+		RefreshSell();
 	}
 
 	public void SetBarterValues(List<ItemInstance> expensiveItems, List<ItemInstance> cheapItems, SaveItemList saveItemList)
@@ -1018,21 +1420,89 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void UseItemFromJournal(ItemInstance itemInst)
 	{
+		if (CheckItemNull(itemInst))
+		{
+			return;
+		}
+		itemToUseFromJournal = itemInst;
+		ConfirmJournalItem();
 	}
 
 	private void ActivateEquipItemConfirm()
 	{
+		UnityEngine.Debug.Log("[DelusionInventory] ActivateEquipItemConfirm (port): direct equip/use without confirm panel");
 	}
 
 	private void ActivateUseItemConfirm()
 	{
+		UnityEngine.Debug.Log("[DelusionInventory] ActivateUseItemConfirm (port): direct equip/use without confirm panel");
 	}
 
 	public void ConfirmJournalItem()
 	{
+		var itemInst = itemToUseFromJournal;
+		if (CheckItemNull(itemInst))
+		{
+			return;
+		}
+		bool equippable = itemInst.item.usableEquip;
+		if (equippable)
+		{
+			EquipItemFromJournal(true);
+		}
+		else
+		{
+			// Расходник: списать 1 шт.; эффект зелий — по стат-значению первой редкости (минимум).
+			int statValue = itemInst.ReturnStatValue();
+			var ds = DelusionStats.Instance;
+			if (ds != null && statValue != 0 && itemInst.item.itemCategory == ItemCategory.USEABLE)
+			{
+				ds.ChangeHealth(statValue, false);
+				UnityEngine.Debug.Log($"[DelusionInventory] used '{itemInst.ReturnItemName()}' heal {statValue}");
+			}
+			else
+			{
+				UnityEngine.Debug.Log($"[DelusionInventory] used '{itemInst.ReturnItemName()}' (effect pending)");
+			}
+			RemoveItem(itemInst, 1, false);
+		}
+		itemToUseFromJournal = null;
+		RefreshInventory();
 	}
 
 	private void EquipItemFromJournal(bool switchToEquipment)
 	{
+		var itemInst = itemToUseFromJournal;
+		if (CheckItemNull(itemInst))
+		{
+			return;
+		}
+		if (itemInst.isEquipped)
+		{
+			itemInst.OnUnequip();
+			UnityEngine.Debug.Log($"[DelusionInventory] unequipped '{itemInst.ReturnItemName()}'");
+		}
+		else
+		{
+			// Снять другой предмет того же слота (equippedSlot из базы, если задан).
+			var list = InvList();
+			if (list != null)
+			{
+				foreach (var other in list)
+				{
+					if (other != null && other.isEquipped && other.equippedSlot == itemInst.equippedSlot && !ReferenceEquals(other, itemInst))
+					{
+						other.OnUnequip();
+					}
+				}
+			}
+			itemInst.OnEquip();
+			UnityEngine.Debug.Log($"[DelusionInventory] equipped '{itemInst.ReturnItemName()}' slot={itemInst.equippedSlot}");
+		}
+		SaveInventoryToPrefs();
+		if (switchToEquipment)
+		{
+			SwitchInventoryCategory(activeInvCat, false);
+		}
 	}
 }
