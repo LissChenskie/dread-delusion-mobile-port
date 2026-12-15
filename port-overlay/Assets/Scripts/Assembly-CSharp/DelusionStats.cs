@@ -243,6 +243,7 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public override void OnDestroy()
 	{
+		base.OnDestroy();
 	}
 
 	private void OnEnable()
@@ -254,6 +255,9 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void OnDisable()
 	{
+		CancelInvoke("SlowUpdate");
+		CancelInvoke("StaminaWarningDelay");
+		CancelInvoke("CheckSpareDelusions");
 	}
 
 	// Порт: троттлинг SlowUpdate (в оригинале его дёргал менеджер; здесь — свой таймер).
@@ -467,15 +471,15 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ResetDelusions()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		characterStats.delusions = 0;
-		characterStats.totalDelusions = 0;
-		characterStats.glimmers = 0;
-		characterStats.totalGlimmersGained = 0;
-		RefreshStats();
+		UnityEngine.Debug.LogWarning("WARNING: Resetting player delusions.");
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("Resetting player delusions.");
+		var cs = characterStats;
+		if (cs == null) return;
+		cs.might?.ResetStat();
+		cs.guile?.ResetStat();
+		cs.wisdom?.ResetStat();
+		cs.persona?.ResetStat();
 	}
 
 	public void ApplyCharCreationDelusions()
@@ -798,12 +802,7 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void TakeBuffDamage(int amount, bool canDie)
 	{
-		if (amount <= 0)
-		{
-			return;
-		}
-		Debug.Log($"[DelusionStats] TakeBuffDamage {amount} canDie={canDie}");
-		ChangeHealth(-amount, canDie);
+		ChangeHealth(-Math.Abs(amount), canDie);
 	}
 
 	public void TakeDamage(int amount, bool canDie, bool modByDefence, bool flashRed)
@@ -1271,12 +1270,9 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public float MultiplyByBarter(float value, ItemInstance.BarterValue barterValue)
 	{
-		switch (barterValue)
-		{
-			case ItemInstance.BarterValue.Expensive: return value * 1.25f;
-			case ItemInstance.BarterValue.Cheap: return value * 0.75f;
-			default: return value;
-		}
+		if ((int)barterValue == 2) return value * 0.75f;
+		if ((int)barterValue == 1) return value * 1.5f;
+		return value;
 	}
 
 	public void IncreaseGlimmers(int newGlimmers, bool popupStacks, bool hasAudio)
@@ -1366,19 +1362,16 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void RespecGlimmers()
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		int refund = characterStats.totalAttributePoints * (baseGlimmersNeeded > 0 ? baseGlimmersNeeded : 10);
-		if (characterStats.might != null) characterStats.might.ResetStat();
-		if (characterStats.guile != null) characterStats.guile.ResetStat();
-		if (characterStats.wisdom != null) characterStats.wisdom.ResetStat();
-		if (characterStats.persona != null) characterStats.persona.ResetStat();
-		characterStats.totalAttributePoints = 0;
-		characterStats.glimmers += refund;
-		RefreshStats();
-		Debug.Log($"[DelusionStats] RespecGlimmers refund={refund}");
+		var cs = characterStats;
+		if (cs == null) return;
+		cs.glimmers = cs.totalGlimmersGained;
+		cs.glimmers = 0;
+		cs.delusions = 0;
+		IncreaseGlimmers(cs.totalGlimmersGained, false, false);
+		cs.might?.ResetStat();
+		cs.guile?.ResetStat();
+		cs.wisdom?.ResetStat();
+		cs.persona?.ResetStat();
 	}
 
 	public void LevelUpMight()
