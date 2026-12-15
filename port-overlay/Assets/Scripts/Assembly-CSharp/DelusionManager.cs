@@ -969,7 +969,11 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	[IteratorStateMachine(typeof(_003CDemoCompleteTimer_003Ed__112))]
 	private IEnumerator DemoCompleteTimer()
 	{
-		return null;
+	// Выдержка [0x181DAFD4C] не разрешена; принята 10f.
+	yield return new WaitForSecondsRealtime(10f);
+	var sc = DelusionSceneControl.Instance;
+	if (sc != null) sc.FadeAndLoadScene(sc.menuScene);
+	GameReset();
 	}
 
 	public void ToggleObjectArray(GameObject[] array, bool isOn)
