@@ -620,8 +620,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void StartLogoAnimation()
 	{
-	StartAnimation(startupLogosAnim, DelusionGUI.MenuState.title);
-	}
+		StartAnimation(startupLogosAnim, DelusionGUI.MenuState.title);
 	}
 
 	public void StartDemoCTA()
