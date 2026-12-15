@@ -534,11 +534,16 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return null;
+	if (doorStats != null) return doorStats.isLocked;
+	UnityEngine.Debug.LogWarning("[DOOR] Door " + gameObject.name + " is messed up", gameObject);
+	return default(DoorsDelusionStats.IsLocked);
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
+	if (doorStats == null) return;
+	doorStats.isLocked = (DoorsDelusionStats.IsLocked)state;
+	CalculateLock();
 	}
 
 	private void EnableAnimator()
