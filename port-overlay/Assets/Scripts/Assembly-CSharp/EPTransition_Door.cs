@@ -1,3 +1,4 @@
+using UnityEngine;
 public class EPTransition_Door : EPTransition
 {
 	public EP_DoorParams[] doors;

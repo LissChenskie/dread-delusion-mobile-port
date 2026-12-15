@@ -7,7 +7,6 @@ public static class CheatManager
 	public static bool AllowCheats { get; private set; }
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-	[UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad)]
 	private static void OnStartup()
 	{
 		Initialize();
