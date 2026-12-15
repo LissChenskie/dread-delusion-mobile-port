@@ -287,14 +287,62 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private void PlayAudioJournalOpen()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	}
 
 	private void PlayAudioJournalClose()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.journalClose);
 	}
 
 	public void ToggleCinematics(bool isActive, MenuState nextMenuState)
 	{
+	if (menuState != MenuState.inactive)
+	{
+		ToggleMenuCanvas(MenuState.inactive, false);
+		DeactivateGUI();
+	}
+	if (gamePanelState != GamePanelState.inactive) ToggleCharPanelCanvas(GamePanelState.inactive);
+	if (!isActive)
+	{
+		ToggleMenuCanvas(nextMenuState, false);
+		StartCoroutine(DelayedGUIChange(0));
+	}
+	else
+	{
+		ToggleCharPanelCanvas(GamePanelState.cinematic);
+		menuState = MenuState.cinematic;
+	}
+	UpdateMainGameState();
+	if (menuState == MenuState.inactive)
+	{
+		var input = DelusionInput.Instance;
+		if (gamePanelState == GamePanelState.inactive)
+		{
+			if (input != null)
+			{
+				var actions = DelusionPlayerActions.Instance;
+				int map = actions != null && actions.CheckAirshipActive() ? 2 : 0;
+				input.SwitchActionMap((ActionMapState)map);
+			}
+			var panels = DelusionCharPanels.Instance;
+			cursorEnabled = panels != null && panels.playerHousePanel != null && panels.playerHousePanel.gameObject.activeInHierarchy;
+		}
+		else if (gamePanelState == GamePanelState.activeSpeech)
+		{
+			if (input != null) input.SwitchActionMap(ActionMapState.UI);
+			cursorEnabled = false;
+		}
+		else
+		{
+			if (input != null) input.SwitchActionMap(ActionMapState.UI);
+			cursorEnabled = true;
+		}
+	}
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
 	}
 
 	public void ToggleMenuCanvas(MenuState newMenuState, bool hasSound)
@@ -361,7 +409,8 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	[IteratorStateMachine(typeof(_003CDelayedGUIChange_003Ed__47))]
 	private IEnumerator DelayedGUIChange(int delayFrames)
 	{
-		return null;
+	yield return null;
+	GUIChangeEvent();
 	}
 
 	public void DeactivateGUI()
@@ -407,34 +456,82 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ActivateShopCanvas(List<ItemInstance> buyList, SellCategory[] sellCats)
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.journalOpen);
+	gamePanelState = GamePanelState.activeShop;
+	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
+	var panels = DelusionCharPanels.Instance;
+	if (panels != null) panels.ActivateShop(buyList, sellCats);
+	if (hudToggle != null) hudToggle.SetActive(false);
+	UpdateMainGameState();
+	ChangeControlInput();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
 	}
 
 	internal void ActivateCraftingCanvas()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.journalOpen);
+	gamePanelState = GamePanelState.activeCraft;
+	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
+	var panels = DelusionCharPanels.Instance;
+	if (panels != null) panels.ActivateEquipCraft(true);
+	if (hudToggle != null) hudToggle.SetActive(false);
+	UpdateMainGameState();
+	ChangeControlInput();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
 	}
 
 	internal void ActivateAlchemyCanvas()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.journalOpen);
+	gamePanelState = GamePanelState.activeCraft;
+	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
+	var panels = DelusionCharPanels.Instance;
+	if (panels != null) panels.ActivateAlchemy(true);
+	if (hudToggle != null) hudToggle.SetActive(false);
+	UpdateMainGameState();
+	ChangeControlInput();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
 	}
 
 	internal void ActivateAirshipCanvas()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.journalOpen);
+	gamePanelState = GamePanelState.activeCraft;
+	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
+	var panels = DelusionCharPanels.Instance;
+	if (panels != null) panels.ActivateAirship();
+	if (hudToggle != null) hudToggle.SetActive(false);
+	UpdateMainGameState();
+	ChangeControlInput();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
 	}
 
 	internal void ActivateBook()
 	{
+	ToggleCharPanelCanvas(GamePanelState.activeBook);
 	}
 
 	internal void ActivateDebugSpawn()
 	{
+	ToggleCharPanelCanvas(GamePanelState.debugSpawn);
 	}
 
 	internal void ActivateCharCreation()
 	{
+	ToggleCharPanelCanvas(GamePanelState.activeCharCreation);
 	}
 
 	internal void ActivateQuestNote()
 	{
+	ToggleCharPanelCanvas(GamePanelState.activeQuestNote);
 	}
 
 	public void ActivatePlayerHousePanel(PlayerHouse playerHouseScript)
