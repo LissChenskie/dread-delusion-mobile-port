@@ -243,10 +243,16 @@ public class PlayerMove : MonoBehaviour
 
 	private void VerySlowUpdate()
 	{
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null) return;
+		ds.ChangeStaminaThreshold(-2);
 	}
 
 	private void ReduceStaminaThreshold()
 	{
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null) return;
+		ds.ChangeStaminaThreshold(-2);
 	}
 
 	public void NullifyPlayerMovement()
@@ -323,10 +329,24 @@ public class PlayerMove : MonoBehaviour
 
 	private void CrouchDown()
 	{
+		if (controller == null) return;
+		controllerHeight = controller.height;
+		controllerCentre = controller.center;
+		controller.height = 1f;
+		controller.center = new Vector3(0f, 0.5f, 0f);
+		if (playerLook != null) playerLook.Crouch();
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.isCrouched = true;
 	}
 
 	private void CrouchReturn()
 	{
+		if (controller == null) return;
+		controller.height = controllerHeight;
+		controller.center = controllerCentre;
+		if (playerLook != null) playerLook.Crouch();
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.isCrouched = false;
 	}
 
 	private float CalculateCrouchMultiplier()
@@ -441,6 +461,15 @@ public class PlayerMove : MonoBehaviour
 
 	private void DrainStam()
 	{
+		if (Time.time <= DrainTime) return;
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || ds.characterStats.agility == null) return;
+		int agility = ds.characterStats.agility.GetValue();
+		if (agility >= 50) return;
+		ds.ChangeStamina(-1, false, 1f);
+		// Константы [0x181DAFCB0]/[0x181DAFC18]/[0x181DAFC6C] не разрешены; приняты 100/1/0.5.
+		float interval = Mathf.Clamp01(agility / 100f) * 1f + 0.5f;
+		DrainTime = Time.time + interval;
 	}
 
 	public void ChangeHolster(bool state)
@@ -450,6 +479,14 @@ public class PlayerMove : MonoBehaviour
 
 	private void CheckStaminaCounter()
 	{
+		var input = DelusionInput.Instance;
+		staminaCostCounter += Time.deltaTime * (input != null && input.sprintHeld ? 2f : 1f);
+		if (staminaCostCounter >= timeBeforeStaminaCost)
+	{
+			var ds = DelusionStats.Instance;
+			if (ds != null) ds.ChangeStaminaThreshold(-1);
+			staminaCostCounter = 0f;
+		}
 	}
 
 	private void GroundedCheck()
@@ -464,6 +501,36 @@ public class PlayerMove : MonoBehaviour
 
 	private void JustLanded()
 	{
+		if (tr == null) return;
+		float fallDistance = Vector3.Distance(tr.position, startFallPosition);
+		if (Time.timeSinceLevelLoad > 0f)
+	{
+			var anims = GetComponent<PlayerAnimations>();
+			if (anims != null)
+	{
+				anims.ImpactEffects(true);
+				if (anims.camShakeScript != null) anims.camShakeScript.GiveFeedback(new Vector3(0f, fallDistance, 0f), 1, false);
+			}
+		}
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || ds.characterStats.agility == null) return;
+		// Константы [0x181DAFB78]/[0x181DAFC40]/[0x181DAFCE4] не разрешены; приняты 100/0.5/0.5.
+		float threshold = ds.characterStats.agility.GetValue() / 100f + 1f;
+		var buffs = DelusionBuffs.Instance;
+		bool feather = buffs != null && buffs.CheckItemBuffs("ringFeather");
+		if (feather) threshold *= distanceUntilFallDamage;
+		if (fallDistance > threshold && timeSpentFalling > 0.5f)
+	{
+			int dmg = 5 - (int)(fallDistance * 0.5f);
+			var audio = DelusionAudio.Instance;
+			if (audio != null) audio.PlayAudio(audio.boneCrunch);
+			if (!feather)
+	{
+				bool speedSpell = buffs != null && buffs.CheckIfBuffPresent("Speed Spell");
+				ds.TakeDamage(dmg, !speedSpell, false, false);
+			}
+		}
+		timeSpentFalling = 0f;
 	}
 
 	private bool CheckGravity()
@@ -517,6 +584,18 @@ public class PlayerMove : MonoBehaviour
 
 	private void Slide(bool sliding)
 	{
+		if (!sliding)
+	{
+			velocity.x = 0f;
+			velocity.z = 0f;
+			slideSmoothTimer = 0f;
+			return;
+		}
+		if (slideSmoothTime > slideSmoothTimer) slideSmoothTimer += Time.deltaTime;
+		if (maxSlideSpeed <= velocity.x + velocity.z) return;
+		float t = slideSmoothTimer / slideSmoothTime;
+		velocity.x += (1f - groundSlope.y) * groundSlope.x * t;
+		velocity.z += (1f - groundSlope.y) * groundSlope.z * t;
 	}
 
 	public void SetFreezeAllMovement(bool setFreezeTo)
