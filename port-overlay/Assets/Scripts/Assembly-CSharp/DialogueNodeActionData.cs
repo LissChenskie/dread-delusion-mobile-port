@@ -12,7 +12,8 @@ public class DialogueNodeActionData : IEquatable<DialogueNodeActionData>
 
 	public DialogueNodeActionData()
 	{
-		
+		Name = "";
+		Param = "";
 	}
 
 	public DialogueNodeActionData(DialogueNodeActionData copyFrom)
