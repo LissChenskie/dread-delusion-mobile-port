@@ -85,15 +85,19 @@ public class CompletableObjectComponent : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData == null) return null;
+	if (saveData.CheckDefaultChanged()) return saveData;
+	UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-				{
-					saveData = restored;
-					ActivateItemGraphics(restored.IsActive());
-				}
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive())
+	{
+		var mgr = DelusionManager.Instance;
+		if (mgr != null) mgr.ToggleObjectArray(graphicsWhenOn, true);
+	}
 	}
 }

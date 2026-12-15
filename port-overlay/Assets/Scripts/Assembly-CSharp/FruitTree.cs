@@ -161,14 +161,19 @@ public class FruitTree : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return canFruit;
+	if (respawn == null) return null;
+	if (respawn.CheckDefaultChanged()) return respawn;
+	UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is bool exists)
-		{
-			SetFruitExists(exists);
-		}
+	if (state is RespawnTimer restored) respawn = restored;
+	if (respawn != null && !respawn.IsActive())
+	{
+		col.enabled = false;
+		fruitModel.SetActive(false);
+	}
 	}
 }
