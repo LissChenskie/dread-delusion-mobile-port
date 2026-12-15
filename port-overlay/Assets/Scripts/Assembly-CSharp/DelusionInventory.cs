@@ -1134,7 +1134,9 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void DisplayEssentials()
 	{
-		// Базовая рамка инвентаря (кнопки/вкладки — авторские GO сцены CharPanels).
+	if (invCategoryTabsParent != null) invCategoryTabsParent.SetActive(true);
+	var panels = DelusionCharPanels.Instance;
+	if (panels != null && panels.itemPanel != null) panels.itemPanel.SetActive(true);
 	}
 
 	public void StartInventoryDisplay()
@@ -1198,6 +1200,16 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void SellDisplayEssentials()
 	{
+	if (inventoryGridOfTwelve != null) inventoryGridOfTwelve.SetActive(false);
+	if (inventoryGridOfThree != null) inventoryGridOfThree.SetActive(false);
+	if (inventoryGridOfThree != null) inventoryGridOfThree.SetActive(true);
+	gridType = GridType.smallGrid;
+	DisplayEssentials();
+	activeSelectionMode = SelectionMode.Sell;
+	SwitchInventoryCategory(activeInvCat, true);
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(firstSelectedSmallGrid);
+	if (coinsPanel != null) coinsPanel.SetActive(true);
 	}
 
 	private void BuyDisplay()
@@ -1215,6 +1227,22 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void BuyDisplayEssentials()
 	{
+	if (inventoryGridOfTwelve != null) inventoryGridOfTwelve.SetActive(false);
+	if (inventoryGridOfThree != null) inventoryGridOfThree.SetActive(false);
+	if (inventoryGridOfThree != null) inventoryGridOfThree.SetActive(true);
+	gridType = GridType.smallGrid;
+	DisplayEssentials();
+	activeSelectionMode = SelectionMode.Buy;
+	SwitchCategoryEssentials();
+	if (categoryItemList == null) categoryItemList = new List<ItemInstance>();
+	categoryItemList.Clear();
+	if (duplicateShopList != null) categoryItemList.AddRange(duplicateShopList);
+	categoryItemList.Sort();
+	currentlyUsedList = categoryItemList;
+	RefreshInventory();
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(firstSelectedSmallGrid);
+	if (coinsPanel != null) coinsPanel.SetActive(true);
 	}
 
 	private void EnableGrid(GridType newGridType)
