@@ -33,124 +33,164 @@ public class MoveAndMeleeAttack : AIState
 
 	public override void AIUpdate(float delta)
 	{
-		if (attackFinished)
-				{
-					return;
-				}
-				if (AttackIfInRange())
-				{
-					Perform();
-				}
-				else
-				{
-					var agent = Agent();
-					if (agent != null && PlayerMove.instance != null)
-					{
-						agent.Follow(PlayerMove.instance.transform, stoppingDistance > 0f ? stoppingDistance : 2f, false);
-					}
-				}
+		// Оригинал (batch110): output=GetFirstInput каждый кадр; IsIdle -> EvaluateTransitions -> !AttackIfInRange -> Follow снова.
+		output = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
+		var agent = Agent();
+		if (agent == null || !agent.IsIdle())
+		{
+			return;
+		}
+		if (EvaluateTransitions())
+		{
+			return;
+		}
+		if (AttackIfInRange())
+		{
+			return;
+		}
+		if (output.target != null)
+		{
+			agent.Follow(output.target.transform, stoppingDistance * 0.6f, true);
+		}
 	}
 
 	private bool AttackIfInRange()
 	{
+		// Оригинал (batch110): dist=|toTarget|-радиусы сторон < stoppingDistance и угол < attackAngle и !IsBlockedByDoor -> лог " attacks!" + Perform + true.
+		if (output.target == null)
+		{
+			return false;
+		}
 		var agent = Agent();
-				if (agent == null || PlayerMove.instance == null)
-				{
-					return false;
-				}
-				Vector3 self = agent.transform.position;
-				Vector3 targetPos = PlayerMove.instance.transform.position;
-				float dist = Vector3.Distance(self, targetPos);
-				float stop = stoppingDistance > 0f ? stoppingDistance : 2.5f;
-				if (dist > stop)
-				{
-					return false;
-				}
-				if (attackAngle > 0f && attackAngle < 180f)
-				{
-					Vector3 toTarget = targetPos - self;
-					toTarget.y = 0f;
-					if (toTarget.sqrMagnitude > 0.01f)
-					{
-						float angle = Vector3.Angle(agent.transform.forward, toTarget.normalized);
-						if (angle > attackAngle)
-						{
-							agent.Look(targetPos);
-							return false;
-						}
-					}
-				}
-				return true;
+		if (agent == null)
+		{
+			return false;
+		}
+		Vector3 toTarget = output.target.transform.position - agent.transform.position;
+		float dist = toTarget.magnitude - agent.Radius();
+		var targetAgent = output.target.GetComponent<Agent>();
+		if (targetAgent != null)
+		{
+			dist -= targetAgent.Radius();
+		}
+		float angle = Vector3.Angle(agent.transform.forward, toTarget);
+		if (stoppingDistance <= dist)
+		{
+			return false;
+		}
+		if (attackAngle <= angle)
+		{
+			return false;
+		}
+		if (agent.IsBlockedByDoor())
+		{
+			return false;
+		}
+		UnityEngine.Debug.Log(agent.gameObject.name + " attacks!");
+		Perform();
+		return true;
 	}
 
 	public override void Enter()
 	{
-		attackFinished = false;
-				if (attackImmediatelyIfAble && AttackIfInRange())
-				{
-					Perform();
-				}
+		// Оригинал (batch110): output=GetFirstInput("input") -> Follow(target, stoppingDistance*0.6, true); onBecomesIdle+=Perform; ReadyMeleeAttack; лог; idle->AttackIfInRange.
+		output = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
+		var agent = Agent();
+		if (agent != null && output.target != null)
+		{
+			agent.Follow(output.target.transform, stoppingDistance * 0.6f, true);
+		}
+		if (agent != null)
+		{
+			agent.onBecomesIdle += Perform;
+			agent.ReadyMeleeAttack();
+			UnityEngine.Debug.Log(agent.gameObject.name + " entered Move And Attack");
+			if (attackImmediatelyIfAble && agent.IsIdle())
+			{
+				UnityEngine.Debug.Log(agent.gameObject.name + " idle, tries to immediately attack");
+				AttackIfInRange();
+			}
+		}
 	}
 
 	private void Perform()
 	{
+		// Оригинал (batch110): Stop; target=GetFirstInput; attackFinished=false; взвешенный выбор (attackOne/Two/Strong/Taunt с consecutive-множителем текущего типа; taunt=0 при noConsecutiveTaunts после Taunt); alwaysOneTwo: AttackOne->AttackOneTwo; MeleeAttack; лог "{0} attacks {1} with {2}".
 		var agent = Agent();
-				if (agent == null)
+		if (agent == null)
+		{
+			return;
+		}
+		agent.Stop();
+		var data = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
+		attackFinished = false;
+		float w1 = attackOne;
+		if (lastAttackType == Agent.MeleeAttackType.AttackOne)
+		{
+			w1 *= consecutiveAttackWeightMultiplier;
+		}
+		float w2 = attackTwo;
+		if (lastAttackType == Agent.MeleeAttackType.AttackTwo)
+		{
+			w2 *= consecutiveAttackWeightMultiplier;
+		}
+		float w3 = attackStrong;
+		if (lastAttackType == Agent.MeleeAttackType.StrongAttack)
+		{
+			w3 *= consecutiveAttackWeightMultiplier;
+		}
+		float w4 = taunt;
+		if (noConsecutiveTaunts && lastAttackType == Agent.MeleeAttackType.Taunt)
+		{
+			w4 = 0f;
+		}
+		var types = new Agent.MeleeAttackType[] { Agent.MeleeAttackType.AttackOne, Agent.MeleeAttackType.AttackTwo, Agent.MeleeAttackType.StrongAttack, Agent.MeleeAttackType.Taunt };
+		float[] weights = new float[] { w1, w2, w3, w4 };
+		float total = w1 + w2 + w3 + w4;
+		Agent.MeleeAttackType chosen = types[0];
+		if (total > 0f)
+		{
+			float roll = UnityEngine.Random.value * total;
+			float acc = 0f;
+			for (int i = 0; i < weights.Length; i++)
+			{
+				acc += weights[i];
+				if (roll <= acc)
 				{
-					return;
+					chosen = types[i];
+					break;
 				}
-				GameObject target = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-				if (target == null)
-				{
-					return;
-				}
-				global::Agent.MeleeAttackType chosen;
-				if (alwaysOneTwo)
-				{
-					chosen = lastAttackType == global::Agent.MeleeAttackType.AttackOne ? global::Agent.MeleeAttackType.AttackTwo : global::Agent.MeleeAttackType.AttackOne;
-				}
-				else
-				{
-					float wOne = Mathf.Max(0f, attackOne);
-					float wTwo = Mathf.Max(0f, attackTwo);
-					float wStrong = Mathf.Max(0f, attackStrong);
-					float wTaunt = Mathf.Max(0f, taunt);
-					if (noConsecutiveTaunts && lastAttackType == global::Agent.MeleeAttackType.Taunt)
-					{
-						wTaunt = 0f;
-					}
-					else if (lastAttackType == global::Agent.MeleeAttackType.Taunt)
-					{
-						wTaunt *= consecutiveAttackWeightMultiplier > 0f ? consecutiveAttackWeightMultiplier : 0.5f;
-					}
-					float total = wOne + wTwo + wStrong + wTaunt;
-					if (total <= 0f)
-					{
-						chosen = global::Agent.MeleeAttackType.AttackOne;
-					}
-					else
-					{
-						float roll = Random.value * total;
-						if (roll < wOne) chosen = global::Agent.MeleeAttackType.AttackOne;
-						else if (roll < wOne + wTwo) chosen = global::Agent.MeleeAttackType.AttackTwo;
-						else if (roll < wOne + wTwo + wStrong) chosen = global::Agent.MeleeAttackType.StrongAttack;
-						else chosen = global::Agent.MeleeAttackType.Taunt;
-					}
-				}
-				lastAttackType = chosen;
-				agent.MeleeAttack(target, chosen);
-				UnityEngine.Debug.Log($"[MeleeAttack] performed {chosen}");
-				attackFinished = true;
-				AfterAttack();
+			}
+		}
+		lastAttackType = chosen;
+		Agent.MeleeAttackType finalType = chosen;
+		if (alwaysOneTwo && chosen == Agent.MeleeAttackType.AttackOne)
+		{
+			finalType = Agent.MeleeAttackType.AttackOneTwo;
+		}
+		agent.MeleeAttack(data.target, finalType);
+		UnityEngine.Debug.Log(string.Format("{0} attacks {1} with {2}", agent.gameObject.name, data.target, finalType));
 	}
 
 	public override void Exit()
 	{
-		attackFinished = false;
+		// Оригинал (batch110): Agent().StopFollowing(); onBecomesIdle -= Perform.
+		var agent = Agent();
+		if (agent != null)
+		{
+			agent.StopFollowing();
+			agent.onBecomesIdle -= Perform;
+		}
 	}
 
 	private void AfterAttack()
 	{
-		Resume();
+		// Оригинал (batch110): attackFinished=true; если Agent().IsIdle() -> Resume().
+		attackFinished = true;
+		var agent = Agent();
+		if (agent != null && agent.IsIdle())
+		{
+			Resume();
+		}
 	}
 }

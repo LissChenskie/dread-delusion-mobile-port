@@ -7,28 +7,56 @@ public abstract class OneTimeAction : AIState
 
 	public override void AIUpdate(float delta)
 	{
-		Continue();
+		// Оригинал (batch110): !isDone && IsIdle && !EvaluateTransitions && !onlyOnce -> Perform().
+		if (isDone)
+		{
+			return;
+		}
+		var agent = Agent();
+		if (agent == null || !agent.IsIdle())
+		{
+			return;
+		}
+		if (EvaluateTransitions())
+		{
+			return;
+		}
+		if (onlyOnce)
+		{
+			return;
+		}
+		isDone = false;
+		Perform();
 	}
 
 	public override void Enter()
 	{
-		if (onlyOnce && isDone)
-				{
-					return;
-				}
-				Perform();
-				isDone = true;
+		// Оригинал (batch110): isDone=false; Perform(); onBecomesIdle += Continue.
+		isDone = false;
+		Perform();
+		var agent = Agent();
+		if (agent != null)
+		{
+			agent.onBecomesIdle += Continue;
+		}
 	}
 
 	protected abstract void Perform();
 
 	public override void Exit()
 	{
-		
+		// Оригинал (batch110): onBecomesIdle -= Continue.
+		var agent = Agent();
+		if (agent != null)
+		{
+			agent.onBecomesIdle -= Continue;
+		}
 	}
 
 	private void Continue()
 	{
+		// Оригинал (batch110): isDone=true; Resume().
+		isDone = true;
 		Resume();
 	}
 }

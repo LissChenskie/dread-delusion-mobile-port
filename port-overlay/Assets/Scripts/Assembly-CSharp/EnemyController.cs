@@ -1102,7 +1102,12 @@ public class EnemyController : Agent
 
 	public float CurrentSpeed()
 	{
-		return 0f;
+		// Оригинал (batch110): traversingDoor ? agent.speed : agent.desiredVelocity.magnitude.
+		if (agent == null)
+		{
+			return 0f;
+		}
+		return traversingDoor ? agent.speed : agent.desiredVelocity.magnitude;
 	}
 
 	public override bool IsBlockedByDoor()
@@ -1219,6 +1224,16 @@ public class EnemyController : Agent
 
 	private void SetDestination(Vector3 pos)
 	{
+		// Оригинал (batch110): isOnNavMesh -> CalculatePath(pos, currentPath); needsPathAssignment = true.
+		if (agent != null && agent.isOnNavMesh)
+		{
+			if (currentPath == null)
+			{
+				currentPath = new UnityEngine.AI.NavMeshPath();
+			}
+			agent.CalculatePath(pos, currentPath);
+		}
+		needsPathAssignment = true;
 	}
 
 	private void HandleCalculatedPath()
@@ -1282,12 +1297,22 @@ public class EnemyController : Agent
 
 	public float CalculateNearDistance()
 	{
-		return 0f;
+		// Оригинал (batch110): sphereCollider.radius * 0.25.
+		if (myDetector == null || myDetector.sphereCollider == null)
+		{
+			return 0f;
+		}
+		return myDetector.sphereCollider.radius * 0.25f;
 	}
 
 	public float CalculateFarDistance()
 	{
-		return 0f;
+		// Оригинал (batch110): sphereCollider.radius * 0.5.
+		if (myDetector == null || myDetector.sphereCollider == null)
+		{
+			return 0f;
+		}
+		return myDetector.sphereCollider.radius * 0.5f;
 	}
 
 	private void FaceTarget(Transform targetPos)
@@ -1358,6 +1383,23 @@ public class EnemyController : Agent
 
 	public bool CombatantIsRunning()
 	{
+		// Оригинал (batch110): та же логика, что isRunning в EnemySpeedCalculation, без побочных эффектов.
+		if (movementSlowed || walking)
+		{
+			return false;
+		}
+		if (combatMode == CombatModes.FollowingFriend)
+		{
+			return followTarget != null && !IsNearToTarget(followTarget.gameObject);
+		}
+		if (combatMode == CombatModes.InCombat)
+		{
+			if (followTarget != null && IsNearToTarget(followTarget.gameObject))
+			{
+				return false;
+			}
+			return combat != null && !combat.isBlocking;
+		}
 		return false;
 	}
 
@@ -1468,10 +1510,22 @@ public class EnemyController : Agent
 
 	public void Respawn()
 	{
+		// Оригинал (batch110): EnemyAssignments(); agent.Warp(enemyStartPos); CombatMode(Patrolling).
+		EnemyAssignments();
+		if (agent != null)
+		{
+			agent.Warp(enemyStartPos);
+		}
+		CombatMode(CombatModes.Patrolling);
 	}
 
 	public void OnDeath(bool killedByPlayer)
 	{
+		// Оригинал (batch110): mySpawner?.EnemyKilled(killedByPlayer).
+		if (mySpawner != null)
+		{
+			mySpawner.EnemyKilled(killedByPlayer);
+		}
 	}
 
 	public override void SetGraph(AINodeGraph graph)
@@ -1668,6 +1722,12 @@ public class EnemyController : Agent
 
 	public void PlayerUse()
 	{
+		// Оригинал (batch110): GetComponentInChildren<NPCBase>()?.PlayerUse().
+		var npc = GetComponentInChildren<NPCBase>();
+		if (npc != null)
+		{
+			npc.PlayerUse();
+		}
 	}
 
 	public override void Follow(Transform target, float stoppingDistance = 0f, bool setAsEnemy = false)

@@ -5,16 +5,25 @@ public class CastSpell : OneTimeAction
 
 	protected override void Perform()
 	{
-		var controller = Agent() as EnemyController;
-				var combat = controller != null ? controller.GetComponent<EnemyCombat>() : null;
-				if (combat != null)
-				{
-					combat.TriggerSpellCast();
-					UnityEngine.Debug.Log($"[CastSpell] casting spell type={spellType}");
-				}
-				else
-				{
-					UnityEngine.Debug.LogWarning("[CastSpell] Perform: no EnemyCombat on agent (graph dormant)");
-				}
+		// Оригинал (batch110): Stop; data=GetFirstInput; switch spellType: Missile->RangedAttack, Heal->UseHeal, Buff->UseBuff.
+		var agent = Agent();
+		if (agent == null)
+		{
+			return;
+		}
+		agent.Stop();
+		var data = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
+		switch (spellType)
+		{
+			case EnemyCombat.SpellType.Heal:
+				agent.UseHeal(data.target);
+				break;
+			case EnemyCombat.SpellType.Buff:
+				agent.UseBuff(data.target);
+				break;
+			default:
+				agent.RangedAttack(data.target);
+				break;
+		}
 	}
 }

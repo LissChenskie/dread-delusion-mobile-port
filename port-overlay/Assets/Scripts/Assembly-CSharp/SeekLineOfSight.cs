@@ -17,55 +17,60 @@ public class SeekLineOfSight : AIState
 
 	public override void AIUpdate(float delta)
 	{
+		// Оригинал (batch110): EvaluateTransitions -> ArrivedOrStopped -> FindNextPoint().
+		if (EvaluateTransitions())
+		{
+			return;
+		}
 		var agent = Agent();
-				if (agent == null)
-				{
-					return;
-				}
-				GameObject target = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-				Transform targetTransform = target != null ? target.transform : null;
-				if (target != null && agent.CheckLineOfSight(target))
-				{
-					arrived = true;
-					Resume();
-					return;
-				}
-				if (agent.ArrivedOrStopped())
-				{
-					FindNextPoint();
-				}
+		if (agent != null && agent.ArrivedOrStopped())
+		{
+			FindNextPoint();
+		}
 	}
 
 	private void FindNextPoint()
 	{
+		// Оригинал (batch110): method Random — точка в searchRadius вокруг направления на цель со случайным отклонением; Approach — прямо к цели на searchRadius; Go(dest, 0.5).
 		var agent = Agent();
-				if (agent == null)
-				{
-					return;
-				}
-				float r = searchRadius > 0f ? searchRadius : 8f;
-				Vector3 origin = agent.transform.position;
-				Vector3 point;
-				if (method == Method.Approach && PlayerMove.instance != null)
-				{
-					Vector3 toPlayer = PlayerMove.instance.transform.position - origin;
-					toPlayer.y = 0f;
-					float bias = perpendicularBias;
-					float ang = Random.Range(-1f, 1f) * bias;
-					Vector3 dir = Quaternion.Euler(0f, ang, 0f) * toPlayer.normalized;
-					point = origin + dir * (r * Random.Range(0.4f, 1f));
-				}
-				else
-				{
-					point = origin + new Vector3(Random.Range(-r, r), 0f, Random.Range(-r, r));
-				}
-				agent.Go(point, 0.5f);
+		if (agent == null || output.target == null)
+		{
+			return;
+		}
+		Vector3 dest;
+		if (method == Method.Random)
+		{
+			Vector3 toTarget = (output.target.transform.position - agent.transform.position).normalized;
+			Vector3 rand = UnityEngine.Random.insideUnitSphere;
+			float upScale = (1f - perpendicularBias) * rand.z;
+			Quaternion q = Quaternion.LookRotation(toTarget, Vector3.up * upScale) * Quaternion.Euler(rand * perpendicularBias * 360f);
+			dest = agent.transform.position + q * Vector3.forward * searchRadius;
+		}
+		else if (method == Method.Approach)
+		{
+			Vector3 toTarget = output.target.transform.position - agent.transform.position;
+			if (toTarget.sqrMagnitude > searchRadius * searchRadius)
+			{
+				toTarget = toTarget.normalized;
+			}
+			dest = agent.transform.position + toTarget * searchRadius;
+		}
+		else
+		{
+			dest = Vector3.zero;
+		}
+		agent.Go(dest, 0.5f);
 	}
 
 	public override void Enter()
 	{
-		arrived = false;
-				FindNextPoint();
+		// Оригинал (batch110): output=GetFirstInput("input"); если CheckLineOfSight(target) — EvaluateTransitions().
+		output = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
+		var agent = Agent();
+		if (agent != null && agent.CheckLineOfSight(output.target))
+		{
+			EvaluateTransitions();
+		}
 	}
 
 	public override void Exit()

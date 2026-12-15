@@ -20,49 +20,61 @@ public class Wander : AIState
 
 	public override void Enter()
 	{
+		// Оригинал (batch110): home = Agent.transform.position; timer = 0; Agent().Stop().
 		var agent = Agent();
-				if (agent != null)
-				{
-					home = agent.transform.position;
-				}
-				timer = 0f;
-				idleTimer = 0f;
-				PickWanderPoint();
+		if (agent != null)
+		{
+			home = agent.transform.position;
+		}
+		timer = 0f;
+		if (agent != null)
+		{
+			agent.Stop();
+		}
 	}
 
 	public override void AIUpdate(float delta)
 	{
+		// Оригинал (batch110): EvaluateTransitions -> idleTimer-=delta; arrived/timer условия -> новая точка (insideUnitCircle * radius), timer=Random(minWait,maxWait), idleTimer=maxIdleTime, Go(dest, 0).
+		if (EvaluateTransitions())
+		{
+			return;
+		}
+		idleTimer -= delta;
 		var agent = Agent();
-				if (agent == null)
-				{
-					return;
-				}
-				if (idleTimer > 0f)
-				{
-					idleTimer -= delta;
-					timer += delta;
-					if (idleTimer <= 0f)
-					{
-						PickWanderPoint();
-					}
-					return;
-				}
-				if (agent.ArrivedOrStopped())
-				{
-					float minW = minWait > 0f ? minWait : 1f;
-					float maxW = maxWait > minW ? maxWait : minW + 2f;
-					idleTimer = Random.Range(minW, maxW);
-					if (maxIdleTime > 0f)
-					{
-						idleTimer = Mathf.Min(idleTimer, maxIdleTime);
-					}
-					timer = 0f;
-				}
+		if (agent == null)
+		{
+			return;
+		}
+		bool arrived = agent.ArrivedOrStopped();
+		if (arrived && timer > 0f && idleTimer > 0f)
+		{
+			timer -= delta;
+			return;
+		}
+		if (!arrived && idleTimer > 0f)
+		{
+			return;
+		}
+		if (changeHome)
+		{
+			home = agent.transform.position;
+		}
+		timer = UnityEngine.Random.Range(minWait, maxWait);
+		idleTimer = maxIdleTime;
+		Vector2 circle = UnityEngine.Random.insideUnitCircle;
+		Vector3 dest = new Vector3(home.x + circle.x * radius, home.y, home.z + circle.y * radius);
+		agent.Go(dest, 0f);
 	}
 
 	public override void Exit()
 	{
-		idleTimer = 0f;
+		// Оригинал (batch110): Agent().Stop().
+		var agent = Agent();
+		if (agent != null)
+		{
+			agent.Stop();
+		}
 	}
 	private void PickWanderPoint()
 	{
