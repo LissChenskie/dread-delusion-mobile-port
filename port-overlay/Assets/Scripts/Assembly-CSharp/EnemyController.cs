@@ -627,7 +627,8 @@ public class EnemyController : Agent
 				if (Time.time - lastHitTime > 1.2f)
 				{
 					lastHitTime = Time.time;
-					UnityEngine.Debug.Log($"[EnemyAI] '{name}' melee hit on player (damage port pending)");
+					UnityEngine.Debug.Log($"[EnemyAI] '{name}' melee hit on player");
+					PortBootstrap.DamagePlayer(8f);
 					if (pm.controller != null)
 					{
 						Vector3 away = pm.transform.position - transform.position;

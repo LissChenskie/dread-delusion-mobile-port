@@ -47,6 +47,33 @@ public class PortBootstrap : MonoBehaviour
 	private static int playerCamRenders;
 	private float lastCamCensus;
 
+	// Batch34: минимальное HP игрока (полноценный CharacterStats — отдельный этап).
+	public static float PlayerHP = 100f;
+	private static readonly Vector3 SpawnPos = new Vector3(262.3f, -59.8f, -956.7f);
+
+	public static void DamagePlayer(float dmg)
+	{
+		PlayerHP -= dmg;
+		Debug.Log($"[PortBoot] player damaged {dmg:F0} hp={PlayerHP:F0}");
+		if (PlayerHP <= 0f)
+		{
+			PlayerHP = 100f;
+			var pm = PlayerMove.instance;
+			if (pm != null && pm.controller != null)
+			{
+				Vector3 respawn = SpawnPos;
+				if (PlayerPrefs.HasKey("PortPlayerPosX"))
+				{
+					respawn = new Vector3(PlayerPrefs.GetFloat("PortPlayerPosX"), PlayerPrefs.GetFloat("PortPlayerPosY"), PlayerPrefs.GetFloat("PortPlayerPosZ"));
+				}
+				pm.controller.enabled = false;
+				pm.transform.position = respawn;
+				pm.controller.enabled = true;
+				Debug.Log($"[PortBoot] player DIED -> respawn at {respawn}");
+			}
+		}
+	}
+
 	// Batch23: FP-риг оружия + interact + автосейв.
 	private float punchStart = -10f;
 	private float lastAttackTap = -10f;
