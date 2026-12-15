@@ -327,7 +327,6 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 		try
 		{
 			if (onRespawn != null) onRespawn.Invoke();
-			else if (this.onRespawn != null) this.onRespawn.Invoke();
 		}
 		catch (Exception ex)
 		{

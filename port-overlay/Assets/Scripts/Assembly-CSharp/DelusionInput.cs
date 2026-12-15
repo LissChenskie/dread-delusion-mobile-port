@@ -1290,7 +1290,7 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 
 	public void OnSprint(InputAction.CallbackContext context)
 	{
-		sprintHeld = context.performed || context.IsPressed();
+		sprintHeld = context.performed || context.ReadValueAsButton();
 		if (context.performed) InvokeAction(m_Sprint, "Sprint");
 	}
 
@@ -1317,7 +1317,7 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 
 	public void OnAttack(InputAction.CallbackContext context)
 	{
-		_isPressingAttack = context.IsPressed() ? 1f : 0f;
+		_isPressingAttack = context.ReadValueAsButton() ? 1f : 0f;
 		if (context.performed)
 		{
 			InvokeAction(m_Attack, "Attack");
@@ -1336,7 +1336,7 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 
 	public void OnSpell(InputAction.CallbackContext context)
 	{
-		_isPressingSpell = context.IsPressed() ? 1f : 0f;
+		_isPressingSpell = context.ReadValueAsButton() ? 1f : 0f;
 		if (context.performed) InvokeAction(m_Spell, "Spell");
 		if (context.canceled) InvokeAction(m_SpellCancelled, "SpellCancelled");
 	}
@@ -1353,7 +1353,7 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 
 	public void OnBlock(InputAction.CallbackContext context)
 	{
-		_isPressingBlock = context.IsPressed() ? 1f : 0f;
+		_isPressingBlock = context.ReadValueAsButton() ? 1f : 0f;
 		if (context.performed) InvokeAction(m_Block, "Block");
 		if (context.canceled) InvokeAction(m_BlockCancelled, "BlockCancelled");
 	}
@@ -1640,7 +1640,7 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 			foreach (var entry in wrapper.bindingList)
 			{
 				Guid id;
-				if (entry != null && Guid.TryParse(entry.id, out id) && !string.IsNullOrEmpty(entry.path))
+				if (Guid.TryParse(entry.id, out id) && !string.IsNullOrEmpty(entry.path))
 				{
 					overrides[id] = entry.path;
 				}

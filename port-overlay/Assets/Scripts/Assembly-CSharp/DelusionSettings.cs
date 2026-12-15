@@ -182,7 +182,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 		ApplyVoiceoverVolume();
 		ApplyFOV();
 		ApplyVsynch();
-		Debug.Log($"[DelusionSettings] Init (port): lang={settings.currentLanguage} fx={settings.effectsVolume:F2} music={settings.musicVolume:F2} voice={settings.voiceoverVolume:F2} bright={settings.brightness:F2} fov={settings.defaultFieldOfView:F0}");
+		UnityEngine.Debug.Log($"[DelusionSettings] Init (port): lang={settings.currentLanguage} fx={settings.effectsVolume:F2} music={settings.musicVolume:F2} voice={settings.voiceoverVolume:F2} bright={settings.brightness:F2} fov={settings.defaultFieldOfView:F0}");
 	}
 
 	private void TryGetEffectsSettings()
@@ -216,7 +216,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 		}
 		catch (Exception ex)
 		{
-			Debug.LogWarning($"[DelusionSettings] OnSettingsChanged failed: {ex.Message}");
+			UnityEngine.Debug.LogWarning($"[DelusionSettings] OnSettingsChanged failed: {ex.Message}");
 		}
 	}
 
@@ -305,7 +305,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 		}
 		catch (Exception ex)
 		{
-			Debug.LogWarning($"[DelusionSettings] LoadSettings (port) failed, using defaults: {ex.Message}");
+			UnityEngine.Debug.LogWarning($"[DelusionSettings] LoadSettings (port) failed, using defaults: {ex.Message}");
 			DefaultSettings();
 		}
 	}
@@ -366,13 +366,13 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 			? SystemLanguageToDelusionLanguage()
 			: (DelusionLanguage)Mathf.Clamp(langIndex, 0, ReturnLanguagesAmt() - 1);
 		UpdateLanguageLabel(langIndex);
-		Debug.Log($"[DelusionSettings] language index={langIndex} -> {settings.currentLanguage} (localization switch pending, EN texts in port)");
+		UnityEngine.Debug.Log($"[DelusionSettings] language index={langIndex} -> {settings.currentLanguage} (localization switch pending, EN texts in port)");
 	}
 
 	private void UpdateLanguageLabel(int langIndex)
 	{
 		// LocalisedMenuText тянет текст по ключу из DelusionTextFiles — пока только лог выбора.
-		Debug.Log($"[DelusionSettings] UpdateLanguageLabel index={langIndex}");
+		UnityEngine.Debug.Log($"[DelusionSettings] UpdateLanguageLabel index={langIndex}");
 	}
 
 	private DelusionLanguage SystemLanguageToDelusionLanguage()
@@ -398,7 +398,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	public void FillResolutionPanel()
 	{
 		// Android: фиксированное разрешение устройства — панель разрешений пуста.
-		Debug.Log("[DelusionSettings] FillResolutionPanel (port): skipped on Android");
+		UnityEngine.Debug.Log("[DelusionSettings] FillResolutionPanel (port): skipped on Android");
 	}
 
 	private bool CheckResolutionIsValid()
@@ -430,7 +430,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	public void SetResolution(Resolution newRes)
 	{
 		newResolution = newRes;
-		Debug.Log("[DelusionSettings] SetResolution (port): skipped on Android");
+		UnityEngine.Debug.Log("[DelusionSettings] SetResolution (port): skipped on Android");
 	}
 
 	private void SetResolutionInstant(Resolution newRes)
@@ -445,17 +445,17 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void TimerFinished()
 	{
-		Debug.Log("[DelusionSettings] TimerFinished (port): resolution revert timer pending");
+		UnityEngine.Debug.Log("[DelusionSettings] TimerFinished (port): resolution revert timer pending");
 	}
 
 	public void RevertResolution()
 	{
-		Debug.Log("[DelusionSettings] RevertResolution (port): skipped on Android");
+		UnityEngine.Debug.Log("[DelusionSettings] RevertResolution (port): skipped on Android");
 	}
 
 	public void KeepResolution()
 	{
-		Debug.Log("[DelusionSettings] KeepResolution (port): skipped on Android");
+		UnityEngine.Debug.Log("[DelusionSettings] KeepResolution (port): skipped on Android");
 	}
 
 	public void ToggleFullscreen()
@@ -499,7 +499,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	{
 		// Инверсия Y применяется в PlayerLook при порте инпута (поле invertY читает DelusionInput-мост).
 		var look = FindObjectOfType<PlayerLook>();
-		Debug.Log($"[DelusionSettings] ApplyInvertY={(settings != null && settings.invertY)} lookFound={look != null}");
+		UnityEngine.Debug.Log($"[DelusionSettings] ApplyInvertY={(settings != null && settings.invertY)} lookFound={look != null}");
 	}
 
 	public void SetBrightness()
@@ -541,7 +541,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	public void ApplyMouseSensitivity()
 	{
 		// PlayerLook (batch23) использует сериализованную скорость тача; множитель применит мост инпута.
-		Debug.Log($"[DelusionSettings] lookSensitivity={settings?.lookSensitivity ?? 1f}");
+		UnityEngine.Debug.Log($"[DelusionSettings] lookSensitivity={settings?.lookSensitivity ?? 1f}");
 	}
 
 	public void SetCameraMotion()
@@ -664,7 +664,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	private void ApplyWobblyGraphics()
 	{
 		// PSX-шейдеры порта (batch17-21) wobble/snap отключены по запросу владельца; настройка сохраняется.
-		Debug.Log($"[DelusionSettings] wobblyGraphics={settings != null && settings.wobblyGraphics} (kept off in PortPSX)");
+		UnityEngine.Debug.Log($"[DelusionSettings] wobblyGraphics={settings != null && settings.wobblyGraphics} (kept off in PortPSX)");
 	}
 
 	public void SetWobblyTextures()
@@ -677,7 +677,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void ApplyWobblyTextures()
 	{
-		Debug.Log($"[DelusionSettings] wobblyTextures={settings != null && settings.wobblyTextures} (kept off in PortPSX)");
+		UnityEngine.Debug.Log($"[DelusionSettings] wobblyTextures={settings != null && settings.wobblyTextures} (kept off in PortPSX)");
 	}
 
 	public void SetRetroResolution()
@@ -691,13 +691,13 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	private void ApplyRetroResolution()
 	{
 		// Ретро-разрешение рендера — через URP renderScale (AndroidBuild ставит 0.45); настройка сохраняется.
-		Debug.Log($"[DelusionSettings] retroResolution={settings != null && settings.retroResolution}");
+		UnityEngine.Debug.Log($"[DelusionSettings] retroResolution={settings != null && settings.retroResolution}");
 	}
 
 	public void DrunkFilters(int amount)
 	{
 		// Фильтры опьянения (LensDistortion/ColorAdjustments) — отдельный этап эффектов.
-		Debug.Log($"[DelusionSettings] DrunkFilters amount={amount} (pending)");
+		UnityEngine.Debug.Log($"[DelusionSettings] DrunkFilters amount={amount} (pending)");
 	}
 
 	public void ColorFilter_Enable(UnityEngine.Rendering.PostProcessing.ColorParameter newColor)

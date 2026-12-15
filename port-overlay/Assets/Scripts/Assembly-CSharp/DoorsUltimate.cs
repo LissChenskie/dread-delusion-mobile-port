@@ -364,18 +364,18 @@ public class DoorsUltimate : MonoBehaviour, ISaveable
 		TryUseDoor();
 	}
 
-	private void TryUnlockByUse()
+	private bool TryUnlockByUse()
 	{
 		CheckTriggers();
 		if (TryUseItem())
 		{
 			UnlockDoor(true, false);
-			return;
+			return true;
 		}
 		if (factIsSet)
 		{
 			UnlockDoor(true, false);
-			return;
+			return true;
 		}
 		if (unlockableByLore && loreTriggers != null && loreTriggers.Length > 0 && !loreComplete)
 		{
@@ -385,18 +385,19 @@ public class DoorsUltimate : MonoBehaviour, ISaveable
 			if (actions != null && actions.StartLore(cost, loreTriggers[0]))
 			{
 				UnityEngine.Debug.Log($"[DoorsUltimate] lore challenge started cost={cost} on '{name}'");
-				return;
+				return true;
 			}
 		}
 		if (unlockableByPick)
 		{
 			StartLockpick();
-			return;
+			return true;
 		}
 		if (unlockableBySmash)
 		{
 			MightCheckFailedNote();
 		}
+		return false;
 	}
 
 	public void TrySmash(int str)

@@ -371,7 +371,7 @@ public class TriggerByFactOrTask : MonoBehaviour
 						}
 					}
 					break;
-				case Int:
+				case BoolOrTrigger.Int:
 					if (active)
 					{
 						foreach (var p in animator.parameters)

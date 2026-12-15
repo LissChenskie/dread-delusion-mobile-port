@@ -246,7 +246,7 @@ public class PlantPickup : UsableBase, ISaveable
 		{
 			var audio = DelusionAudio.Instance;
 			if (audio != null) audio.PlayAudio(itemPickupSound);
-			else UnityEngine.Debug.PlayClipAtPoint(itemPickupSound, transform.position);
+			else UnityEngine.AudioSource.PlayClipAtPoint(itemPickupSound, transform.position);
 		}
 		if (QuestObjectRef != null)
 		{

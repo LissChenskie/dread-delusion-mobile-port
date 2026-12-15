@@ -132,7 +132,7 @@ public class CameraShake : MonoBehaviour
 		{
 			m_shakeTimer -= Time.fixedDeltaTime;
 			float strength = m_shakeDuration > 0f ? m_shakeTimer / m_shakeDuration : 0f;
-			offset += Random.insideUnitSphere * shakeAmount * strength * GlobalFeedback();
+			offset += UnityEngine.Random.insideUnitSphere * shakeAmount * strength * GlobalFeedback();
 		}
 		camTransform.localPosition = originalPos + offset;
 	}

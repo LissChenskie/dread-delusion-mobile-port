@@ -121,7 +121,7 @@ public class ItemPickup : MonoBehaviour, ISaveable
 			}
 			else
 			{
-				UnityEngine.Debug.PlayClipAtPoint(itemPickupSound, transform.position);
+				UnityEngine.AudioSource.PlayClipAtPoint(itemPickupSound, transform.position);
 			}
 		}
 		TriggerQuest(false);

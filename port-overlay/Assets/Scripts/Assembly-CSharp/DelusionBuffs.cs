@@ -938,36 +938,36 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 		}
 		else if (id.Contains("rejuv"))
 		{
-			if (id.Contains("mana")) ManaRejuvination(itemID, isEquipped);
-			else HealthRejuvination(itemID, isEquipped);
+			if (id.Contains("mana")) ManaRejuvination(itemID, rarity, isEquipped);
+			else HealthRejuvination(itemID, rarity, isEquipped);
 		}
 		else if (id.Contains("wizard") && id.Contains("left"))
 		{
-			WizardLeft(itemID, isEquipped);
+			WizardLeft(itemID, rarity, isEquipped);
 		}
 		else if (id.Contains("wizard") && id.Contains("right"))
 		{
-			WizardRight(itemID, isEquipped);
+			WizardRight(itemID, rarity, isEquipped);
 		}
 		else if (id.Contains("lore") || id.Contains("specs") || id.Contains("glasses"))
 		{
-			LoreSpecs(itemID, isEquipped);
+			LoreSpecs(itemID, rarity, isEquipped);
 		}
 		else if (id.Contains("stamina") && id.Contains("charm"))
 		{
-			StaminaCharm(itemID, isEquipped);
+			StaminaCharm(itemID, rarity, isEquipped);
 		}
 		else if (id.Contains("truth"))
 		{
-			TruthItem(itemID, isEquipped);
+			TruthItem(itemID, rarity, isEquipped);
 		}
 		else if (id.Contains("teleport"))
 		{
-			SpellTeleport(itemID, isEquipped);
+			SpellTeleport(itemID, rarity, isEquipped);
 		}
 		else
 		{
-			SimpleItemBuff(itemID, isEquipped);
+			SimpleItemBuff(itemID, rarity, isEquipped);
 		}
 	}
 

@@ -1099,9 +1099,9 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		{
 			playerAnims.ChangeSpellSprite(spell.itemInstanceID);
 		}
-		if (spellSprite != null && spell != null)
+		if (playerAnims != null && playerAnims.spellSprite != null && spell != null)
 		{
-			spellSprite.sprite = spell.ReturnItemSprite();
+			playerAnims.spellSprite.sprite = spell.ReturnItemSprite();
 		}
 	}
 }
