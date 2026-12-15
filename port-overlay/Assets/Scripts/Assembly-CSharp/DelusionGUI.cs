@@ -325,19 +325,19 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 			{
 				var actions = DelusionPlayerActions.Instance;
 				int map = actions != null && actions.CheckAirshipActive() ? 2 : 0;
-				input.SwitchActionMap((ActionMapState)map);
+				input.SwitchActionMap((DelusionInput.ActionMapState)map);
 			}
-			var panels = DelusionCharPanels.Instance;
+			var input0 = DelusionInput.Instance;
 			cursorEnabled = panels != null && panels.playerHousePanel != null && panels.playerHousePanel.gameObject.activeInHierarchy;
 		}
 		else if (gamePanelState == GamePanelState.activeSpeech)
 		{
-			if (input != null) input.SwitchActionMap(ActionMapState.UI);
+			if (input != null) input.SwitchActionMap(DelusionInput.ActionMapState.UI);
 			cursorEnabled = false;
 		}
 		else
 		{
-			if (input != null) input.SwitchActionMap(ActionMapState.UI);
+			if (input != null) input.SwitchActionMap(DelusionInput.ActionMapState.UI);
 			cursorEnabled = true;
 		}
 	}
@@ -460,7 +460,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeShop;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var panels = DelusionCharPanels.Instance;
+	var input0 = DelusionInput.Instance;
 	if (panels != null) panels.ActivateShop(buyList, sellCats);
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
@@ -475,7 +475,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeCraft;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var panels = DelusionCharPanels.Instance;
+	var input0 = DelusionInput.Instance;
 	if (panels != null) panels.ActivateEquipCraft(true);
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
@@ -490,7 +490,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeCraft;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var panels = DelusionCharPanels.Instance;
+	var input0 = DelusionInput.Instance;
 	if (panels != null) panels.ActivateAlchemy(true);
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
@@ -505,7 +505,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	if (audio != null) audio.PlayAudio(audio.journalOpen);
 	gamePanelState = GamePanelState.activeCraft;
 	if (gamePanelCanvas != null) gamePanelCanvas.SetActive(true);
-	var panels = DelusionCharPanels.Instance;
+	var input0 = DelusionInput.Instance;
 	if (panels != null) panels.ActivateAirship();
 	if (hudToggle != null) hudToggle.SetActive(false);
 	UpdateMainGameState();
@@ -595,8 +595,8 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	private void Update()
 	{
     	// Оригинал (ISIL): курсор по isControllerOn/cursorEnabled; мобильный опрос ввода — порт ниже.
-    	var panels = DelusionCharPanels.Instance;
-    	if (panels != null && panels.isControllerOn)
+    	var input0 = DelusionInput.Instance;
+    	if (input0 != null && input0.IsControllerOn())
     {
     		Cursor.lockState = CursorLockMode.Locked;
     		Cursor.visible = false;

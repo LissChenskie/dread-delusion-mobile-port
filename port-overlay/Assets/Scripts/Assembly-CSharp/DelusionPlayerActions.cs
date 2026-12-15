@@ -2073,7 +2073,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	yield return new WaitForSeconds(0.8f);
 	if (itemInst == null || itemInst.item == null || !itemInst.item.itemID.Contains("summonSpider")) yield break;
 	var spell = DelusionPlayerSpell.Instance;
-	if (spell == null || !spell.SpellSummon(SummonType.Spider, true)) yield break;
+	if (spell == null || !spell.SpellSummon(DelusionPlayerSpell.SummonType.Spider, true)) yield break;
 	if (!isQuickSlot)
 	{
 		var inv = DelusionInventory.Instance;
@@ -2093,7 +2093,7 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 	yield return new WaitForSeconds(0.8f);
 	if (itemInst == null || itemInst.item == null || !itemInst.item.itemID.Contains("summonSpider")) yield break;
 	var spell = DelusionPlayerSpell.Instance;
-	if (spell == null || !spell.SpellSummon(SummonType.Spider, true)) yield break;
+	if (spell == null || !spell.SpellSummon(DelusionPlayerSpell.SummonType.Spider, true)) yield break;
 	var ds = DelusionStats.Instance;
 	if (ds != null)
 	{

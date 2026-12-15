@@ -468,7 +468,7 @@ public class DoorsDelusion : UsableBase, ISaveable
 	{
 		var dm = DelusionManager.Instance;
 		if (dm == null) return false;
-		var player = dm.GetPlayer();
+		var player = dm.GetPlayer(false);
 		if (player == null) return false;
 		return IsInFront(player.transform);
 	}
