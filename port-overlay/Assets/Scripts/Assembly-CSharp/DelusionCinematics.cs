@@ -444,7 +444,7 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 	m_videoInit = true;
 	videoPlayer.clip = UnityEngine.Screen.height >= 2160 ? introVideo4K : introVideo1080p;
 	var rt = new RenderTexture(UnityEngine.Screen.width, UnityEngine.Screen.height, 24);
-	rt.depthStencilFormat = UnityEngine.Rendering.GraphicsFormat.D24_UNorm_S8_UInt;
+	rt.depthStencilFormat = UnityEngine.GraphicsFormat.D24_UNorm_S8_UInt;
 	if (rt.IsCreated()) rt.Release();
 	rt.Create();
 	videoPlayer.targetTexture = rt;
