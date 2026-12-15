@@ -1405,6 +1405,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 			}
 			int itemIndex = currentTopRow + i;
 			ItemInstance item = invList != null && itemIndex >= 0 && itemIndex < count ? invList[itemIndex] : null;
+			slotGo.SetActive(item != null);
 			if (slotBase != null)
 			{
 				slotBase.itemInst = item;
