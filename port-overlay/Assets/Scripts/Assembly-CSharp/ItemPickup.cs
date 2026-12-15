@@ -252,22 +252,13 @@ public class ItemPickup : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		// Порт (batch42): picked = модель скрыта после подбора.
-		return itemModel != null && !itemModel.activeSelf;
+	if (respawn != null && respawn.CheckDefaultChanged()) return respawn;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is bool picked && picked)
-		{
-			if (itemModel != null)
-			{
-				itemModel.SetActive(false);
-			}
-			if (boxCollider != null)
-			{
-				boxCollider.enabled = false;
-			}
-		}
+	if (state is RespawnTimer restored) respawn = restored;
+	if (respawn != null && !respawn.IsActive()) NullifyItem();
 	}
 }

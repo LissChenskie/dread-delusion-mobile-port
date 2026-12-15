@@ -262,23 +262,15 @@ public class SmashableSpawner : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData != null && saveData.CheckDefaultChanged()) return saveData;
+	var mgr = DelusionManager.Instance;
+	if (mgr != null && mgr.debugMode) UnityEngine.Debug.Log("[Saving] " + gameObject.name + " has not had default data changed, so is not saving.");
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			if (restored.IsActive())
-			{
-				m_looted = true;
-				SetSmashablesOff();
-			}
-			else
-			{
-				ResetSmashables();
-			}
-		}
+	if (state is SaveData restored) saveData = restored;
+	if (saveData != null && saveData.IsActive()) NullifyItem();
 	}
 }
