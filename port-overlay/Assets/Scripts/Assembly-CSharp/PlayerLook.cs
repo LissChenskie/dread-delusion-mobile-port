@@ -144,6 +144,9 @@ public class PlayerLook : MonoBehaviour
 
 	private void RestLookCalc()
 	{
+		xRotation = 0f;
+		if (playerBody != null) playerBody.rotation = Quaternion.identity;
+		isResettingLook = false;
 	}
 
 	private void ForcedLook()
