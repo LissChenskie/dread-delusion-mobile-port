@@ -480,65 +480,36 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void StartBootCinematic(DelusionGUI.MenuState nextMenuState)
 	{
-		nextState = nextMenuState;
-		cinemaState = CinemaState.BootCinematic;
-		if (CinematicsCanvas != null)
-		{
-			CinematicsCanvas.gameObject.SetActive(true);
-		}
-		StartLogoAnimation();
+	cinemaState = CinemaState.BootCinematic;
+	if (mixer != null)
+	{
+		float v;
+		mixer.GetFloat("musicVolume", out v);
+		oldMusicVolume = v;
+		// Константа [0x181DAFF48] не разрешена; принято -80 (mute).
+		mixer.SetFloat("musicVolume", -80f);
+	}
+	nextState = nextMenuState;
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.ToggleCinematics(true, DelusionGUI.MenuState.cinematic);
+	if (CinematicsCanvas != null) CinematicsCanvas.gameObject.SetActive(true);
 	}
 
 	public void EndBootCinematic()
 	{
-		if (cinemaState != CinemaState.BootCinematic)
-		{
-			return;
-		}
-		cinemaState = CinemaState.Inactive;
-		DisableAllBootCinematicObjs();
-		if (CinematicsCanvas != null)
-		{
-			CinematicsCanvas.gameObject.SetActive(false);
-		}
-		try
-		{
-			OnCinematicComplete?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionCinematics] OnCinematicComplete failed: {ex.Message}");
-		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ToggleMenuCanvas(nextState, false);
-		}
-		UnityEngine.Debug.Log("[DelusionCinematics] EndBootCinematic");
+	StartIntroVideo();
 	}
 
 	public void StartIntroVideo()
 	{
-		InitVideoPlayer();
-		if (videoPlayer == null)
-		{
-			UnityEngine.Debug.LogWarning("[DelusionCinematics] StartIntroVideo: no VideoPlayer assigned");
-			EndIntroVideo();
-			return;
-		}
-		videoPlayer.clip = introVideo1080p != null ? introVideo1080p : introVideo4K;
-		if (CinematicsCanvas != null)
-		{
-			CinematicsCanvas.gameObject.SetActive(true);
-		}
-		if (videoPlayerImage != null)
-		{
-			videoPlayerImage.gameObject.SetActive(true);
-		}
-		cinemaState = CinemaState.IntroVideo;
-		videoPlayer.Prepare();
-		videoPlayer.Play();
-		UnityEngine.Debug.Log("[DelusionCinematics] StartIntroVideo (1080p on A51)");
+	if (videoPlayer == null) return;
+	videoPlayer.skipOnDrop = false;
+	cinemaState = CinemaState.IntroVideo;
+	var child = videoPlayer.transform.GetChild(0);
+	if (child != null) child.gameObject.SetActive(true);
+	videoPlayer.gameObject.SetActive(true);
+	videoPlayer.Play();
+	videoPlayer.loopPointReached += OnVideoEnd;
 	}
 
 	private void OnVideoEnd(VideoPlayer vp)
@@ -553,68 +524,46 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void EndIntroVideo()
 	{
-		if (videoPlayer != null)
-		{
-			videoPlayer.Stop();
-		}
-		if (videoPlayerImage != null)
-		{
-			videoPlayerImage.gameObject.SetActive(false);
-		}
-		bool wasActive = cinemaState == CinemaState.IntroVideo;
-		cinemaState = CinemaState.Inactive;
-		if (CinematicsCanvas != null)
-		{
-			CinematicsCanvas.gameObject.SetActive(false);
-		}
-		if (wasActive)
-		{
-			try
-			{
-				OnCinematicComplete?.Invoke();
-			}
-			catch (Exception ex)
-			{
-				UnityEngine.Debug.LogWarning($"[DelusionCinematics] OnCinematicComplete failed: {ex.Message}");
-			}
-		}
+	cinemaState = CinemaState.Inactive;
+	StartCoroutine(FadeMusicBackIn());
+	UnityEngine.Debug.Log("[CINEMATICS] (1) Disabling Cinematics.");
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.ToggleCinematics(false, nextState);
+	DisableAllBootCinematicObjs();
+	if (OnCinematicComplete != null) OnCinematicComplete.Invoke();
+	if (m_RestoreAudioSources != null) m_RestoreAudioSources.Invoke();
 	}
 
 	private IEnumerator FadeMusicBackIn()
 	{
-		return null;
+	float t = 0f;
+	float startVol = -80f;
+	while (mixer != null)
+	{
+		float cur;
+		mixer.GetFloat("musicVolume", out cur);
+		if (cur >= oldMusicVolume) { mixer.SetFloat("musicVolume", oldMusicVolume); yield break; }
+		t += Time.deltaTime;
+		// Константа [0x181DAFC1C] не разрешена; принята 0.5.
+		float v = Mathf.Lerp(startVol, oldMusicVolume, Mathf.Clamp01(t * 0.5f));
+		mixer.SetFloat("musicVolume", v);
+		yield return null;
+	}
 	}
 
 	public void StartCredits()
 	{
-		cinemaState = CinemaState.CreditsCinematic;
-		if (CinematicsCanvas != null)
-		{
-			CinematicsCanvas.gameObject.SetActive(true);
-		}
-		var sc = DelusionSceneControl.Instance;
-		if (sc != null && !string.IsNullOrEmpty(sc.creditsScene))
-		{
-			sc.FadeAndLoadScene(sc.creditsScene);
-		}
-		UnityEngine.Debug.Log("[DelusionCinematics] StartCredits");
+	cinemaState = CinemaState.CreditsCinematic;
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.ToggleCinematics(true, DelusionGUI.MenuState.cinematic);
 	}
 
 	public void EndCredits()
 	{
-		cinemaState = CinemaState.Inactive;
-		if (CinematicsCanvas != null)
-		{
-			CinematicsCanvas.gameObject.SetActive(false);
-		}
-		try
-		{
-			OnCinematicComplete?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionCinematics] EndCredits failed: {ex.Message}");
-		}
+	cinemaState = CinemaState.Inactive;
+	if (OnCinematicComplete != null) OnCinematicComplete.Invoke();
+	var dm = DelusionManager.Instance;
+	if (dm != null) dm.ReturnToTitle();
 	}
 
 	private void DisableAllBootCinematicObjs()
@@ -682,19 +631,23 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void StartLogoAnimation()
 	{
-		cinemaState = CinemaState.BootCinematic;
-		StartAnimation(startupLogosAnim, nextState);
+	StartBootCinematic(DelusionGUI.MenuState.title);
+	if (startupLogosAnim != null)
+	{
+		startupLogosAnim.gameObject.SetActive(true);
+		startupLogosAnim.SetTrigger("activate");
+		startupLogosAnim.Play("CinematicStart");
+	}
 	}
 
 	public void StartDemoCTA()
 	{
-		cinemaState = CinemaState.BootCinematic;
-		if (demoCTA != null)
-		{
-			demoCTA.gameObject.SetActive(true);
-			demoCTA.alpha = 1f;
-		}
-		UnityEngine.Debug.Log("[DelusionCinematics] StartDemoCTA");
+	StartBootCinematic(DelusionGUI.MenuState.inactive);
+	if (demoCTA != null)
+	{
+		demoCTA.gameObject.SetActive(true);
+		demoCTA.alpha = 1f;
+	}
 	}
 
 	private bool FindWorldCinemaManager()
