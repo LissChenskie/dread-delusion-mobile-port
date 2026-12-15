@@ -413,10 +413,19 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void FlashRedScreen()
 	{
+		// Batch44: вспышка урона через HUDFlashScript (если назначена в сцене).
+		if (flashScript != null)
+		{
+			flashScript.EnableRedFlash();
+		}
 	}
 
 	public void FlashWhiteScreen()
 	{
+		if (flashScript != null)
+		{
+			flashScript.EnableWhiteFlash();
+		}
 	}
 
 	public void DisplayEnemyHealth(EnemyStats enemyStats)

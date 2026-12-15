@@ -144,6 +144,9 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	private GameState currentGameState;
 
+	// Порт (batch44): хранение world state (база возвращала константу NewGame).
+	private CharWorldState m_worldState = CharWorldState.NewGame;
+
 	public Events.EventGameState OnGameStateChanged;
 
 	public Action OnWorldStateChange;
@@ -421,6 +424,16 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void ChangeWorldState(CharWorldState newState)
 	{
+		m_worldState = newState;
+		UnityEngine.Debug.Log($"[DelusionManager] ChangeWorldState -> {newState}");
+		try
+		{
+			OnWorldStateChange?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionManager] OnWorldStateChange failed: {ex.Message}");
+		}
 	}
 
 	public void SetPlayTestStats(CharacterStats stats)
@@ -429,7 +442,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public CharWorldState GetWorldState()
 	{
-		return CharWorldState.NewGame;
+		return m_worldState;
 	}
 
 	public GameObject GetPlayer(bool getCamera)

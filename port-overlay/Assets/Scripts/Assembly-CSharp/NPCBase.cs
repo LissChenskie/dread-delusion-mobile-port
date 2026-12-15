@@ -335,52 +335,136 @@ public class NPCBase : MonoBehaviour
 		return null;
 	}
 
+	// Порт (batch44): действия диалоговых узлов (CallOnSpeaker). Форматы Param из ассетов:
+	// Task "academyGod,20" (336!), GiveItem "aphraNote", TakeItem "writAirship,99", ChangePlayerCoin "20"/"-200".
 	public void ParamTest(string parameterTest)
 	{
+		UnityEngine.Debug.Log($"[NPCBase] ParamTest '{parameterTest}' on '{NPCTag}'");
 	}
 
 	public void GiveItem(string s)
 	{
+		if (string.IsNullOrEmpty(s))
+		{
+			return;
+		}
+		var parts = s.Split(',');
+		string itemID = parts.Length > 0 ? parts[0].Trim().Trim(new[] { '"', '\'' }) : "";
+		int amount = 1;
+		int quality = (int)ItemRarity.Common;
+		if (parts.Length > 1)
+		{
+			int.TryParse(parts[1].Trim(), out amount);
+		}
+		if (parts.Length > 2)
+		{
+			int.TryParse(parts[2].Trim(), out quality);
+		}
+		GiveItem(itemID, amount, quality);
 	}
 
 	public void GiveItem(string itemID, int amount, int quality)
 	{
+		var inv = DelusionInventory.Instance;
+		if (inv == null || string.IsNullOrEmpty(itemID))
+		{
+			UnityEngine.Debug.LogWarning($"[NPCBase] GiveItem '{itemID}' (port): no DelusionInventory");
+			return;
+		}
+		var inst = inv.CreateItem(itemID, (ItemRarity)quality, amount > 0 ? amount : 1);
+		if (inst == null)
+		{
+			UnityEngine.Debug.LogWarning($"[NPCBase] GiveItem '{itemID}' (port): CreateItem failed (item not in database?)");
+			return;
+		}
+		inv.StoreItem(inst, ItemPopupMode.PopupIfNew, 0, true);
+		UnityEngine.Debug.Log($"[NPCBase] GiveItem '{itemID}' x{amount} q={quality}");
 	}
 
 	public void TakeItem(string s)
 	{
+		if (string.IsNullOrEmpty(s))
+		{
+			return;
+		}
+		var parts = s.Split(',');
+		string itemID = parts.Length > 0 ? parts[0].Trim().Trim(new[] { '"', '\'' }) : "";
+		int amount = 1;
+		if (parts.Length > 1)
+		{
+			int.TryParse(parts[1].Trim(), out amount);
+		}
+		var inv = DelusionInventory.Instance;
+		if (inv == null || string.IsNullOrEmpty(itemID))
+		{
+			UnityEngine.Debug.LogWarning($"[NPCBase] TakeItem '{s}' (port): no DelusionInventory");
+			return;
+		}
+		inv.RemoveItemByID(itemID, ItemRarity.Poor, false, amount > 0 ? amount : 1, false);
+		UnityEngine.Debug.Log($"[NPCBase] TakeItem '{itemID}' x{amount}");
 	}
 
 	public void Task(string stringToParse)
 	{
+		TaskParseString(stringToParse, false);
 	}
 
 	public void TaskPopup(string stringToParse)
 	{
+		TaskParseString(stringToParse, true);
 	}
 
 	private void TaskParseString(string stringToParse, bool hasPopup)
 	{
+		if (string.IsNullOrEmpty(stringToParse))
+		{
+			return;
+		}
+		var parts = stringToParse.Split(',');
+		string key = parts.Length > 0 ? parts[0].Trim() : "";
+		int stage = 0;
+		if (parts.Length > 1)
+		{
+			int.TryParse(parts[1].Trim(), out stage);
+		}
+		var save = DelusionSave.Instance;
+		if (save != null && !string.IsNullOrEmpty(key))
+		{
+			save.Facts.SetFact(key, stage);
+			save.TriggerFactEvent();
+		}
+		UnityEngine.Debug.Log($"[NPCBase] Task '{key}' -> stage {stage} popup={hasPopup} (popup UI pending)");
 	}
 
 	public void TriggerTaskPopup()
 	{
+		TriggerTaskLogic(questStagePopup, true);
 	}
 
 	public void TriggerTask()
 	{
+		TriggerTaskLogic(questStage, false);
 	}
 
 	public void TriggerTaskAlt()
 	{
+		TriggerTaskLogic(questStageAlt, false);
 	}
 
 	public void TriggerTask3()
 	{
+		TriggerTaskLogic(questStage3, false);
 	}
 
 	private void TriggerTaskLogic(int stage, bool popup)
 	{
+		var save = DelusionSave.Instance;
+		if (save != null && !string.IsNullOrEmpty(questTitleString))
+		{
+			save.Facts.SetFact(questTitleString, stage);
+			save.TriggerFactEvent();
+		}
+		UnityEngine.Debug.Log($"[NPCBase] TriggerTaskLogic '{questTitleString}' stage={stage} popup={popup} on '{NPCTag}'");
 	}
 
 	public void CheckFaction()
@@ -401,26 +485,50 @@ public class NPCBase : MonoBehaviour
 
 	public void AggroEnemy()
 	{
+		// Batch44: агро через порт EnemyController (batch33), если компонент на этом же объекте.
+		var ec = enemyController != null ? enemyController : GetComponent<EnemyController>();
+		if (ec != null)
+		{
+			ec.Provoke();
+		}
+		UnityEngine.Debug.Log($"[NPCBase] AggroEnemy on '{NPCTag}' ec={(ec != null ? "yes" : "none")}");
 	}
 
 	public void KnowName()
 	{
+		var save = DelusionSave.Instance;
+		if (save != null && !string.IsNullOrEmpty(nameRevealedOnFact))
+		{
+			save.Facts.SetFact(nameRevealedOnFact, true);
+			save.TriggerFactEvent();
+		}
+		UnityEngine.Debug.Log($"[NPCBase] KnowName '{NPCTag}' fact='{nameRevealedOnFact}'");
 	}
 
 	public void SimpleActivation()
 	{
+		gameObject.SetActive(true);
 	}
 
 	public void SimpleDeactivation()
 	{
+		gameObject.SetActive(false);
 	}
 
 	public void RemoveItem(string itemID)
 	{
+		var inv = DelusionInventory.Instance;
+		if (inv != null && !string.IsNullOrEmpty(itemID))
+		{
+			inv.RemoveItemByID(itemID.Trim().Trim(new[] { '"', '\'' }), ItemRarity.Poor, false, 1, false);
+		}
+		UnityEngine.Debug.Log($"[NPCBase] RemoveItem '{itemID}'");
 	}
 
 	public void ActivateShop()
 	{
+		// Магазинный UI — отдельный батч (DelusionGUI.ActivateShopCanvas + DelusionInventory.StartShop).
+		UnityEngine.Debug.Log($"[NPCBase] ActivateShop on '{NPCTag}' (shop UI port pending)");
 	}
 
 	public bool CheckTransaction()
@@ -466,95 +574,191 @@ public class NPCBase : MonoBehaviour
 
 	public void ChangeCharWorldState()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+		{
+			dm.ChangeWorldState(newWorldState);
+		}
+		UnityEngine.Debug.Log($"[NPCBase] ChangeCharWorldState -> {newWorldState} on '{NPCTag}'");
 	}
 
 	public void ActivateCrafting()
 	{
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ActivateCraftingCanvas();
+		}
+		UnityEngine.Debug.Log($"[NPCBase] ActivateCrafting on '{NPCTag}' (crafting UI port pending)");
 	}
 
 	public void ActivateAlchemy()
 	{
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ActivateAlchemyCanvas();
+		}
+		UnityEngine.Debug.Log($"[NPCBase] ActivateAlchemy on '{NPCTag}' (alchemy UI port pending)");
 	}
 
 	public void TriggerPose(string poseString)
 	{
+		// Позы диалогов (CharDialoguePoses/animator param) — отладочно в лог до порта поз.
+		UnityEngine.Debug.Log($"[NPCBase] TriggerPose '{poseString}' on '{NPCTag}' (pose port pending)");
 	}
 
 	public void CancelPose(string poseString)
 	{
+		UnityEngine.Debug.Log($"[NPCBase] CancelPose '{poseString}' on '{NPCTag}' (pose port pending)");
 	}
 
 	public void CheckPlayerKills()
 	{
+		UnityEngine.Debug.Log($"[NPCBase] CheckPlayerKills on '{NPCTag}' (kill counter port pending)");
 	}
 
 	public void CheckPlayerDeaths()
 	{
+		UnityEngine.Debug.Log($"[NPCBase] CheckPlayerDeaths on '{NPCTag}' (death counter port pending)");
 	}
 
 	public void ChangePlayerCoin(string amtString)
 	{
+		// Batch44: монеты — int-факт "coin" (персистится существующим DelusionSave).
+		int delta = StringToInt(amtString);
+		var save = DelusionSave.Instance;
+		if (save != null)
+		{
+			int coin;
+			save.Facts.GetFact("coin", out coin);
+			coin += delta;
+			if (coin < 0)
+			{
+				coin = 0;
+			}
+			save.Facts.SetFact("coin", coin);
+			save.TriggerFactEvent();
+			UnityEngine.Debug.Log($"[NPCBase] ChangePlayerCoin {delta:+#;-#;0} -> coin={coin}");
+		}
 	}
 
 	public void CheckPlayerCoin(string amtString)
 	{
+		// Batch44: результат проверки — bool-факт "EnoughCoin" (ключ ветвлений в ассетах, x22).
+		int need = StringToInt(amtString);
+		var save = DelusionSave.Instance;
+		if (save != null)
+		{
+			int coin;
+			save.Facts.GetFact("coin", out coin);
+			bool enough = coin >= need;
+			save.Facts.SetFact("EnoughCoin", enough);
+			save.TriggerFactEvent();
+			UnityEngine.Debug.Log($"[NPCBase] CheckPlayerCoin need={need} coin={coin} -> EnoughCoin={enough}");
+		}
 	}
 
 	private int StringToInt(string amtString)
 	{
-		return 0;
+		if (string.IsNullOrWhiteSpace(amtString))
+		{
+			return 0;
+		}
+		string cleaned = amtString.Trim().Trim(new[] { '"', '\'' });
+		int value;
+		return int.TryParse(cleaned, out value) ? value : 0;
 	}
 
 	public void AcademyPortal(string portalString)
 	{
+		SetPortalFact(portalString);
+		UnityEngine.Debug.Log($"[NPCBase] AcademyPortal '{portalString}' (portal travel port pending)");
 	}
 
 	public void StartCutscene(string cutsceneID)
 	{
+		UnityEngine.Debug.Log($"[NPCBase] StartCutscene '{cutsceneID}' (cinematics port pending)");
 	}
 
 	public void StartCinematic(string dialogueID)
 	{
+		UnityEngine.Debug.Log($"[NPCBase] StartCinematic '{dialogueID}' (cinematics port pending, x104 in assets)");
 	}
 
 	public void ContinueCinematic(string dialogueID)
 	{
+		UnityEngine.Debug.Log($"[NPCBase] ContinueCinematic '{dialogueID}' (cinematics port pending)");
 	}
 
 	public void EndCinematic()
 	{
+		UnityEngine.Debug.Log("[NPCBase] EndCinematic (cinematics port pending)");
 	}
 
 	public void Achievement(string achievement)
 	{
+		var save = DelusionSave.Instance;
+		if (save != null && !string.IsNullOrEmpty(achievement))
+		{
+			save.Facts.SetFact("ACHIEVEMENT_" + achievement, true);
+			save.TriggerFactEvent();
+		}
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+		{
+			dm.TriggerAchievement(achievement);
+		}
+		UnityEngine.Debug.Log($"[NPCBase] Achievement '{achievement}' (Steam no-op on Android)");
 	}
 
 	public void CheckPortal()
 	{
+		UnityEngine.Debug.Log($"[NPCBase] CheckPortal on '{NPCTag}' (portal port pending)");
 	}
 
 	public void CheckChartsLandmarks()
 	{
+		// Картографические проверки — в лог; Landmark-система отдельным батчем.
+		UnityEngine.Debug.Log($"[NPCBase] CheckChartsLandmarks on '{NPCTag}' (pending)");
 	}
 
 	public void CheckCharts()
 	{
+		UnityEngine.Debug.Log($"[NPCBase] CheckCharts on '{NPCTag}' (pending)");
 	}
 
 	private void SetPortalFact(string portalEnum)
 	{
+		var save = DelusionSave.Instance;
+		if (save != null && !string.IsNullOrEmpty(portalEnum))
+		{
+			save.Facts.SetFact(portalEnum, true);
+			save.TriggerFactEvent();
+		}
 	}
 
 	public void FlashRed()
 	{
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.FlashRedScreen();
+		}
 	}
 
 	public void FlashWhite()
 	{
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.FlashWhiteScreen();
+		}
 	}
 
 	public void ChangeSnow(string snowLevel)
 	{
+		UnityEngine.Debug.Log($"[NPCBase] ChangeSnow '{snowLevel}' (weather port pending)");
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedShop_003Ed__103))]
@@ -565,30 +769,68 @@ public class NPCBase : MonoBehaviour
 
 	public void InfoPrintOne(string intAsString)
 	{
+		if (infoPrinter1 != null)
+		{
+			infoPrinter1.PrintPageOnlyOnce(StringToInt(intAsString));
+		}
 	}
 
 	public void InfoPrintTwo(string intAsString)
 	{
+		if (infoPrinter2 != null)
+		{
+			infoPrinter2.PrintPageOnlyOnce(StringToInt(intAsString));
+		}
 	}
 
 	public void InfoPrintBoth(string infoNums)
 	{
+		// Формат из ассетов: "9,6" — страница принтера 1 и принтера 2.
+		if (string.IsNullOrEmpty(infoNums))
+		{
+			return;
+		}
+		var parts = infoNums.Split(',');
+		if (parts.Length > 0 && infoPrinter1 != null)
+		{
+			infoPrinter1.PrintPageOnlyOnce(StringToInt(parts[0]));
+		}
+		if (parts.Length > 1 && infoPrinter2 != null)
+		{
+			infoPrinter2.PrintPageOnlyOnce(StringToInt(parts[1]));
+		}
 	}
 
 	public void LookAtOther()
 	{
+		UnityEngine.Debug.Log($"[NPCBase] LookAtOther on '{NPCTag}' (pending)");
 	}
 
 	public void LookAtSpeaker()
 	{
+		UnityEngine.Debug.Log($"[NPCBase] LookAtSpeaker on '{NPCTag}' (pending)");
 	}
 
 	public void SendMsg(string msg)
 	{
+		if (sendMessageToMe == null || string.IsNullOrEmpty(msg))
+		{
+			return;
+		}
+		string cleaned = msg.Trim().Trim(new[] { '"', '\'' });
+		sendMessageToMe.SendMessage(cleaned, SendMessageOptions.DontRequireReceiver);
+		UnityEngine.Debug.Log($"[NPCBase] SendMsg '{cleaned}' -> '{sendMessageToMe.name}'");
 	}
 
 	public void Teleport()
 	{
+		if (teleportPlayerToMe == null)
+		{
+			UnityEngine.Debug.LogWarning($"[NPCBase] Teleport on '{NPCTag}': teleportPlayerToMe not assigned");
+			return;
+		}
+		PortPositionStore.Teleport(PlayerMove.instance, teleportPlayerToMe.position);
+		UnityEngine.Debug.Log($"[NPCBase] Teleport player -> '{teleportPlayerToMe.name}' at {teleportPlayerToMe.position}");
 	}
 
 	public void TestMethod()

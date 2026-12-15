@@ -100,43 +100,96 @@ public class FactDB
 		return m_boolFacts;
 	}
 
+	private static bool CompareInts(int actual, int expected, EFactValueCondition condition)
+	{
+		switch (condition)
+		{
+			case EFactValueCondition.Equal: return actual == expected;
+			case EFactValueCondition.More: return actual > expected;
+			case EFactValueCondition.Less: return actual < expected;
+			case EFactValueCondition.NotEqual: return actual != expected;
+			default: return false;
+		}
+	}
+
 	public static bool ValidateFactCondition(string FactKey, string FactVal, EFactValueCondition Condition, bool ifNull = false)
 	{
-		// Статическая проверка без инстанса: сравниваем строковое представление (как в диалогах/квестах).
+		// Порт (batch44): настоящая проверка по живому FactDB (раньше сравнивалось строковое
+		// представление FactVal само с собой — ветвления диалогов от фактов не работали).
+		// ifNull возвращается, когда факт отсутствует в обеих словарях (или сейв ещё не создан).
 		if (string.IsNullOrEmpty(FactKey))
 		{
 			return ifNull;
 		}
-		// Реальная проверка по словарям — через instance, если он задан потребителями;
-		// здесь поддерживаем числовые/bool сравнения строк.
-		bool boolVal;
-		if (bool.TryParse(FactVal, out boolVal))
+		var save = DelusionSave.Instance;
+		if (save == null || save.Facts == null)
 		{
-			bool expected = Condition != EFactValueCondition.NotEqual ? boolVal : !boolVal;
-			return expected;
+			return ifNull;
 		}
-		int intVal;
-		if (int.TryParse(FactVal, out intVal))
+		bool expectedBool;
+		if (bool.TryParse(FactVal, out expectedBool))
 		{
-			switch (Condition)
+			bool actualBool;
+			if (save.Facts.GetFact(FactKey, out actualBool))
 			{
-				case EFactValueCondition.Equal: return intVal == 0 ? false : intVal != 0;
-				case EFactValueCondition.More: return intVal > 0;
-				case EFactValueCondition.Less: return intVal < 0;
-				case EFactValueCondition.NotEqual: return intVal != 0;
-				default: return ifNull;
+				return CompareInts(actualBool ? 1 : 0, expectedBool ? 1 : 0, Condition);
 			}
+			int actualInt;
+			if (save.Facts.GetFact(FactKey, out actualInt))
+			{
+				return CompareInts(actualInt, expectedBool ? 1 : 0, Condition);
+			}
+			return ifNull;
+		}
+		int expectedInt;
+		if (int.TryParse(FactVal, out expectedInt))
+		{
+			int actualInt;
+			if (save.Facts.GetFact(FactKey, out actualInt))
+			{
+				return CompareInts(actualInt, expectedInt, Condition);
+			}
+			bool actualBool;
+			if (save.Facts.GetFact(FactKey, out actualBool))
+			{
+				return CompareInts(actualBool ? 1 : 0, expectedInt, Condition);
+			}
+			return ifNull;
 		}
 		return ifNull;
 	}
 
 	public static bool ValidateCharmCondition(string CharmVal, EFactValueCondition Condition)
 	{
-		return ValidateFactCondition(CharmVal, CharmVal, Condition);
+		// Порт (batch44): CharmValue в ветвлениях — числовой порог (19/29/44...).
+		// Стат чарма живёт int-фактом "charm" (полноценный CharacterStats — отдельный батч).
+		int threshold;
+		if (!int.TryParse(CharmVal, out threshold))
+		{
+			return false;
+		}
+		var save = DelusionSave.Instance;
+		int charm = 0;
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.GetFact("charm", out charm);
+		}
+		return CompareInts(charm, threshold, Condition);
 	}
 
 	public static bool DoesFactExist(string FactKey, string FactVal)
 	{
-		return !string.IsNullOrEmpty(FactKey) && !string.IsNullOrEmpty(FactVal);
+		if (string.IsNullOrEmpty(FactKey))
+		{
+			return false;
+		}
+		var save = DelusionSave.Instance;
+		if (save == null || save.Facts == null)
+		{
+			return false;
+		}
+		bool b;
+		int i;
+		return save.Facts.GetFact(FactKey, out b) || save.Facts.GetFact(FactKey, out i);
 	}
 }

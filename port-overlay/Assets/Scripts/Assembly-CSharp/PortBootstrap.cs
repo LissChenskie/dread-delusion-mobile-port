@@ -62,6 +62,12 @@ public class PortBootstrap : MonoBehaviour
 	public static void DamagePlayer(float dmg)
 	{
 		PlayerHP -= dmg;
+		// Batch44: красная вспышка урона через DelusionGUI/HUDFlashScript.
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.FlashRedScreen();
+		}
 		Debug.Log($"[PortBoot] player damaged {dmg:F0} hp={PlayerHP:F0}");
 		if (PlayerHP <= 0f)
 		{
