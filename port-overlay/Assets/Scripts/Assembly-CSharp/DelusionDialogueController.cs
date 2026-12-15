@@ -234,62 +234,32 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public event DialogueAction OnDialogueChanged
 	{
-		[CompilerGenerated]
-		add
-		{
-		}
-		[CompilerGenerated]
-		remove
-		{
-		}
+		add { m_OnDialogueChanged += value; }
+		remove { m_OnDialogueChanged -= value; }
 	}
 
 	public event DialogueAction OnDialogueTextUpdate
 	{
-		[CompilerGenerated]
-		add
-		{
-		}
-		[CompilerGenerated]
-		remove
-		{
-		}
+		add { m_OnDialogueTextUpdate += value; }
+		remove { m_OnDialogueTextUpdate -= value; }
 	}
 
 	public event DialogueAction OnDialogueStarted
 	{
-		[CompilerGenerated]
-		add
-		{
-		}
-		[CompilerGenerated]
-		remove
-		{
-		}
+		add { m_OnDialogueStarted += value; }
+		remove { m_OnDialogueStarted -= value; }
 	}
 
 	public event DialogueAction OnDialogueFinished
 	{
-		[CompilerGenerated]
-		add
-		{
-		}
-		[CompilerGenerated]
-		remove
-		{
-		}
+		add { m_OnDialogueFinished += value; }
+		remove { m_OnDialogueFinished -= value; }
 	}
 
 	public event DialogueAction OnDialogueSkip
 	{
-		[CompilerGenerated]
-		add
-		{
-		}
-		[CompilerGenerated]
-		remove
-		{
-		}
+		add { m_OnDialogueSkip += value; }
+		remove { m_OnDialogueSkip -= value; }
 	}
 
 	public string GetCurrentNodeText()
@@ -594,6 +564,10 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public void GoBackInDialogue()
 	{
+		if (previousNode != null)
+		{
+			ActivateTreeNode(previousNode);
+		}
 	}
 
 	public void DoPreventSkip()
