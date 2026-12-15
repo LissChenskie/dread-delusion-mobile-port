@@ -216,22 +216,27 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void ActivateMenu(bool hasSound)
 	{
-		DisableAllPanels();
-		activeMenuPanel = ActiveMenuPanel.root;
-		if (titleScreen != null)
+	DisableAllPanels();
+	activeMenuPanel = ActiveMenuPanel.root;
+	var gui = DelusionGUI.Instance;
+	if (gui != null)
+	{
+		if (gui.menuState == DelusionGUI.MenuState.pause)
 		{
-			titleScreen.SetActive(true);
+			if (pauseScreen != null) pauseScreen.SetActive(true);
+			if (blackPanel != null) blackPanel.SetActive(true);
 		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
+		else if (gui.menuState == DelusionGUI.MenuState.title)
 		{
-			gui.ToggleMenuCanvas(DelusionGUI.MenuState.title, hasSound);
+			if (titleScreen != null) titleScreen.SetActive(true);
 		}
-		if (hasSound)
-		{
-			var audio = DelusionAudio.Instance;
-			if (audio != null) audio.PlayAudio(audio.menuSelect);
-		}
+	}
+	if (hasSound)
+	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.menuBack);
+	}
+	if (gui != null) gui.GUIChangeEvent();
 	}
 
 	public void DeactivateMenu()
@@ -247,23 +252,31 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void ActivateLoadScreen()
 	{
-		DisableAllPanels();
-		activeMenuPanel = ActiveMenuPanel.load;
-		if (loadScreen != null)
-		{
-			loadScreen.SetActive(true);
-		}
-		RefreshSaveButtons();
+	DisableAllPanels();
+	activeMenuPanel = ActiveMenuPanel.load;
+	RefreshSaveButtons();
+	var dm = DelusionManager.Instance;
+	var screen = dm != null && dm.demoMode ? demoLoadScreen : loadScreen;
+	if (screen != null) screen.SetActive(true);
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.GUIChangeEvent();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.menuClick);
 	}
 
 	public void ActivateDifficultyScreen()
 	{
-		DisableAllPanels();
-		activeMenuPanel = ActiveMenuPanel.difficulty;
-		if (difficultyScreen != null)
-		{
-			difficultyScreen.SetActive(true);
-		}
+	DisableAllPanels();
+	activeMenuPanel = ActiveMenuPanel.difficulty;
+	if (difficultyScreen != null) difficultyScreen.SetActive(true);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.menuClick);
+	var input = DelusionInput.Instance;
+	if (input != null && input.IsControllerOn())
+	{
+		var es = UnityEngine.EventSystems.EventSystem.current;
+		if (es != null) es.SetSelectedGameObject(difficultyScreenInitialSelection);
+	}
 	}
 
 	public void AfterRefreshSaveButtons()
@@ -274,21 +287,16 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void ActivateOptionsScreen()
 	{
-		DisableAllPanels();
-		activeMenuPanel = ActiveMenuPanel.options;
-		if (optionsScreen != null)
-		{
-			optionsScreen.SetActive(true);
-		}
-		if (optionsRoot != null)
-		{
-			optionsRoot.SetActive(true);
-		}
-		var settings = DelusionSettings.Instance;
-		if (settings != null)
-		{
-			settings.OnMenuEnabled();
-		}
+	DisableAllPanels();
+	activeMenuPanel = ActiveMenuPanel.options;
+	if (optionsScreen != null) optionsScreen.SetActive(true);
+	if (optionsRoot != null) optionsRoot.SetActive(true);
+	var settings = DelusionSettings.Instance;
+	if (settings != null) settings.OnMenuEnabled();
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.GUIChangeEvent();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.menuClick);
 	}
 
 	public void ActivateResolutionScreen()
