@@ -213,6 +213,13 @@ public class EnemyWpnCollider : MonoBehaviour
 		{
 			dmg = 8;
 		}
+		// Batch56: спелл-щит игрока режет урон вдвое.
+		var shield = DelusionPlayerSpell.Instance;
+		if (shield != null && shield.spellShieldActive)
+		{
+			dmg = Mathf.Max(1, dmg / 2);
+			UnityEngine.Debug.Log("[EnemyWpnCollider] spell shield halves damage");
+		}
 		DamagePlayer(dmg, false);
 	}
 

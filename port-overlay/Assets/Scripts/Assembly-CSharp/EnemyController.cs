@@ -642,7 +642,14 @@ public class EnemyController : Agent
 		}
 		float dist = Vector3.Distance(transform.position, pm.transform.position);
 		bool hostile = hostileType == HostileType.Aggressive || hasBeenProvoked;
-		bool aggro = hostile && (hasBeenProvoked || dist < 14f + bonusAggression);
+		// Batch56: Fade-спелл — враги не агрятся по дистанции, только если спровоцированы.
+		bool faded = false;
+		var fadeSave = DelusionSave.Instance;
+		if (fadeSave != null && fadeSave.Facts != null)
+		{
+			fadeSave.Facts.GetFact("playerFaded", out faded);
+		}
+		bool aggro = hostile && (hasBeenProvoked || (!faded && dist < 14f + bonusAggression));
 		if (agent == null || !agent.enabled || !agent.isOnNavMesh)
 		{
 			return;

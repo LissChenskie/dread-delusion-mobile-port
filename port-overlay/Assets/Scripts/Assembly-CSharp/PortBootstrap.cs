@@ -213,6 +213,11 @@ public class PortBootstrap : MonoBehaviour
 			{
 				InteractForward();
 			}
+			// Batch56: каст экипированного спелла по кнопке CastSpell.
+			if (SimpleInput.GetButtonDown("CastSpell"))
+			{
+				CastEquippedSpell();
+			}
 			// Batch55: блок оружия по удерживаемой кнопке Block (тач-кнопка появится с вводом).
 			var weaponsBlock = DelusionPlayerWeapons.Instance;
 			if (weaponsBlock != null)
@@ -957,6 +962,44 @@ public class PortBootstrap : MonoBehaviour
 				t.gameObject.SetActive(i == weaponIndex);
 			}
 		}
+	}
+
+	// Batch56: каст первого экипированного (или любого) спелла из инвентаря.
+	private static void CastEquippedSpell()
+	{
+		var spellSys = DelusionPlayerSpell.Instance;
+		var inv = DelusionInventory.Instance;
+		if (spellSys == null || inv == null)
+		{
+			return;
+		}
+		var list = inv.InvListPublicForWeapons();
+		if (list == null)
+		{
+			return;
+		}
+		ItemInstance chosen = null;
+		foreach (var it in list)
+		{
+			if (it != null && it.item != null && it.item.itemCategory == ItemCategory.SPELL)
+			{
+				if (it.isEquipped)
+				{
+					chosen = it;
+					break;
+				}
+				if (chosen == null)
+				{
+					chosen = it;
+				}
+			}
+		}
+		if (chosen == null)
+		{
+			Debug.Log("[PortBoot] CastSpell: no spell item in inventory");
+			return;
+		}
+		spellSys.StartCharging(chosen);
 	}
 
 	private static void SwingAttack()
