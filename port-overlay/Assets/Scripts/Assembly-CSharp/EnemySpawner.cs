@@ -111,6 +111,10 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	// Порт (batch63): спавнер врагов — респавн по дням/отдыху/смерти игрока, факты убийств, таск-триггер, лут.
 	private GameObject m_spawnedInstance;
+
+	// Порт (batch131): доступ для DelusionPlayerSpell (SpellSummon/Dispel в оригинале читают поле @40 спавнера).
+	internal GameObject SpawnedInstanceForSpell => m_spawnedInstance;
+
 	private bool m_subscribed;
 	private bool m_killed;
 

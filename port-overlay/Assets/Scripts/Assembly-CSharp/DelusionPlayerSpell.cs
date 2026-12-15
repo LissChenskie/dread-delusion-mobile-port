@@ -385,19 +385,28 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	public override void OnDestroy()
 	{
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.OnPlayerDeath -= ReturnToIdle;
+		base.OnDestroy();
 	}
 
 	public void RestartStates(string sceneName)
 	{
-		CancelSpellShield();
-		ReturnToIdle();
-		EndCharm();
+		_currentSpellState = SpellState.None;
+		StopAllCoroutines();
+		if (!sceneName.Contains("DelusionMenu"))
+	{
+			var dm = DelusionManager.Instance;
+			player = dm != null ? dm.GetPlayer(false) : null;
+			if (player != null) playerAnims = player.GetComponentInParent<PlayerAnimations>();
+		}
 	}
 
 	private void Update()
 	{
+		if (_currentSpellState == SpellState.None) return;
 		switch (_currentSpellState)
-		{
+	{
 			case SpellState.Charging:
 				UpdateCharging();
 				break;
@@ -413,108 +422,64 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 			case SpellState.SpellShield:
 				UpdateSpellShield();
 				break;
-		}
-		if (charmed != null)
-		{
-			m_charmTimer -= Time.unscaledDeltaTime;
-			if (m_charmTimer <= 0f)
-			{
-				EndCharm();
-			}
+			default:
+				castCharge = 0f;
+				break;
 		}
 	}
 
 	private void UpdateCharging()
 	{
-		castCharge += Time.unscaledDeltaTime;
-		float total = CastTime();
-		if (castBar != null)
-		{
-			castBar.fillAmount = total > 0f ? Mathf.Clamp01(castCharge / total) : 1f;
-		}
-		if (castCharge >= total)
-		{
-			FireSpell();
-		}
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.Dying) CancelCharging();
+		castCharge += Time.deltaTime * chargeOverTime;
+		if (castCharge > 99f) FireSpell();
 	}
 
 	private void StartSpellShield()
 	{
 		_currentSpellState = SpellState.SpellShield;
-		spellShieldActive = true;
-		m_shieldDrainTimer = 0f;
-		if (playerAnims != null)
-		{
-			playerAnims.ToggleSpellEffect(playerAnims.blockSpellEffect, true);
-		}
-		UnityEngine.Debug.Log("[DelusionPlayerSpell] spell shield raised");
+		if (playerAnims != null) playerAnims.ToggleSpellEffect(playerAnims.blockSpellEffect, true);
+		StopCoroutine("DelayedSpellShield");
+		StartCoroutine("DelayedSpellShield");
 	}
 
-	[IteratorStateMachine(typeof(_003CDelayedSpellShield_003Ed__38))]
 	private IEnumerator DelayedSpellShield()
 	{
-		return null;
+		yield return new WaitForSeconds(0.5f);
+		spellShieldActive = true;
 	}
 
 	private void UpdateSpellShield()
 	{
-		m_shieldDrainTimer += Time.unscaledDeltaTime;
-		if (m_shieldDrainTimer >= 1f)
-		{
-			m_shieldDrainTimer = 0f;
-			var ds = DelusionStats.Instance;
-			if (ds == null || ds.characterStats == null || ds.characterStats.currentMana < 2f)
-			{
-				CancelSpellShield();
-				return;
-			}
-			ds.ChangeMana(-2);
-		}
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.Dying) CancelCharging();
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || currentSpell == null) return;
+		if (currentSpell.ReturnStatValue() > ds.characterStats.currentMana) CancelCharging();
 	}
 
 	private void CancelSpellShield()
 	{
-		if (!spellShieldActive)
-		{
-			return;
-		}
-		spellShieldActive = false;
-		if (playerAnims != null)
-		{
-			playerAnims.ToggleSpellEffect(playerAnims.blockSpellEffect, false);
-		}
-		if (_currentSpellState == SpellState.SpellShield)
-		{
-			_currentSpellState = SpellState.None;
-		}
+		if (playerAnims != null) playerAnims.ToggleSpellBool(playerAnims.blockSpellEffect, false);
 	}
 
 	private void UpdateLore()
 	{
-		castCharge += Time.unscaledDeltaTime;
-		if (castCharge >= CastTime())
-		{
-			FinishLore();
-		}
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.Dying) CancelCharging();
+		castCharge += Time.deltaTime * chargeOverTime;
+		if (castCharge > 99f) FinishLore();
 	}
 
 	private void UpdateCancelling()
 	{
-		cancelTimer -= Time.unscaledDeltaTime;
-		castCharge = Mathf.Max(0f, castCharge - Time.unscaledDeltaTime * 2f);
-		if (castBar != null)
-		{
-			castBar.fillAmount = CastTime() > 0f ? Mathf.Clamp01(castCharge / CastTime()) : 0f;
-		}
-		if (cancelTimer <= 0f)
-		{
-			ReturnToIdle();
-		}
+		cancelTimer -= Time.deltaTime;
+		if (cancelTimer < 0f) ReturnToIdle();
 	}
 
 	private void UpdateFiring()
 	{
-		_currentSpellState = SpellState.None;
 	}
 
 	public void StartCharging(ItemInstance spellToUse)
@@ -542,237 +507,180 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	private float CastTime()
 	{
-		if (_currentSpellState == SpellState.Lore || loreTriggerScript != null || charmTriggerScript != null)
-		{
-			return loreManaCost > 0 ? Mathf.Max(0.5f, loreManaCost * 0.1f) : 1.5f;
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null && weapons.CheckWeaponIsEquipped() && weapons.currentWeapon != null && weapons.currentWeapon.rarity == ItemRarity.Shroomweave)
+	{
+			return currentSpell.item.castTime * 80f;
 		}
-		if (currentSpell != null && currentSpell.item != null && currentSpell.item.castTime > 0f)
-		{
-			return currentSpell.item.castTime;
-		}
-		return 1f;
+		return currentSpell.item.castTime * 50f;
 	}
 
 	public void StartChargingLore(int manaCost, LoreTrigger newTriggerScript)
 	{
+		loreNotCharm = true;
 		loreManaCost = manaCost;
 		loreTriggerScript = newTriggerScript;
-		charmTriggerScript = null;
-		loreNotCharm = true;
+		_currentSpellState = SpellState.Lore;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.CastingSpell;
 		currentSpell = null;
 		castCharge = 0f;
-		_currentSpellState = SpellState.Lore;
-		if (castBarParent != null)
-		{
-			castBarParent.SetActive(true);
-		}
-		UnityEngine.Debug.Log($"[DelusionPlayerSpell] StartChargingLore cost={manaCost} trigger={(newTriggerScript != null ? newTriggerScript.name : "null")}");
+		chargeOverTime = 99f;
+		if (castBarParent != null) castBarParent.SetActive(true);
 	}
 
 	public void StartChargingCharm(CharmTrigger newTriggerScript)
 	{
-		charmTriggerScript = newTriggerScript;
-		loreTriggerScript = null;
 		loreNotCharm = false;
-		loreManaCost = 10;
+		loreManaCost = 0;
+		charmTriggerScript = newTriggerScript;
+		_currentSpellState = SpellState.Lore;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.CastingSpell;
 		currentSpell = null;
 		castCharge = 0f;
-		_currentSpellState = SpellState.Lore;
-		if (castBarParent != null)
-		{
-			castBarParent.SetActive(true);
-		}
-		UnityEngine.Debug.Log($"[DelusionPlayerSpell] StartChargingCharm trigger={(newTriggerScript != null ? newTriggerScript.name : "null")} required={(newTriggerScript != null ? newTriggerScript.charmRequired : 0)}");
+		chargeOverTime = 99f;
+		if (castBarParent != null) castBarParent.SetActive(true);
 	}
 
 	public void CancelCharging()
 	{
-		if (_currentSpellState != SpellState.Charging && _currentSpellState != SpellState.Lore)
-		{
-			return;
+		if (_currentSpellState == SpellState.SpellShield && playerAnims != null)
+	{
+			playerAnims.ToggleSpellBool(playerAnims.blockSpellEffect, false);
 		}
-		_currentSpellState = SpellState.Cancelling;
-		cancelTimer = cancelTime > 0f ? cancelTime : 0.4f;
-		if (playerAnims != null)
-		{
-			playerAnims.CancelCastAnim();
+		if (_currentSpellState == SpellState.Lore)
+	{
+			ReturnToIdleFromLore();
 		}
+		else
+	{
+			if (playerAnims != null) playerAnims.CancelCastAnim();
+			_currentSpellState = SpellState.Cancelling;
+			cancelTimer = 2f;
+		}
+		spellShieldActive = false;
+		currentSpell = null;
+		if (castBarParent != null) castBarParent.SetActive(false);
+		UnityEngine.Debug.Log("[CANCEL SPELL CHARGE]");
 	}
 
 	private void FireSpell()
 	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("[SPELL] - Spell is Firing.");
+		UnityEngine.Debug.Log("Firing Spell");
 		_currentSpellState = SpellState.Firing;
-		if (castBarParent != null)
-		{
-			castBarParent.SetActive(false);
-		}
-		DepleteSpellCost();
-		if (playerAnims != null)
-		{
-			playerAnims.CastFireAnim();
-		}
 		SpellDivert(currentSpell);
-		UpdateFiring();
+		if (playerAnims != null) playerAnims.CastFireAnim();
+		currentSpell = null;
+		if (castBarParent != null) castBarParent.SetActive(false);
 	}
 
 	private void FinishLore()
 	{
-		DepleteSpellCost();
-		if (charmTriggerScript != null)
-		{
+		if (loreNotCharm)
+	{
 			var ds = DelusionStats.Instance;
-			int charm = ds != null ? ds.GetCharmSkill() : 0;
-			if (charm >= charmTriggerScript.charmRequired)
-			{
-				var save = DelusionSave.Instance;
-				if (save != null && !string.IsNullOrEmpty(charmTriggerScript.factKey))
-				{
-					save.Facts.SetFact(charmTriggerScript.factKey, true);
-					save.TriggerFactEvent();
-				}
-				charmTriggerScript.Callback_FactIsTrue();
-				UnityEngine.Debug.Log($"[DelusionPlayerSpell] charm SUCCESS '{charmTriggerScript.name}' charm={charm}");
-			}
-			else
-			{
-				UnityEngine.Debug.LogWarning($"[DelusionPlayerSpell] charm FAILED '{charmTriggerScript.name}' charm={charm}/{charmTriggerScript.charmRequired}");
-			}
-			ReturnToIdleFromLore();
-			return;
+			if (ds != null) ds.ChangeMana(-loreManaCost);
+			if (loreTriggerScript != null) loreTriggerScript.Activation(false);
 		}
-		if (loreTriggerScript != null)
-		{
-			loreTriggerScript.Activation(false);
-			UnityEngine.Debug.Log($"[DelusionPlayerSpell] lore activated '{loreTriggerScript.name}'");
+		else if (charmTriggerScript != null)
+	{
+			// Оригинал: виртуальный вызов слота 2 CharmTrigger (в порту — Callback_FactIsTrue).
+			charmTriggerScript.Callback_FactIsTrue();
 		}
+		currentSpell = null;
+		if (castBarParent != null) castBarParent.SetActive(false);
 		ReturnToIdleFromLore();
 	}
 
 	private void ReturnToIdleFromLore()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.CancelPlayerForcedLook();
+		var actions = DelusionPlayerActions.Instance;
+		if (_currentSpellState != SpellState.None && actions != null && actions.playerState == DelusionPlayerActions.PlayerState.CastingSpell)
+	{
+			actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+		}
+		_currentSpellState = SpellState.None;
 		loreTriggerScript = null;
-		charmTriggerScript = null;
-		loreManaCost = 0;
-		ReturnToIdle();
 	}
 
-	[IteratorStateMachine(typeof(_003CDelayedReturnToIdle_003Ed__52))]
 	private IEnumerator DelayedReturnToIdle()
 	{
-		return null;
+		yield return new WaitForSeconds(cancelTime);
+		ReturnToIdle();
+		StopCoroutine("TurnOffBook");
+		StartCoroutine("TurnOffBook");
 	}
 
 	private void ReturnToIdle()
 	{
+		var actions = DelusionPlayerActions.Instance;
+		if (_currentSpellState != SpellState.None && actions != null && actions.playerState == DelusionPlayerActions.PlayerState.CastingSpell)
+	{
+			actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+		}
 		_currentSpellState = SpellState.None;
-		castCharge = 0f;
-		currentSpell = null;
-		if (castBarParent != null)
-		{
-			castBarParent.SetActive(false);
-		}
-		if (playerAnims != null)
-		{
-			playerAnims.CancelCastAnim();
-		}
 	}
 
-	[IteratorStateMachine(typeof(_003CTurnOffBook_003Ed__54))]
 	private IEnumerator TurnOffBook()
 	{
-		return null;
+		yield return new WaitForSeconds(1f);
+		if (_currentSpellState == SpellState.None && playerAnims != null) playerAnims.DisableAllSpells();
 	}
 
 	internal void SpellBookClosing()
 	{
-		CancelCharging();
+		if (_currentSpellState == SpellState.Cancelling || _currentSpellState == SpellState.Firing)
+	{
+			StopCoroutine("DelayedReturnToIdle");
+			StartCoroutine("DelayedReturnToIdle");
+		}
 	}
 
 	private void SpellDivert(ItemInstance spell)
 	{
-		if (spell == null)
-		{
-			return;
+		if (currentSpell == null)
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.ConsoleLine("[SPELL] - Current spell is null.");
 		}
-		string id = (spell.itemInstanceID ?? "").ToLowerInvariant();
-		UnityEngine.Debug.Log($"[DelusionPlayerSpell] divert '{spell.ReturnItemName()}' id={id}");
-		if (id.Contains("teleport") || id.Contains("home"))
-		{
-			SpellTeleport();
-		}
-		else if (id.Contains("regen") || id.Contains("heal"))
-		{
-			SpellRegen();
-		}
-		else if (id.Contains("slow"))
-		{
-			SpellSlow();
-		}
-		else if (id.Contains("time") || id.Contains("pass"))
-		{
-			SpellPassTime();
-		}
-		else if (id.Contains("dispel") || id.Contains("cleanse"))
-		{
-			SpellDispel();
-		}
-		else if (id.Contains("fade") || id.Contains("invis"))
-		{
-			SpellFade();
-		}
-		else if (id.Contains("burn") || id.Contains("fire"))
-		{
-			SpellBurn();
-		}
-		else if (id.Contains("ultima"))
-		{
-			SpellUltima();
-		}
-		else if (id.Contains("poison"))
-		{
-			SpellPoisonFlechette();
-		}
-		else if (id.Contains("flechette") || id.Contains("dagger"))
-		{
-			SpellFlechette();
-		}
-		else if (id.Contains("charm") || id.Contains("entice"))
-		{
-			SpellCharm();
-		}
-		else if (id.Contains("shield") || id.Contains("ward"))
-		{
-			StartSpellShield();
-		}
-		else if (id.Contains("summon"))
-		{
-			SpellSummon(SummonType.Skeleton, false);
-		}
-		else if (id.Contains("missile") || id.Contains("bolt") || id.Contains("spell"))
-		{
-			SpellMissile();
-		}
+		if (spell == null || spell.item == null) return;
+		string id = spell.item.itemID;
+		if (id.Contains("spellSummonCaster")) SpellSummon(SummonType.Caster, false);
+		else if (id.Contains("spellSummonShield")) SpellSummon(SummonType.Shield, false);
+		else if (id.Contains("spellSummonRanged")) SpellSummon(SummonType.Archer, false);
+		else if (id.Contains("spellSummon")) SpellSummon(SummonType.Skeleton, false);
+		else if (id.Contains("spellTime")) SpellPassTime();
+		else if (id.Contains("spellHome")) SpellHome();
+		else if (id.Contains("spellPoisonFlech")) SpellPoisonFlechette();
+		else if (id.Contains("spellFade")) SpellFade();
+		else if (id.Contains("spellMissile")) SpellMissile();
+		else if (id.Contains("spellUltima")) SpellUltima();
+		else if (id.Contains("spellCharm")) SpellCharm();
+		else if (id.Contains("spellTeleport")) SpellTeleport();
+		else if (id.Contains("spellAirship")) SpellAirshipReturn();
+		else if (id.Contains("spellFlechette")) SpellFlechette();
+		else if (id.Contains("spellSlow")) SpellSlow();
+		else if (id.Contains("spellSpeed")) SpellSpeed();
+		else if (id.Contains("spellHeal")) SpellRegen();
+		else if (id.Contains("spellBurn")) SpellBurn();
+		else if (id.Contains("spellDispel")) SpellDispel();
 		else
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionPlayerSpell] unknown spell id '{id}', treating as missile");
-			SpellMissile();
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.ConsoleLine("[SPELL] - Wrong spell ID.");
 		}
 	}
 
 	public void DepleteSpellCost()
 	{
+		if (currentSpell == null) return;
 		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		int cost = _currentSpellState == SpellState.Lore || loreTriggerScript != null || charmTriggerScript != null
-			? (loreManaCost > 0 ? loreManaCost : 10)
-			: GetSpellCost(currentSpell);
-		if (cost > 0)
-		{
-			ds.ChangeMana(-cost);
-		}
+		if (ds != null) ds.ChangeMana(-GetSpellCost(currentSpell));
 	}
 
 	public static int GetSpellCost(ItemInstance spell)
@@ -815,144 +723,150 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	private float SpellCritical()
 	{
-		var ds = DelusionStats.Instance;
-		int wisdom = ds != null && ds.characterStats != null && ds.characterStats.wisdom != null ? ds.characterStats.wisdom.GetValue(true) : 0;
-		return Mathf.Clamp01(wisdom * 0.02f);
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.CheckItemBuffs("ringSpellcraft") && UnityEngine.Random.value < 0.25f)
+	{
+			// Порт: звук крита (DelusionAudio @104) опущен.
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("IconCasting", "NOTE_CRITICAL_CAST", false);
+			return 1.3f;
+		}
+		return 1f;
 	}
 
 	private void SpellSpeed()
 	{
+		int duration = CalculateSpellValue(10, 0.16666667f, true, false);
+		int amount = CalculateSpellValue(30, 1f, true, false);
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyAgility_SpeedOnly(amount, duration);
 		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.playerIsAgility = true;
-			ds.agilityBuffAmount = 1.5f;
-		}
-		UnityEngine.Debug.Log("[DelusionPlayerSpell] speed buff (agility pending in PlayerMove)");
+		if (ds != null) ds.agilityBuffAmount = amount;
+		var note = DelusionNote.Instance;
+		if (note != null) note.ConsoleLine("[SPEED SPELL], casting value: " + (amount / 100f).ToString());
+		if (spellEffects != null) spellEffects.ActivateSpeedStars(duration);
 	}
 
 	private void SpellHome()
 	{
-		SpellTeleport();
+		if (CheckCanTeleport())
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.ConsoleLine("Home Spell [1]");
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null) actions.PlayerMagicRespawn(false);
+		}
+		else
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("EmblemCross", "NOTE_CANNOT_CAST", false);
+		}
 	}
 
 	private void SpellAirshipReturn()
 	{
-		// Batch60: варп ближайшего дирижабля к игроку.
-		var ship = FindObjectOfType<AirshipController>();
-		if (ship != null)
-		{
-			ship.WarpToClosestDockToPlayer();
+		if (CheckCanTeleport())
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.ConsoleLine("Airship Return Spell");
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null) actions.PlayerMagicRespawn(true);
 		}
 		else
-		{
-			UnityEngine.Debug.LogWarning("[DelusionPlayerSpell] airship return: no AirshipController in scene");
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("EmblemCross", "NOTE_CANNOT_CAST", false);
 		}
 	}
 
 	private bool CheckCanTeleport()
 	{
-		return teleportEquipped && canTeleport && !teleportBlocked;
+		var regions = DelusionRegions.Instance;
+		if (regions != null && regions.currentMasterRegion == (DreadMasterRegions)5) return false;
+		if (teleportBlocked) return false;
+		var tasks = DelusionTasks.Instance;
+		var task = tasks != null ? tasks.GetPlayerTask("mainQuest") : null;
+		if (task != null && task.activeStage != null && task.activeStage.stage == 30) return false;
+		return true;
 	}
 
 	private void SpellRegen()
 	{
-		var ds = DelusionStats.Instance;
-		int heal = CalculateSpellValue(30, 2f, false);
-		if (ds != null)
-		{
-			ds.ChangeHealth(heal, false);
-		}
-		UnityEngine.Debug.Log($"[DelusionPlayerSpell] regen heal +{heal}");
+		int heal = CalculateSpellValue(10, 0.033333335f, true, false);
+		int dur = CalculateSpellValue(5, 0.13333334f, true, false);
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyRegenHeal(heal, dur);
+		if (spellEffects != null) spellEffects.ActivateSpiral(dur);
 	}
 
 	private void SpellSlow()
 	{
-		if (player == null)
-		{
-			return;
-		}
-		int dmg = CalculateSpellValue(10, 1f, false);
-		foreach (var stats in FindObjectsOfType<EnemyStats>())
-		{
-			if (stats == null || stats.enemyIsDying)
-			{
-				continue;
-			}
-			if (Vector3.Distance(stats.transform.position, player.transform.position) <= 7f)
-			{
-				stats.ApplySlow(0.5f);
-				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
-			}
-		}
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		float casting = cs != null && cs.casting != null ? cs.casting.GetValue() : 0f;
+		float slow = Mathf.Clamp(0.7f - ((int)casting / 10) / 3f, 0.3f, 0.7f);
+		UnityEngine.Debug.Log("Calculating slow %: " + slow.ToString());
+		if (playerAnims != null) playerAnims.FireSlowExplosion(0, slow);
 	}
 
 	private void SpellTeleport()
 	{
-		if (!CheckCanTeleport() || teleportTransform == null)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionPlayerSpell] teleport blocked equipped={teleportEquipped} can={canTeleport} blocked={teleportBlocked} target={teleportTransform != null}");
-			return;
-		}
-		PortPositionStore.Teleport(PlayerMove.instance, teleportTransform.position);
-		UnityEngine.Debug.Log("[DelusionPlayerSpell] teleported");
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.PlayerTransitTeleport(teleportTransform, false, false);
 	}
 
 	private void SpellPassTime()
 	{
 		var dn = DelusionDayNight.Instance;
-		if (dn != null)
-		{
-			dn.PassTime(240f);
-		}
+		if (dn == null || dn.RootPassTime(false, false)) return;
+		var ds = DelusionStats.Instance;
+		if (ds != null && currentSpell != null) ds.ChangeMana(currentSpell.ReturnStatValue());
+		var note = DelusionNote.Instance;
+		if (note != null) note.StartSimpleNote("IconCasting", "NOTE_CANT_PASS_TIME", true);
 	}
 
 	private void SpellDispel()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds != null && ds.characterStats != null)
-		{
-			ds.characterStats.ClearBuffs();
-			ds.RefreshStats();
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null) buffs.DispellAllBuffs();
+		int kills = 0;
+		if (summonSpawners != null)
+	{
+			for (int i = 0; i < summonSpawners.Count; i++)
+	{
+				var spawner = summonSpawners[i];
+				if (spawner == null || spawner.SpawnedInstanceForSpell == null) continue;
+				if (!spawner.SpawnedInstanceForSpell.activeInHierarchy) continue;
+				var ctrl = spawner.SpawnedInstanceForSpell.GetComponentInParent<EnemyController>();
+				if (ctrl != null)
+	{
+					ctrl.Die(false);
+					kills++;
+				}
+			}
 		}
-		UnityEngine.Debug.Log("[DelusionPlayerSpell] dispelled buffs");
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.ChangeMana(kills * 40);
+		if (spellEffects != null) spellEffects.ActivateGlyphs(1f);
 	}
 
 	private void SpellFade()
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("playerFaded", true);
-			save.TriggerFactEvent();
-		}
-		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.playerIsLucky = true;
-		}
-		UnityEngine.Debug.Log("[DelusionPlayerSpell] fade active (enemies ignore unprovoked player)");
+		int v = CalculateSpellValue(6, 0.13333334f, true, false);
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyFade(v);
+		if (spellEffects != null) spellEffects.ActivateVignette(v);
 	}
 
 	private void SpellBurn()
 	{
-		if (player == null)
-		{
-			return;
-		}
-		int dmg = CalculateSpellValue(20, 2f, true);
-		foreach (var stats in FindObjectsOfType<EnemyStats>())
-		{
-			if (stats == null || stats.enemyIsDying)
-			{
-				continue;
-			}
-			if (Vector3.Distance(stats.transform.position, player.transform.position) <= 6f)
-			{
-				stats.ApplyBurn(5);
-				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
-			}
-		}
+		int dmg = CalculateSpellValue(4, 0.3f, true, false);
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		float casting = cs != null && cs.casting != null ? cs.casting.GetValue() : 0f;
+		int shots = (int)Math.Round(casting * 0.4f) + 2;
+		int burn = (int)Math.Round(casting * 0.075f) + 1;
+		if (playerAnims != null) playerAnims.FireSpellMissile(PlayerAnimations.ActiveSpellType.Fireball, dmg, shots, burn, 0, 0);
 	}
 
 	private void FireFromPool(MissilePool pool, int dmg, int explosionDmg, int burn, int poison)
@@ -967,53 +881,49 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	private void SpellMissile()
 	{
-		int dmg = CalculateSpellValue(20, 2f, true);
-		FireFromPool(playerAnims != null ? playerAnims.fireballPool : null, dmg, dmg / 2, 0, 0);
+		int dmg = CalculateSpellValue(2, 0.25f, true, false);
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		float casting = cs != null && cs.casting != null ? cs.casting.GetValue() : 0f;
+		int count = (int)Math.Round(casting * 0.25f) + 1;
+		if (count < 2) count = 2;
+		if (playerAnims != null) playerAnims.FireSpellMissile(PlayerAnimations.ActiveSpellType.Lightning, dmg, count, 0, 0, 0);
 	}
 
 	private void SpellFlechette()
 	{
-		int dmg = CalculateSpellValue(15, 2f, true);
-		FireFromPool(playerAnims != null ? playerAnims.flechettePool : null, dmg, 0, 0, 0);
+		int dmg = CalculateSpellValue(-1, 0.3f, true, false);
+		if (dmg < 2) dmg = 2;
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		float casting = cs != null && cs.casting != null ? cs.casting.GetValue() : 0f;
+		int count = (int)Math.Round(casting * 0.1f) - 1;
+		if (count < 2) count = 2;
+		if (playerAnims != null) playerAnims.FireSpellMissile(PlayerAnimations.ActiveSpellType.Flechette, dmg, count, 0, 0, 0);
 	}
 
 	private void SpellUltima()
 	{
-		int dmg = CalculateSpellValue(40, 3f, true);
-		if (player == null) return;
-		foreach (var stats in FindObjectsOfType<EnemyStats>())
-		{
-			if (stats != null && !stats.enemyIsDying && Vector3.Distance(stats.transform.position, player.transform.position) <= 10f)
-			{
-				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
-			}
-		}
-		FireFromPool(playerAnims != null ? playerAnims.ultimaPool : null, dmg, dmg, 0, 0);
+		int dmg = CalculateSpellValue(10, 1.5f, true, false);
+		if (playerAnims != null) playerAnims.FireSpellMissile(PlayerAnimations.ActiveSpellType.Ultima, 0, dmg, 0, 0, 0);
 	}
 
 	private void SpellPoisonFlechette()
 	{
-		int dmg = CalculateSpellValue(12, 2f, false);
-		FireFromPool(playerAnims != null ? playerAnims.poisonFlechettePool : null, dmg, 0, 0, 5);
+		int dmg = CalculateSpellValue(-1, 0.3f, true, false);
+		if (dmg < 2) dmg = 2;
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		float casting = cs != null && cs.casting != null ? cs.casting.GetValue() : 0f;
+		int count = (int)Math.Round(casting * 0.1f) - 1;
+		if (count < 2) count = 2;
+		int poison = (int)Math.Round(casting * 0.1f) + 3;
+		if (playerAnims != null) playerAnims.FireSpellMissile(PlayerAnimations.ActiveSpellType.PoisonFlechette, dmg, count, 0, poison, 0);
 	}
 
 	private void SpellCharm()
 	{
-		var cam = PortBootstrap.PlayerCam;
-		if (cam == null)
-		{
-			return;
-		}
-		if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 12f))
-		{
-			var ec = hit.collider.GetComponentInParent<EnemyController>();
-			if (ec != null)
-			{
-				CharmEnemy(ec);
-				return;
-			}
-		}
-		UnityEngine.Debug.LogWarning("[DelusionPlayerSpell] SpellCharm: no enemy in view");
+		if (playerAnims != null) playerAnims.FireSpellMissile(PlayerAnimations.ActiveSpellType.Charm, 0, 0, 0, 0, EnticePower());
 	}
 
 	public int EnticePower()
@@ -1046,67 +956,175 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 
 	private int SummonLimit(bool useCharm = false)
 	{
-		return useCharm ? 1 : 2;
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		float statVal = 0f;
+		if (cs != null)
+	{
+			var st = useCharm ? cs.charm : cs.casting;
+			if (st != null) statVal = st.GetValue();
+		}
+		int limit = (int)statVal / 10;
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null)
+	{
+			if (buffs.CheckItemBuffs("summonAccessory")) limit += 1;
+			if (buffs.CheckItemBuffs("summonRing")) limit += 1;
+		}
+		return limit + 1;
 	}
 
 	public bool SpellSummon(SummonType type, bool useCharm = false)
 	{
-		// Призыв через EnemySpawner-сцены (summonReferences) — пока лог: спавнеры не портированы.
-		int existing = summonSpawners != null ? summonSpawners.Count : 0;
-		if (existing >= SummonLimit(useCharm))
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionPlayerSpell] SpellSummon: limit {SummonLimit(useCharm)} reached");
+		var ds = DelusionStats.Instance;
+		var cs = ds != null ? ds.characterStats : null;
+		float statVal = 0f;
+		if (cs != null)
+	{
+			var st = useCharm ? cs.charm : cs.casting;
+			if (st != null) statVal = st.GetValue();
+		}
+		int limit = SummonLimit(useCharm);
+		int index;
+		if (summonSpawners.Count < limit)
+	{
+			var refs = summons[type];
+			var go = Instantiate(refs.summonPrefab, player.transform.position, Quaternion.identity);
+			var spawner = go.GetComponentInParent<EnemySpawner>();
+			summonSpawners.Add(spawner);
+			index = summonSpawners.Count - 1;
+		}
+		else
+	{
+			index = -1;
+			for (int i = 0; i < summonSpawners.Count; i++)
+	{
+				var sp = summonSpawners[i];
+				if (sp == null || sp.SpawnedInstanceForSpell == null) continue;
+				if (!sp.SpawnedInstanceForSpell.activeInHierarchy) { index = i; break; }
+			}
+			if (index < 0)
+	{
+				var note0 = DelusionNote.Instance;
+				if (note0 != null) note0.StartSimpleNote("EmblemCross", "NOTE_CANNOT_SUMMON", false);
+				return false;
+			}
+			var oldSpawner = summonSpawners[index];
+			if (oldSpawner != null && oldSpawner.SpawnedInstanceForSpell != null) Destroy(oldSpawner.SpawnedInstanceForSpell);
+			// Порт: оригинал заменяет спавнер в слоте (ISIL 288-337 не разрешён полностью); переиспользуем слот.
+		}
+		Vector3 spawnPos = player.transform.position + player.transform.forward * 4f;
+		UnityEngine.AI.NavMeshHit hit;
+		if (!UnityEngine.AI.NavMesh.SamplePosition(spawnPos, out hit, 4f, -1))
+	{
+			UnityEngine.Debug.Log("failed to summon -- no navmesh hit");
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("EmblemCross", "NOTE_CANNOT_SUMMON", false);
 			return false;
 		}
-		UnityEngine.Debug.Log($"[DelusionPlayerSpell] SpellSummon {type} useCharm={useCharm} (spawners pending)");
-		return false;
+		var spawner = summonSpawners[index];
+		if (spawner != null)
+	{
+			if (statVal > 80f) spawner.myLevel = (EnemyController.CombatantLevel)2;
+			else if (statVal > 50f) spawner.myLevel = (EnemyController.CombatantLevel)1;
+			else spawner.myLevel = (EnemyController.CombatantLevel)0;
+		}
+		if (spawner != null && spawner.SpawnedInstanceForSpell != null && spawner.SpawnedInstanceForSpell.activeInHierarchy)
+	{
+			UnityEngine.Debug.Log("failed to summon -- skeleton already exists");
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("EmblemCross", "NOTE_CANNOT_SUMMON", false);
+			return false;
+		}
+		StartCoroutine(DelayedSummon(summonDelay, index, hit.position, useCharm, type));
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.TriggerSteamAchievement_AndFact("47_SUMMON", "NoRoomInHell");
+		return true;
 	}
 
-	[IteratorStateMachine(typeof(_003CDelayedSummon_003Ed__81))]
 	private IEnumerator DelayedSummon(float delay, int spawnerIndex, Vector3 position, bool useCharm, SummonType type)
 	{
-		return null;
+		if (summonEffect != null)
+	{
+			summonEffect.transform.position = position;
+			summonEffect.gameObject.SetActive(true);
+			summonEffect.StartEffect();
+		}
+		yield return new WaitForSeconds(delay);
+		var spawner = summonSpawners[spawnerIndex];
+		spawner.transform.position = position;
+		var monitor = spawner.SpawnedInstanceForSpell != null ? spawner.SpawnedInstanceForSpell.GetComponentInParent<SummonMonitor>() : null;
+		var refs = summons[type];
+		string summonName = string.Empty;
+		if (refs != null && refs.namePoolSize != 0)
+	{
+			string key = string.Format("{0}_{1}", refs.namePoolPrefix, refs.namePoolIndex);
+			var textFiles = DelusionTextFiles.Instance;
+			summonName = textFiles != null ? textFiles.GetText(key) : key;
+			refs.namePoolIndex = (refs.namePoolIndex + 1) % refs.namePoolSize;
+		}
+		if (monitor != null)
+	{
+			monitor.summonName = summonName;
+			monitor.Initialize();
+		}
+		Action onRespawn = () =>
+	{
+			var sp = spawnerIndex >= 0 && spawnerIndex < summonSpawners.Count ? summonSpawners[spawnerIndex] : null;
+			var ctrl = sp != null && sp.SpawnedInstanceForSpell != null ? sp.SpawnedInstanceForSpell.GetComponentInParent<EnemyController>() : null;
+			var pa = player != null ? player.GetComponentInParent<PlayerAgent>() : null;
+			if (ctrl != null && pa != null) ctrl.NotifyAgent(pa, 0, 0f);
+			// Порт: неразрешённые вызовы b__0 на компонентах спавна (токены типов) опущены.
+		};
+		spawner.RespawnEnemy(true, onRespawn);
+		// Оригинал: после респавна пишет useCharm в поле @44 компонента спавна (имя не разрешено; пропуск).
 	}
 
 	private void KillAllSummons()
 	{
-		if (summonSpawners != null)
-		{
-			foreach (var spawner in summonSpawners)
-			{
-				if (spawner != null)
-				{
-					Destroy(spawner.gameObject);
-				}
-			}
-			summonSpawners.Clear();
+		if (summonSpawners == null) return;
+		for (int i = 0; i < summonSpawners.Count; i++)
+	{
+			var spawner = summonSpawners[i];
+			if (spawner == null || spawner.SpawnedInstanceForSpell == null) continue;
+			if (!spawner.SpawnedInstanceForSpell.activeInHierarchy) continue;
+			var ctrl = spawner.SpawnedInstanceForSpell.GetComponentInParent<EnemyController>();
+			if (ctrl != null) ctrl.Die(false);
 		}
-		EndCharm();
 	}
 
 	private void EndCharm()
 	{
-		if (charmed != null)
-		{
-			var stats = charmed.GetComponent<EnemyStats>();
-			if (stats != null)
-			{
-				stats.RecoverCharmed();
-			}
-			charmed = null;
-		}
-		m_charmTimer = 0f;
+		if (charmed == null) return;
+		if (charmed.myStats != null) charmed.myStats.isCharmed = 0;
+		if (charmed.myStats != null) charmed.myStats.RecoverCharmed();
 	}
 
 	private void SpellSprite(ItemInstance spell)
 	{
-		if (playerAnims != null && spell != null)
-		{
-			playerAnims.ChangeSpellSprite(spell.itemInstanceID);
-		}
-		if (playerAnims != null && playerAnims.spellSprite != null && spell != null)
-		{
-			playerAnims.spellSprite.sprite = spell.ReturnItemSprite();
-		}
+		if (spell == null || spell.item == null) return;
+		string id = spell.item.itemID;
+		string sprite = null;
+		if (id.Contains("spellShield")) sprite = "smallShield";
+		else if (id.Contains("spellSummonCaster")) sprite = "smallSummonCaster";
+		else if (id.Contains("spellSummonShield")) sprite = "smallSummonShield";
+		else if (id.Contains("spellSummonRanged")) sprite = "smallSummonRanged";
+		else if (id.Contains("spellSummon")) sprite = "smallSummon";
+		else if (id.Contains("spellTime")) sprite = "smallTime";
+		else if (id.Contains("spellPoisonFlech")) sprite = "smallPoisonFlechette";
+		else if (id.Contains("spellMissile")) sprite = "smallMissile";
+		else if (id.Contains("spellUltima")) sprite = "smallUltima";
+		else if (id.Contains("spellHome")) sprite = "smallHome";
+		else if (id.Contains("spellTeleport")) sprite = "smallTeleport";
+		else if (id.Contains("spellFade")) sprite = "smallFade";
+		else if (id.Contains("spellAirship")) sprite = "smallAirship";
+		else if (id.Contains("spellFlechette")) sprite = "smallFlechette";
+		else if (id.Contains("spellCharm")) sprite = "smallEntice";
+		else if (id.Contains("spellSpeed")) sprite = "smallSpeed";
+		else if (id.Contains("spellHeal")) sprite = "smallHeal";
+		else if (id.Contains("spellBurn")) sprite = "smallBurn";
+		else if (id.Contains("spellSlow")) sprite = "smallSlow";
+		else if (id.Contains("spellDispel")) sprite = "smallDispel";
+		if (sprite != null && playerAnims != null) playerAnims.ChangeSpellSprite(sprite);
 	}
 }
