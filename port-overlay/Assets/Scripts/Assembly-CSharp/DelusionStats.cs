@@ -230,25 +230,15 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public override void Init()
 	{
-		if (characterStats == null)
-		{
-			Debug.LogWarning("[DelusionStats] Init (port): characterStats SO not assigned");
-			return;
-		}
+		// Порт: синхронизация монеты из факта и зеркала фактов (в оригинале Init только ResetStats).
 		SyncCoinFromFactIfNeeded();
-		if (resetOnAwake)
-		{
-			ResetAllStats();
-		}
-		// Числовые зеркала для ValidateCharmCondition и диалоговых проверок.
+		if (characterStats != null) characterStats.ResetStats();
 		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
+		if (save != null && save.Facts != null && characterStats != null)
+	{
 			save.Facts.SetFact("charm", GetCharmSkill());
 			save.Facts.SetFact("coin", characterStats.coin);
 		}
-		RefreshStats();
-		Debug.Log($"[DelusionStats] Init (port): hp={characterStats.currentHealth:F0}/{MaxHealth()} mana={characterStats.currentMana:F0}/{MaxMana()} stam={characterStats.currentStamina:F0}/{MaxStamina()} coin={characterStats.coin}");
 	}
 
 	public override void OnDestroy()
@@ -267,24 +257,6 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 	}
 
 	// Порт: троттлинг SlowUpdate (в оригинале его дёргал менеджер; здесь — свой таймер).
-	private void Update()
-	{
-		m_slowTimer += Time.unscaledDeltaTime;
-		if (m_slowTimer >= 0.25f)
-		{
-			m_slowTimer = 0f;
-			SlowUpdate();
-		}
-		if (staminaWarningDelay)
-		{
-			m_stamWarnTimer += Time.unscaledDeltaTime;
-			if (m_stamWarnTimer >= 2f)
-			{
-				staminaWarningDelay = false;
-				m_stamWarnTimer = 0f;
-			}
-		}
-	}
 
 	private void SlowUpdate()
 	{
@@ -318,8 +290,7 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	private void StaminaWarningDelay()
 	{
-		staminaWarningDelay = true;
-		m_stamWarnTimer = 0f;
+		staminaWarningDelay = false;
 	}
 
 	private void BuffColouredText(StatCore stat, Text text)
@@ -334,23 +305,11 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ResetAllStats()
 	{
-		if (characterStats != null)
-		{
-			characterStats.ResetStats();
-		}
+		if (characterStats != null) characterStats.ResetStats();
 		playerIsPoisoned = 0;
-		playerIsRegen = 0;
 		healthRegenerates = false;
-		regenPotion = false;
 		manaRegenerates = false;
-		playerIsFatigued = false;
-		playerIsCursed = false;
-		playerIsAgility = false;
 		playerManaDrain_Truth = false;
-		playerManaDrain_Stamina = false;
-		playerIsLucky = false;
-		stamThresholdBuff = false;
-		RefreshStats();
 	}
 
 	public void RefreshStats()
@@ -457,24 +416,53 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void RemoveAllModsOfType(StatModifier.StatModType modType)
 	{
-		var all = AllStats();
-		if (all == null)
-		{
-			return;
-		}
-		foreach (var stat in all)
-		{
-			if (stat != null)
-			{
-				stat.RemoveAllModsOfType(modType);
-			}
-		}
-		RefreshStats();
+		var cs = characterStats;
+		if (cs == null) return;
+		cs.maxHealth?.RemoveAllModsOfType(modType);
+		cs.maxMana?.RemoveAllModsOfType(modType);
+		cs.maxStamina?.RemoveAllModsOfType(modType);
+		cs.regen?.RemoveAllModsOfType(modType);
+		cs.damage?.RemoveAllModsOfType(modType);
+		cs.lockpick?.RemoveAllModsOfType(modType);
+		cs.lore?.RemoveAllModsOfType(modType);
+		cs.charm?.RemoveAllModsOfType(modType);
+		cs.agility?.RemoveAllModsOfType(modType);
+		cs.casting?.RemoveAllModsOfType(modType);
+		cs.defence?.RemoveAllModsOfType(modType);
+		cs.barter?.RemoveAllModsOfType(modType);
+		cs.armour?.RemoveAllModsOfType(modType);
+		cs.weapon1Damage?.RemoveAllModsOfType(modType);
+		cs.weapon2Damage?.RemoveAllModsOfType(modType);
 	}
 
 	public void RefreshStoryModifiers()
 	{
-		RefreshStats();
+		var cs = characterStats;
+		if (cs == null) return;
+		cs.damage?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		cs.lockpick?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		cs.lore?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		cs.charm?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		cs.agility?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		cs.casting?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		cs.defence?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		cs.barter?.RemoveAllModsOfType(StatModifier.StatModType.CharacterCreation);
+		var mod1 = new StatModifier(20, StatModifier.StatModType.CharacterCreation, this);
+		var mod2 = new StatModifier(20, StatModifier.StatModType.CharacterCreation, this);
+		switch (cs.charStoryCareer)
+	{
+			case CharBackstoryStat.Might: cs.damage?.AddModifier(mod1); break;
+			case CharBackstoryStat.Guile: cs.lockpick?.AddModifier(mod1); break;
+			case CharBackstoryStat.Wisdom: cs.lore?.AddModifier(mod1); break;
+			case CharBackstoryStat.Persona: cs.charm?.AddModifier(mod1); break;
+		}
+		switch (cs.charStoryDownfall)
+	{
+			case CharBackstoryStat.Might: cs.defence?.AddModifier(mod2); break;
+			case CharBackstoryStat.Guile: cs.agility?.AddModifier(mod2); break;
+			case CharBackstoryStat.Wisdom: cs.casting?.AddModifier(mod2); break;
+			case CharBackstoryStat.Persona: cs.barter?.AddModifier(mod2); break;
+		}
 	}
 
 	public void ResetDelusions()
@@ -492,8 +480,22 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void ApplyCharCreationDelusions()
 	{
-		// Создание персонажа (CharCreation UI) — отдельный этап; здесь только рефреш.
-		RefreshStats();
+		var cs = characterStats;
+		if (cs == null) return;
+		StatCore core = null;
+		switch (cs.charStoryYouth)
+	{
+			case CharBackstoryStat.Might: core = cs.might; break;
+			case CharBackstoryStat.Guile: core = cs.guile; break;
+			case CharBackstoryStat.Wisdom: core = cs.wisdom; break;
+			case CharBackstoryStat.Persona: core = cs.persona; break;
+			default: UnityEngine.Debug.Log("No Char Creation delusion points to apply."); return;
+		}
+		if (core != null)
+	{
+			core.IncreaseCoreStat();
+			core.IncreaseCoreStat();
+		}
 	}
 
 	private static void SetBarValue(GameObject bar, float normalized)
@@ -1002,25 +1004,19 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 
 	public void LowStaminaWarning()
 	{
-		if (staminaWarningDelay)
-		{
-			return;
-		}
-		if (staminaFlashScript != null)
-		{
-			staminaFlashScript.EnableFlashes();
-		}
-		StaminaWarningDelay();
+		if (staminaWarningDelay) return;
+		// Порт: звук предупреждения (DelusionAudio @392) опущен — имя клипа не разрешено.
+		if (staminaFlashScript != null) staminaFlashScript.EnableFlashes();
+		staminaWarningDelay = true;
 	}
 
 	public void ChangePicks(int amount)
 	{
-		if (characterStats == null)
-		{
-			return;
-		}
-		CalculateMaxPicks();
-		characterStats.picks = Mathf.Clamp(characterStats.picks + amount, 0, characterStats.maxPicks);
+		if (characterStats == null) return;
+		characterStats.picks += amount;
+		characterStats.picks = Mathf.Clamp(characterStats.picks, 0, characterStats.maxPicks);
+		var display = FindObjectOfType<LockpickCounterDisplay>();
+		if (display != null) display.RevealPickDisplay(3f);
 		UpdateCharacterGUI();
 	}
 
