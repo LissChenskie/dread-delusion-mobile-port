@@ -30,7 +30,6 @@ public class TransitAcademyPortal : MonoBehaviour, ISaveable
 
 	private void OnEnable()
 	{
-		QuestObjectRef = GetComponent<QuestObject>();
 		if (saveData == null)
 		{
 			saveData = new SaveData();
@@ -66,7 +65,6 @@ public class TransitAcademyPortal : MonoBehaviour, ISaveable
 
 	private void InitialSetup()
 	{
-		QuestObjectRef = GetComponent<QuestObject>();
 		if (saveData == null)
 		{
 			saveData = new SaveData();

@@ -80,13 +80,13 @@ public class FruitTree : UsableBase, ISaveable
 		{
 			var audio = DelusionAudio.Instance;
 			if (audio != null) audio.PlayAudio(itemPickupSound);
-			else UnityEngine.Debug.PlayClipAtPoint(itemPickupSound, transform.position);
+			else UnityEngine.AudioSource.PlayClipAtPoint(itemPickupSound, transform.position);
 		}
 		SetFruitExists(false);
 		if (respawn != null)
 		{
 			respawn.ToggleActivate(true);
-			respawn.OverrideDaysUntilRespawn(maxDaysUntilRespawn);
+			respawn.OverrideDaysUntilSpawn(maxDaysUntilRespawn);
 		}
 		UnityEngine.Debug.Log($"[FruitTree] ate fruit hp={healHP} mp={healMP} sp={healSP}");
 	}
