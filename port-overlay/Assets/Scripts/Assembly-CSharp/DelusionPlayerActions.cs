@@ -1739,7 +1739,6 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 			return;
 		}
 		playerState = PlayerState.UsingItem;
-		SharedPotionStart(isQuickSlot, itemToUse);
 		var ds = DelusionStats.Instance;
 		int statValue = itemToUse.ReturnStatValue();
 		var inv = DelusionInventory.Instance;
@@ -1754,32 +1753,42 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		}
 		else if (id.Contains("health") || id.Contains("potion") && statValue > 0 && id.Contains("hp"))
 		{
-			if (ds != null) ds.ChangeHealth(statValue, false);
+			StartCoroutine(UseHealthPotion(isQuickSlot, itemToUse));
+			consumed = false;
 		}
 		else if (id.Contains("mana"))
 		{
-			if (ds != null) ds.ChangeMana(statValue);
+			StartCoroutine(UseManaPotion(isQuickSlot, itemToUse));
+			consumed = false;
 		}
 		else if (id.Contains("stamina"))
 		{
-			if (ds != null) ds.ChangeStamina(statValue, false);
+			StartCoroutine(UseStaminaPotion(isQuickSlot, itemToUse));
+			consumed = false;
 		}
 		else if (id.Contains("regen"))
 		{
-			if (ds != null && ds.characterStats != null)
-			{
-				if (ds.characterStats.simpleBuffs == null) ds.characterStats.simpleBuffs = new List<string>();
-				if (!ds.characterStats.simpleBuffs.Contains("regen")) ds.characterStats.simpleBuffs.Add("regen");
-				ds.RefreshStats();
-			}
+			StartCoroutine(UseRegenPotion(isQuickSlot, itemToUse));
+			consumed = false;
 		}
 		else if (id.Contains("luck"))
 		{
-			if (ds != null) ds.playerIsLucky = true;
+			StartCoroutine(UseLuckPotion(isQuickSlot, itemToUse));
+			consumed = false;
+		}
+		else if (id.Contains("shield"))
+		{
+			StartCoroutine(UseShieldingPotion(isQuickSlot, itemToUse));
+			consumed = false;
+		}
+		else if (id.Contains("spellcast") || id.Contains("cast"))
+		{
+			StartCoroutine(UseSpellcastPotion(isQuickSlot, itemToUse));
+			consumed = false;
 		}
 		else if (id.Contains("poison"))
 		{
-			if (ds != null) ds.TakeBuffDamage(Mathf.Abs(statValue), false);
+			StartCoroutine(UsePoisonPotion(isQuickSlot, itemToUse));
 			consumed = false;
 		}
 		else if (id.Contains("throw") || id.Contains("knife") || id.Contains("bomb"))
@@ -1922,11 +1931,17 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private void SharedPotionStart(bool isQuickSlot, ItemInstance itemInst)
 	{
-		if (playerAnims != null && itemInst != null)
+		playerState = PlayerState.UsingItem;
+		if (!isQuickSlot)
 		{
-			playerAnims.EnablePotionGraphics(null);
+			var inv = DelusionInventory.Instance;
+			if (inv != null && itemInst != null && itemInst.item != null) inv.RemoveItemByID(itemInst.item.itemID, itemInst.rarity, itemInst.item.hasRarity, 1, false);
 		}
-		UnityEngine.Debug.Log($"[DelusionPlayerActions] potion start '{(itemInst != null ? itemInst.itemInstanceID : "null")}' quick={isQuickSlot}");
+		else
+		{
+			var equip = DelusionEquipment.Instance;
+			if (equip != null) equip.DepleteEquippedStackableItem(eqpUseablesSlot, 1);
+		}
 	}
 
 	private IEnumerator UseWineBottle(bool isQuickSlot, ItemInstance itemInst)
@@ -2004,7 +2019,19 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private IEnumerator UseHealthPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionHealth);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	var cs = ds.characterStats;
+	int heal = cs.barter.GetValue() / 10 + (cs.might.GetValue(true) + 50);
+	var buffs = DelusionBuffs.Instance;
+	if (buffs != null && buffs.CheckItemBuffs("ringPotion")) heal += 25;
+	ds.ChangeHealth(heal, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
 
 	private IEnumerator UseElixir(bool isQuickSlot, ItemInstance itemInst)
@@ -2014,12 +2041,37 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private IEnumerator UseStaminaPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionStamina);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	int bonus = ds.characterStats.barter.GetValue() / 10;
+	var buffs = DelusionBuffs.Instance;
+	bonus += buffs != null && buffs.CheckItemBuffs("ringPotion") ? 65 : 40;
+	ds.ChangeStaminaThreshold(bonus);
+	// Константа [0x181DAFC40] не разрешена; принята 0.5.
+	ds.ChangeStamina((int)System.Math.Round(bonus * 0.5), false, 1f);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
 
 	private IEnumerator UseManaPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionMana);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	var cs = ds.characterStats;
+	int mana = cs.barter.GetValue() / 10 + (cs.wisdom.GetValue(true) + 40);
+	var buffs = DelusionBuffs.Instance;
+	if (buffs != null && buffs.CheckItemBuffs("ringPotion")) mana += 20;
+	ds.ChangeMana(mana);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
 
 	private IEnumerator UseTruthPotion(bool isQuickSlot, ItemInstance itemInst)
@@ -2029,27 +2081,91 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private IEnumerator UsePoisonPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionPoison);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	int barter = ds.characterStats.barter.GetValue();
+	var buffs = DelusionBuffs.Instance;
+	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
+	// Константы [0x181DAFCA0]/[0x181DAFC50] не разрешены; приняты 0.5/5.
+	float playerDur = barter / 10f + 0.5f + (ring ? 5f : 0f);
+	int enemyDur = (ring ? 15 : 10) + barter / 40;
+	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyPoisonedWeapons(enemyDur, playerDur);
 	}
 
 	private IEnumerator UseLuckPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirTurq);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	var buffs = DelusionBuffs.Instance;
+	int duration = (buffs != null && buffs.CheckItemBuffs("ringPotion") ? 45 : 30) + ds.characterStats.barter.GetValue();
+	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyLuck(duration, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
 
 	private IEnumerator UseRegenPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirOrange);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	int barter = ds.characterStats.barter.GetValue();
+	var buffs = DelusionBuffs.Instance;
+	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
+	// Константы [0x181DAFC68]/[0x181DAFC94]/[0x181DAFC50] не разрешены; приняты 0.1/10/5.
+	int value = (int)(barter * 0.1f + 10f + (ring ? 5f : 0f));
+	int duration = (ring ? 10 : 5) + barter / 25;
+	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyRegenBuff(value, duration, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
 
 	private IEnumerator UseShieldingPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionDef);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	int barter = ds.characterStats.barter.GetValue();
+	var buffs = DelusionBuffs.Instance;
+	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
+	// Константы [0x181DAFC68]/[0x181DAFC94]/[0x181DAFC50] не разрешены; приняты 0.1/10/5.
+	int value = (int)(barter * 0.1f + 10f + (ring ? 5f : 0f));
+	int duration = (ring ? 10 : 5) + barter / 25;
+	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyDefenceBuff(value, duration, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
 
 	private IEnumerator UseSpellcastPotion(bool isQuickSlot, ItemInstance itemInst)
 	{
-		return null;
+	SharedPotionStart(isQuickSlot, itemInst);
+	if (playerAnims != null) playerAnims.TriggerPotionAnimation(playerAnims.potionElixirPurple);
+	// Выдержка [0x181DAFD9C] не разрешена; принята 0.8f.
+	yield return new WaitForSeconds(0.8f);
+	var ds = DelusionStats.Instance;
+	if (ds == null || ds.characterStats == null) yield break;
+	int barter = ds.characterStats.barter.GetValue();
+	var buffs = DelusionBuffs.Instance;
+	bool ring = buffs != null && buffs.CheckItemBuffs("ringPotion");
+	// Константы [0x181DAFC68]/[0x181DAFC94]/[0x181DAFC50] не разрешены; приняты 0.1/10/5.
+	int value = (int)(barter * 0.1f + 10f + (ring ? 5f : 0f));
+	int duration = (ring ? 10 : 5) + barter / 25;
+	if (buffs != null && buffs.buffData != null) buffs.buffData.ApplyCastBuff(value, duration, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.potionDrink);
 	}
 
 	private IEnumerator ItemEffectDuration(Callback callback, float duration)
