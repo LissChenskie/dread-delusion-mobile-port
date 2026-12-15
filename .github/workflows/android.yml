@@ -47,6 +47,12 @@ jobs:
           python3 -m pip install --quiet --break-system-packages tree-sitter tree-sitter-c-sharp || echo "::warning::tree-sitter не установлен — тесты линтера будут пропущены"
           python3 -m unittest discover -s port-overlay/ci -p 'test_*.py' -v
 
+      - name: StoryCore тесты (.NET) — локализация диалогов, условия фактов, параметры задач
+        run: dotnet run --project port-overlay/ci/StoryCoreTests -c Release
+        env:
+          DOTNET_NOLOGO: "1"
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
       - name: Ignore generated project in git status (builder dirty-check)
         run: |
           printf "game-project/\n.release-assets/\n" >> .git/info/exclude

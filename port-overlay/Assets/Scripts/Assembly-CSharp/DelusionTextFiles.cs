@@ -101,9 +101,78 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 		return textString ?? "";
 	}
 
+	// Порт: ключи диалогов вида "<тег><id>" (например "<cwk><Reza20>") резолвятся через TextDB.TaggedAssets
+	// (тег -> TextAsset с таблицей "ID|English|..."). Раньше метод возвращал сырой ключ, и весь диалоговый
+	// текст игры (~10 800 реплик) показывался как "<cwk><...>". Чистая логика разбора — PortStoryCore.
 	public string GetTextByTags(string tags)
 	{
-		return tags ?? "";
+		string tag;
+		string id;
+		if (!PortStoryCore.TryParseKey(tags, out tag, out id))
+		{
+			return PortStoryCore.FormatText(tags);
+		}
+		string text;
+		if (TryGetTagged(tag, id, out text))
+		{
+			return PortStoryCore.FormatText(text);
+		}
+		return tags;
+	}
+
+	private Dictionary<string, Dictionary<string, string>> taggedTables;
+
+	private HashSet<string> warnedTaggedKeys;
+
+	private bool TryGetTagged(string tag, string id, out string text)
+	{
+		text = null;
+		if (taggedTables == null)
+		{
+			taggedTables = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+		}
+		Dictionary<string, string> table;
+		if (!taggedTables.TryGetValue(tag, out table))
+		{
+			TextAsset asset = FindTaggedAsset(tag);
+			table = asset != null ? PortStoryCore.ParseTable(asset.text) : null;
+			taggedTables[tag] = table;
+			UnityEngine.Debug.Log($"[DelusionTextFiles] dialogue table '{tag}': {(table != null ? table.Count + " rows" : "NOT FOUND")}");
+		}
+		if (table != null && table.TryGetValue(id, out text) && text != null)
+		{
+			return true;
+		}
+		if (warnedTaggedKeys == null)
+		{
+			warnedTaggedKeys = new HashSet<string>(StringComparer.Ordinal);
+		}
+		if (warnedTaggedKeys.Add(tag + "/" + id))
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionTextFiles] text key <{tag}><{id}> not found");
+		}
+		return false;
+	}
+
+	private TextAsset FindTaggedAsset(string tag)
+	{
+		if (TextDB != null && TextDB.TaggedAssets != null)
+		{
+			foreach (TagToTextSet set in TextDB.TaggedAssets)
+			{
+				if (set != null && set.Tag == tag && set.TxtAsset != null)
+				{
+					return set.TxtAsset;
+				}
+			}
+		}
+		// Запасной путь, если TextDB не назначен: те же таблицы лежат в Resources.
+		string path;
+		if (PortStoryCore.TablePaths.TryGetValue(tag, out path))
+		{
+			return Resources.Load<TextAsset>(path);
+		}
+		return null;
 	}
 
 	public static string GetTextByTagsStatic(string tags, Dictionary<string, Dictionary<string, string>> dict)
@@ -119,7 +188,11 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 
 	public string GetTextByTags(string npcTag, string textTag, string languageTag = null, string styleTag = null)
 	{
-		// Tag-система TextDB пока не парсится — отдаём textTag как есть (видимые плейсхолдеры вместо пустоты).
+		string text;
+		if (!string.IsNullOrEmpty(npcTag) && !string.IsNullOrEmpty(textTag) && TryGetTagged(npcTag, textTag, out text))
+		{
+			return PortStoryCore.FormatText(text);
+		}
 		return !string.IsNullOrEmpty(textTag) ? textTag : (npcTag ?? "");
 	}
 
@@ -164,8 +237,22 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 
 	public void StartParsingGeneral(TextAsset textAsset)
 	{
-		// Общий текст/теги (TextDB) — отдельный этап; задачи и меню не блокируем.
-		UnityEngine.Debug.Log("[DelusionTextFiles] StartParsingGeneral (port): deferred, menu texts unavailable");
+		// Общие тексты (generalData_AllLanguages): строки "KEY|English|French|...". Берём английскую колонку.
+		if (textAsset == null)
+		{
+			UnityEngine.Debug.LogWarning("[DelusionTextFiles] StartParsingGeneral (port): null TextAsset");
+			return;
+		}
+		if (menuTextData == null)
+		{
+			menuTextData = new Dictionary<string, string>();
+		}
+		Dictionary<string, string> rows = PortStoryCore.ParseTable(textAsset.text);
+		foreach (KeyValuePair<string, string> row in rows)
+		{
+			menuTextData[row.Key] = row.Value;
+		}
+		UnityEngine.Debug.Log($"[DelusionTextFiles] StartParsingGeneral (port): {rows.Count} general texts");
 	}
 
 	private static string Col(string[] row, int i)
