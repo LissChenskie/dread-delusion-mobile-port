@@ -53,6 +53,20 @@ public static class PortPositionStore
 		return true;
 	}
 
+	// Batch80: прямая запись авторской позиции (кристаллы-сейвы, спавн-точки).
+	public static bool SaveAt(Vector3 p)
+	{
+		if (!IsSane(p))
+		{
+			return false;
+		}
+		PlayerPrefs.SetFloat(KeyX, p.x);
+		PlayerPrefs.SetFloat(KeyY, p.y);
+		PlayerPrefs.SetFloat(KeyZ, p.z);
+		PlayerPrefs.Save();
+		return true;
+	}
+
 	// Читает сохранённую позицию; повреждённая запись удаляется.
 	public static bool TryLoad(out Vector3 pos)
 	{
