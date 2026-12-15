@@ -473,7 +473,7 @@ public class EnemyCombat : MonoBehaviour
 		if (rangedPool != null && controller != null)
 		{
 			int level = controller.mySpawner != null ? (int)controller.mySpawner.EffectiveLevel() : 0;
-			ItemRarity rarity = level == 1 ? ItemRarity.Unusual : (level == 2 ? ItemRarity.Rare : ItemRarity.Common);
+			ItemRarity rarity = level == 1 ? ItemRarity.Common : (level == 2 ? ItemRarity.Fine : ItemRarity.Poor);
 			rangedPool.ShootArrow(controller.targetEnemyObj, rarity, myStats != null ? myStats.enemyDamage : 0);
 		}
 	}
@@ -654,7 +654,7 @@ public class EnemyCombat : MonoBehaviour
 			{
 				buffs.buffData.ApplyRegenHeal(5 * (level + 2), 15f);
 			}
-			var activator = SpellEffectActivator.Instance;
+			var activator = DelusionPlayerSpell.Instance != null ? DelusionPlayerSpell.Instance.spellEffects : null;
 			if (activator != null)
 			{
 				activator.ActivateSpiral(15f);

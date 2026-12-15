@@ -292,7 +292,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		}
 		else
 	{
-			Debug.LogError("[ERROR] DelusionPlayerWeapons cannot find the SceneControl OnSceneSwitch Unity Event.");
+			UnityEngine.Debug.LogError("[ERROR] DelusionPlayerWeapons cannot find the SceneControl OnSceneSwitch Unity Event.");
 		}
 		InvokeRepeating("BlockUpdateEverySecond", 1f, 1f);
 	}
@@ -1425,6 +1425,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		else if (id.Contains("dagger")) currentWeaponType = WeaponType.Dagger;
 		else if (id.Contains("greatsword")) currentWeaponType = WeaponType.Greatsword;
 		else if (id.Contains("bow")) currentWeaponType = WeaponType.Bow;
-		else Debug.LogError("[Player Weapon Error] Trying to update weapon (DelusionPlayerWeapon.UpdateCurrentWeapon) but the weapon ID is not in the list: " + id);
+		else UnityEngine.Debug.LogError("[Player Weapon Error] Trying to update weapon (DelusionPlayerWeapon.UpdateCurrentWeapon) but the weapon ID is not in the list: " + id);
 	}
 }

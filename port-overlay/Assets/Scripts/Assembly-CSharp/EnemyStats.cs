@@ -460,7 +460,7 @@ public class EnemyStats : MonoBehaviour
 		if (controller != null && controller.hostileType == EnemyController.HostileType.CannotFight) return;
 		if (enemyIsDying) return;
 		if (isPoisoned > 0) return;
-		Debug.Log("ENEMY DEBUFF: POISON. Timer value:" + timer);
+		UnityEngine.Debug.Log("ENEMY DEBUFF: POISON. Timer value:" + timer);
 		poisonPerSec = (int)Math.Round(maxHealth / 50f);
 		isPoisoned = timer;
 		var gui = DelusionGUI.Instance;
@@ -498,7 +498,7 @@ public class EnemyStats : MonoBehaviour
 		if (buffs != null && buffs.CheckItemBuffs("hypnoticBrooch")) effTimer = timer * 2;
 		if (buffs != null && buffs.CheckItemBuffs("enticeAmp") && isBuffed <= 0)
 	{
-			Debug.Log("ENEMY BUFF");
+			UnityEngine.Debug.Log("ENEMY BUFF");
 			isBuffed = effTimer;
 		}
 		isCharmed = effTimer;
@@ -549,7 +549,7 @@ public class EnemyStats : MonoBehaviour
 	{
 		if (isBuffed <= 0)
 	{
-			Debug.Log("ENEMY BUFF");
+			UnityEngine.Debug.Log("ENEMY BUFF");
 			isBuffed = timer;
 		}
 	}
@@ -562,16 +562,16 @@ public class EnemyStats : MonoBehaviour
 		m_currentHealth = newHp;
 		var gui = DelusionGUI.Instance;
 		if (gui != null) gui.DisplayEnemyHealth_BuffDamage(this);
-		Debug.Log(transform.name + " takes " + amount + " HEALING");
+		UnityEngine.Debug.Log(transform.name + " takes " + amount + " HEALING");
 	}
 
 	public void EnemyTakesBuffDamage(int damage)
 	{
 		if (controller != null && controller.hostileType == EnemyController.HostileType.CannotFight) return;
 		if (enemyIsDying) return;
-		Debug.Log("enemy takes buff damage");
+		UnityEngine.Debug.Log("enemy takes buff damage");
 		m_currentHealth -= damage;
-		Debug.Log(transform.name + " takes " + damage + " BUFF damage.");
+		UnityEngine.Debug.Log(transform.name + " takes " + damage + " BUFF damage.");
 		var gui = DelusionGUI.Instance;
 		if (gui != null) gui.DisplayEnemyHealth_BuffDamage(this);
 		if (m_currentHealth <= 0)
@@ -614,7 +614,7 @@ public class EnemyStats : MonoBehaviour
 		if (enemyIsDying) return false;
 		if (isPlayer)
 	{
-			Debug.Log("[PLAYER HIT] - Enemy has been hit by the player:" + (agressorController != null ? agressorController.name : name));
+			UnityEngine.Debug.Log("[PLAYER HIT] - Enemy has been hit by the player:" + (agressorController != null ? agressorController.name : name));
 			if (damage > 0 && isCharmed > 0)
 	{
 				isCharmed -= 10;
@@ -629,14 +629,14 @@ public class EnemyStats : MonoBehaviour
 		}
 		float hyperArmorValue = animator != null ? animator.hyperArmor : 0f;
 		float effectiveHyperArmor = (hyperArmorValue == 0f ? baseHyperArmor : hyperArmorValue) * hyperArmorMultiplier;
-		Debug.Log(string.Format("hyper armor: {0} vs {1}", effectiveHyperArmor, damage));
+		UnityEngine.Debug.Log(string.Format("hyper armor: {0} vs {1}", effectiveHyperArmor, damage));
 		bool blockHandled = false;
 		if (controller != null && controller.combat != null && controller.combat.isBlocking)
 	{
 			if (CheckAttackBlocked(isPlayer, agressorController))
 	{
 				blockHandled = true;
-				Debug.Log("blocked");
+				UnityEngine.Debug.Log("blocked");
 				damage = (int)((1f - damageReductionOnBlock) * damage);
 				float stamLoss = damage * 0.015f * staminaDamageOnBlock;
 				float remaining = Mathf.Clamp(currentStamina - stamLoss, 0f, maxStamina);
@@ -716,7 +716,7 @@ public class EnemyStats : MonoBehaviour
 		if (enemyIsDying) return;
 		if (animator != null) animator.OnDeath();
 		if (controller != null && controller.myAudio != null) controller.myAudio.EnemyAudioDie();
-		Debug.Log(name + "died. Killed by player: " + killedByPlayer.ToString());
+		UnityEngine.Debug.Log(name + "died. Killed by player: " + killedByPlayer.ToString());
 		var note = DelusionNote.Instance;
 		if (note != null) note.ConsoleLine(name + "died. Killed by player: " + killedByPlayer.ToString());
 		enemyIsDying = true;
