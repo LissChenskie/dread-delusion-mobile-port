@@ -218,6 +218,8 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	private float defaultFogDistance;
 
 	private bool waitingForGameToStart;
+	// Порт (batch114): флаг старта игры (оригинал: байт +184 в StartGame).
+	private bool gameStartedPending;
 
 	private bool savingDisabled;
 
@@ -280,20 +282,94 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void ReturnToTitle()
 	{
-		// Порт (batch47): возврат на титульную сцену Boot (цепочку ведёт PortBootstrap/BootGame).
+		// Оригинал (batch114): FadeAndLoadScene(bootScene); GameReset(). Порт: фолбэк LoadScene без SceneControl.
 		UpdateState(GameState.PREGAME);
 		var sc = DelusionSceneControl.Instance;
-		string boot = sc != null && !string.IsNullOrEmpty(sc.bootScene) ? sc.bootScene : "DelusionBoot";
-		UnityEngine.SceneManagement.SceneManager.LoadScene(boot);
-		UnityEngine.Debug.Log($"[DelusionManager] ReturnToTitle -> {boot}");
+		if (sc != null && !string.IsNullOrEmpty(sc.bootScene))
+		{
+			sc.FadeAndLoadScene(sc.bootScene);
+		}
+		else
+		{
+			UnityEngine.SceneManagement.SceneManager.LoadScene("DelusionBoot");
+		}
+		GameReset();
 	}
 
 	public void GameReset()
 	{
+		// Оригинал (batch114): StopAllCoroutines -> ReturnFOVToDefault -> ResetGameSave -> ResetFacts -> ResetRegions(+scene manager) ->
+		// Airship Reset -> Tasks.Restart -> Stats.ResetAllStats -> Books.ResetMap -> DrunkFilters(0) -> Note.CancelQueue ->
+		// Alchemy.ClearAllSlots -> Buffs.Restart -> MusicMommy.ExitAirship -> DeleteAllDemoSaves. Все вызовы null-guarded.
+		StopAllCoroutines();
+		ReturnFOVToDefault();
 		var save = DelusionSave.Instance;
 		if (save != null)
 		{
 			save.ResetGameSave();
+		}
+		if (save != null && save.Facts != null)
+		{
+			save.Facts.ResetFacts();
+		}
+		var regions = DelusionRegions.Instance;
+		if (regions != null)
+		{
+			regions.ResetRegions();
+		}
+		var rsm = RegionSceneManager.Instance;
+		if (rsm != null)
+		{
+			rsm.ResetRegions();
+			rsm.AllowLoadingRegions(true);
+		}
+		var airship = AirshipUpgradeSystem.Instance;
+		if (airship != null)
+		{
+			airship.Reset();
+		}
+		var tasks = DelusionTasks.Instance;
+		if (tasks != null)
+		{
+			tasks.Restart();
+		}
+		var stats = DelusionStats.Instance;
+		if (stats != null)
+		{
+			stats.ResetAllStats();
+		}
+		var books = DelusionBooks.Instance;
+		if (books != null)
+		{
+			books.ResetMap();
+		}
+		var settings = DelusionSettings.Instance;
+		if (settings != null)
+		{
+			settings.DrunkFilters(0);
+		}
+		var note = DelusionNote.Instance;
+		if (note != null)
+		{
+			note.CancelQueue();
+		}
+		var alchemy = DelusionAlchemy.Instance;
+		if (alchemy != null)
+		{
+			alchemy.ClearAllSlots();
+		}
+		var buffs = DelusionBuffs.Instance;
+		if (buffs != null)
+		{
+			buffs.Restart();
+		}
+		if (MusicMommy.instance != null)
+		{
+			MusicMommy.instance.ExitAirship();
+		}
+		if (save != null)
+		{
+			save.DeleteAllDemoSaves();
 		}
 		try
 		{
@@ -441,18 +517,52 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void StartGame(string sceneName)
 	{
-		// Порт: PortBootstrap уже загрузил цепочку сцен; фиксируем RUNNING.
+		// Оригинал (batch114): LoadSettings; ToggleMenuCanvas(inactive); FadeAndLoadScene(sceneName); PlayAudio; [quickStart: LoadAdditiveScene]; ToggleScopeScreen(false); pending-флаги.
+		// Порт: загрузку сцен ведёт PortBootstrap — FadeAndLoadScene/LoadAdditive не дублируем, остальное как в оригинале.
+		var settings = DelusionSettings.Instance;
+		if (settings != null)
+		{
+			settings.LoadSettings();
+		}
+		var gui = DelusionGUI.instance;
+		if (gui != null)
+		{
+			gui.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, false);
+			gui.ToggleScopeScreen(false);
+		}
+		gameStartedPending = true;
+		waitingForGameToStart = true;
 		currentGameState = GameState.RUNNING;
 		UnityEngine.Debug.Log($"[DelusionManager] StartGame (port) scene='{sceneName}' state=RUNNING");
 	}
 
 	public void StartGame_AfterLoad()
 	{
-		currentGameState = GameState.RUNNING;
+		// Оригинал (batch114): если pending — лог, сброс флагов, AddTaskCompleteFacts + RefreshTasksFromDataCore, waiting=false.
+		if (!gameStartedPending)
+		{
+			return;
+		}
+		UnityEngine.Debug.LogWarning("START GAME FUNCTIONS!");
+		gameStartedPending = false;
+		waitingForGameToStart = false;
+		var tasks = DelusionTasks.Instance;
+		if (tasks != null)
+		{
+			tasks.AddTaskCompleteFacts();
+			tasks.RefreshTasksFromDataCore();
+		}
 	}
 
 	private void DelayedDataRefresh()
 	{
+		// Оригинал (batch114): AddTaskCompleteFacts + RefreshTasksFromDataCore.
+		var tasks = DelusionTasks.Instance;
+		if (tasks != null)
+		{
+			tasks.AddTaskCompleteFacts();
+			tasks.RefreshTasksFromDataCore();
+		}
 	}
 
 	public bool ReturnSavingDisabled()
@@ -575,6 +685,18 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 				m_defaultFovCaptured = true;
 			}
 		}
+		// Оригинал (batch114): RefreshEquipment + RefreshInventory + лог.
+		var equipment = DelusionEquipment.Instance;
+		if (equipment != null)
+		{
+			equipment.RefreshEquipment();
+		}
+		var inventory = DelusionInventory.Instance;
+		if (inventory != null)
+		{
+			inventory.RefreshInventory();
+		}
+		UnityEngine.Debug.LogWarning("Player Data Refreshed");
 	}
 
 	public void PlayerForcedLook(Transform lookAt)
