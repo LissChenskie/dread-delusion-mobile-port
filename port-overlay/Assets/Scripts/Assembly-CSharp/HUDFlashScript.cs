@@ -72,36 +72,38 @@ public class HUDFlashScript : MonoBehaviour
 	// Порт (batch44): вспышки экрана (урон/события) — alpha=1 и затухание в Update.
 	private void Update()
 	{
-		float dt = UnityEngine.Time.unscaledDeltaTime;
-		if (redFlashScreen != null && redFlashScreen.alpha > 0f)
-		{
-			redFlashScreen.alpha = Mathf.Max(0f, redFlashScreen.alpha - dt * 1.5f);
+		float dt = Time.deltaTime;
+		if (redFlashScreen != null && redFlashScreen.alpha > 0f) redFlashScreen.alpha -= dt;
+		if (whiteFlashScreen != null && whiteFlashScreen.alpha > 0f && !delayWhiteFlash) whiteFlashScreen.alpha -= dt;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.isCrouched)
+	{
+			if (blackFlashScreen != null && blackFlashScreen.alpha < 1f) blackFlashScreen.alpha += dt;
 		}
-		if (whiteFlashScreen != null && whiteFlashScreen.alpha > 0f)
-		{
-			whiteFlashScreen.alpha = Mathf.Max(0f, whiteFlashScreen.alpha - dt * 1.2f);
-		}
+		else if (blackFlashScreen != null && blackFlashScreen.alpha > 0f) blackFlashScreen.alpha -= dt;
 	}
 
 	public void EnableRedFlash()
 	{
-		if (redFlashScreen != null)
-		{
-			redFlashScreen.alpha = 1f;
-		}
+		if (redFlashScreen == null) return;
+		redFlashScreen.gameObject.SetActive(true);
+		redFlashScreen.alpha = 1f;
 	}
 
 	public void EnableWhiteFlash()
 	{
-		if (whiteFlashScreen != null)
-		{
-			whiteFlashScreen.alpha = 1f;
-		}
+		if (whiteFlashScreen == null) return;
+		whiteFlashScreen.gameObject.SetActive(true);
+		whiteFlashScreen.alpha = 1f;
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedWhiteFlash_003Ed__7))]
 	private IEnumerator DelayedWhiteFlash()
 	{
-		return null;
+		if (whiteFlashScreen != null) whiteFlashScreen.alpha = 1f;
+		delayWhiteFlash = true;
+		// Длительность [0x181DAFC1C] не разрешена; принята 0.1f.
+		yield return new WaitForSeconds(0.1f);
+		delayWhiteFlash = false;
 	}
 }
