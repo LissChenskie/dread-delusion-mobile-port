@@ -299,15 +299,13 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	public override void OnDestroy()
 	{
+		base.OnDestroy();
+		CancelInvoke();
 	}
 
 	private void Update()
 	{
-		// Порт: decay окна парирования (в оригинале BlockConstant пуст; стамина блока — InvokeRepeating).
-		if (parryActive > 0f)
-	{
-			parryActive -= Time.unscaledDeltaTime;
-		}
+		if (isBlocking && parryActive > 0f) parryActive -= Time.deltaTime;
 	}
 
 	public void RestartStates(string sceneName)
@@ -361,23 +359,56 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private void AttackClickedDuringReturnToIdle()
 	{
-		AttackRoot();
+		var input = DelusionInput.Instance;
+		if (input != null && input.isPressingAttack && currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed)
+	{
+			StartBowAttack();
+			idleAttackClick = IdleAttackClick.None;
+			return;
+		}
+		if (idleAttackClick == IdleAttackClick.NormalAttack)
+	{
+			StartAttackOne();
+			idleAttackClick = IdleAttackClick.None;
+			return;
+		}
+		if (idleAttackClick == IdleAttackClick.PowerAttack)
+	{
+			CalculatePowerAttack();
+			idleAttackClick = IdleAttackClick.None;
+		}
 	}
 
 	private void ResetPlayerActionsToIdle()
 	{
-		isBlocking = false;
-		bowReadyToFire = false;
-		attackIsDelayed = false;
-		SetWeaponActionState(CheckWeaponIsEquipped() ? WeaponState.Idle : WeaponState.Holstered, true);
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.WeaponAction)
+	{
+			actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+		}
 	}
 
 	private void SetWeaponActionState(WeaponState newState, bool playerStaysIdle)
 	{
 		_currentWeaponState = newState;
-		if (playerStaysIdle)
-		{
-			IdleAnim();
+		if (newState == WeaponState.Holstered || newState == WeaponState.Switching || newState == WeaponState.Inactive)
+	{
+			cwkWpnIsTransformed = false;
+		}
+		if (newState == WeaponState.Holstered || newState == WeaponState.Idle)
+	{
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.WeaponAction)
+	{
+				actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+			}
+			currentAttack = AttackType.None;
+			return;
+		}
+		if (!playerStaysIdle)
+	{
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		}
 	}
 
@@ -418,15 +449,18 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	public bool CheckShroomweaveWeapon()
 	{
+		if (!CheckWeaponIsEquipped() || currentWeapon == null) return false;
 		return currentWeaponRarity == ItemRarity.Shroomweave;
 	}
 
 	internal void UnholsteredWeaponSwitch()
 	{
-		if (CheckWeaponIsEquipped() && _currentWeaponState != WeaponState.Holstered)
-		{
-			UnholsterWeapon();
-		}
+		if (!CheckWeaponAnimationIsIdle()) return;
+		_currentWeaponState = WeaponState.Switching;
+		cwkWpnIsTransformed = false;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("holster");
 	}
 
 	internal void HolsterWeapon()
@@ -441,14 +475,42 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	public void InstantHolster()
 	{
-		HolsterWeapon();
+		if (_currentWeaponState == WeaponState.Holstered) return;
+		if (playerAnims != null)
+	{
+			playerAnims.SetWeaponAnimation("away");
+			playerAnims.DisableAllWeapons();
+		}
+		_currentWeaponState = WeaponState.Holstered;
+		cwkWpnIsTransformed = false;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.WeaponAction)
+	{
+			actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+		}
+		currentAttack = AttackType.None;
+		ApplyWeaponRigVisibility(true);
 	}
 
 	internal void HolsterAnim()
 	{
-		if (playerAnims != null)
-		{
-			playerAnims.SetWeaponAnimation("Holster");
+		if (playerAnims != null) playerAnims.DisableAllWeapons();
+		if (_currentWeaponState == WeaponState.Switching)
+	{
+			var eq = DelusionEquipment.Instance;
+			if (eq != null) eq.SwitchWeapon();
+			UnholsterWeapon();
+		}
+		if (_currentWeaponState == WeaponState.Holstering)
+	{
+			_currentWeaponState = WeaponState.Holstered;
+			cwkWpnIsTransformed = false;
+			var actions = DelusionPlayerActions.Instance;
+			if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.WeaponAction)
+	{
+				actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+			}
+			currentAttack = AttackType.None;
 		}
 	}
 
@@ -472,10 +534,11 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		ApplyWeaponRigVisibility(false);
 	}
 
-	[IteratorStateMachine(typeof(_003CAttackClickDelay_003Ed__43))]
 	private IEnumerator AttackClickDelay()
 	{
-		return null;
+		attackIsDelayed = true;
+		yield return new WaitForSeconds(attackClickDelay);
+		attackIsDelayed = false;
 	}
 
 	public bool AmmoWeaponEquipped()
@@ -485,22 +548,12 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private bool NormalBowEquipped()
 	{
-		if (!CheckWeaponIsEquipped() || currentWeaponType != WeaponType.Bow)
-		{
-			return false;
-		}
-		string id = (currentWeapon.itemInstanceID ?? "").ToLowerInvariant();
-		return !id.Contains("cwk") && !id.Contains("clockwork");
+		return currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed;
 	}
 
 	private bool ClockworkGunEquipped()
 	{
-		if (!CheckWeaponIsEquipped())
-		{
-			return false;
-		}
-		string id = (currentWeapon.itemInstanceID ?? "").ToLowerInvariant();
-		return id.Contains("cwk") || id.Contains("clockwork") || id.Contains("gun");
+		return (currentWeaponType == WeaponType.Dagger || currentWeaponType == WeaponType.Greatsword) && cwkWpnIsTransformed;
 	}
 
 	public bool CheckDaggerEquipped()
@@ -510,21 +563,26 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void AttackHeld()
 	{
+		if (currentWeaponType != WeaponType.Bow || cwkWpnIsTransformed) return;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions == null || !actions.CheckIfPlayerActive()) return;
+		if (actions.playerState != DelusionPlayerActions.PlayerState.Idle) return;
+		if (_currentWeaponState != WeaponState.Idle) return;
+		if (currentWeaponType != WeaponType.Bow || cwkWpnIsTransformed) return;
+		StartBowAttack();
 		attackHeldLastFrame = true;
-		if (NormalBowEquipped())
-		{
-			StartBowAttack();
-		}
 	}
 
 	internal void AttackReleased()
 	{
-		bool wasHeld = attackHeldLastFrame;
-		attackHeldLastFrame = false;
-		if (wasHeld && bowReadyToFire)
-		{
-			BowRelease();
+		var input = DelusionInput.Instance;
+		if (input != null && input.isPressingAttack == attackHeldLastFrame)
+	{
+			attackHeldLastFrame = false;
+			return;
 		}
+		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed) BowRelease();
+		attackHeldLastFrame = false;
 	}
 
 	internal void AttackRoot()
@@ -607,27 +665,71 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void PowerAttackRoot()
 	{
-		if (!CheckWeaponIsEquipped())
-		{
+		if (!CheckWeaponIsEquipped()) return;
+		if (playerAnims != null) playerAnims.CalculateActiveWeapon(currentWeapon);
+		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed) return;
+		var st = _currentWeaponState;
+		if (st <= WeaponState.Idle)
+	{
+			if (st == WeaponState.Holstered) UnholsterWeapon();
+			else if (st == WeaponState.Idle) CalculatePowerAttack();
 			return;
 		}
-		if (ClockworkGunEquipped())
-		{
-			ClockworkPowerAttack();
+		if (st == WeaponState.ReturningToIdle || st == WeaponState.StrongReturningToIdle)
+	{
+			if (currentAttack == AttackType.None)
+	{
+				idleAttackClick = IdleAttackClick.PowerAttack;
+				return;
+			}
+			CalculatePowerAttack();
 			return;
 		}
-		CalculatePowerAttack();
-		StartThrust();
+		if (st == WeaponState.Blocking)
+	{
+			CalculatePowerAttack();
+			BlockCancel();
+			return;
+		}
+		if (st != WeaponState.Attacking) return;
+		if (currentAttack != AttackType.AttackOne && currentAttack != AttackType.AttackTwo) return;
+		if (playerAnims != null) playerAnims.SetWeaponBool("attack1", false);
+		if (nextAttack == AttackType.None)
+	{
+			var actions = DelusionPlayerActions.Instance;
+			bool thrust = actions != null && actions.moveState == DelusionPlayerActions.MoveState.movingForwards;
+			nextAttack = thrust ? AttackType.Thrust : AttackType.Vertical;
+		}
 	}
 
 	private void AttackFromTransition()
 	{
-		StartAttackOne();
+		// Оригинал: jump table по currentAttack (восстановлен по блокам AttackRoot ISIL).
+		switch (currentAttack)
+	{
+			case AttackType.AttackTwo:
+				StartAttackTwo();
+				break;
+			case AttackType.AttackOne:
+				ComboAttackOne();
+				break;
+			case AttackType.Clockwork:
+				ClockworkAttack();
+				break;
+			default:
+				idleAttackClick = IdleAttackClick.NormalAttack;
+				break;
+		}
 	}
 
 	private void PowerFromTransition()
 	{
-		StartThrust();
+		if (currentAttack == AttackType.None)
+	{
+			idleAttackClick = IdleAttackClick.PowerAttack;
+			return;
+		}
+		CalculatePowerAttack();
 	}
 
 	private void CalculateNextAttack(bool wasPower = false)
@@ -679,7 +781,10 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 	private bool CheckAmmo()
 	{
 		var inv = DelusionInventory.Instance;
-		return inv != null && inv.CheckItemInInventory("ammo", ItemRarity.Poor, false);
+		var item = inv != null ? inv.GetItemFromInvAnyRarity("ammo") : null;
+		var eq = DelusionEquipment.Instance;
+		if (eq != null) eq.RefreshAmmo();
+		return item != null && item.amount >= 1;
 	}
 
 	private void StartBowAttack()
@@ -907,95 +1012,66 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private void EnableWeapon(bool isPower, int staminaCost)
 	{
-		SetWeaponActionState(WeaponState.Attacking, false);
-		if (ClockworkGunEquipped())
-		{
-			EnableClockworkWeapon(isPower);
-			return;
-		}
+		int dmg = CalculateDamage(true, isPower);
 		var ds = DelusionStats.Instance;
-		bool staminaOk = true;
-		if (ds != null && staminaCost > 0)
-		{
-			staminaOk = ds.ChangeStamina(-staminaCost, true);
-			if (!staminaOk)
-			{
-				UnityEngine.Debug.LogWarning($"[DelusionPlayerWeapons] not enough stamina for attack cost={staminaCost} (reduced damage)");
-			}
-		}
-		if (playerAnims != null)
-		{
-			playerAnims.EnableWeaponEffects(CalculateDamage(true, isPower), isPower, !staminaOk);
-		}
-		else
-		{
-			UnityEngine.Debug.Log($"[DelusionPlayerWeapons] EnableWeapon power={isPower} cost={staminaCost} staminaOk={staminaOk}");
-		}
+		bool staminaOk = ds != null && ds.CheckStamina(staminaCost);
+		if (playerAnims != null) playerAnims.EnableWeaponEffects(dmg, isPower, !staminaOk);
 	}
 
 	private void EnableClockworkWeapon(bool isPower)
 	{
-		cwkWpnIsTransformed = true;
-		ShootClockworkGun();
+		int dmg = CalculateDamage(true, isPower);
+		if (playerAnims != null) playerAnims.EnableClockworkTransformEffects(dmg, isPower);
 	}
 
 	private void ShootClockworkGun()
 	{
-		if (!CheckAmmo())
-		{
-			UnityEngine.Debug.LogWarning("[DelusionPlayerWeapons] ShootClockworkGun: no ammo");
-			return;
-		}
+		if (currentWeapon == null) return;
+		int dmg = (int)Math.Round((float)currentWeapon.ReturnStatValue() * 0.9f * 1.5f);
+		var ds = DelusionStats.Instance;
+		if (ds != null) dmg = ds.CalculateFullWeaponDamage(dmg);
+		if (playerAnims != null) playerAnims.EnableClockworkTransformEffects(dmg, false);
 		DepleteAmmo();
-		var cam = PortBootstrap.PlayerCam;
-		if (cam == null)
-		{
-			return;
-		}
-		int dmg = CalculateDamage(false, false);
-		if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 40f))
-		{
-			var stats = hit.collider.GetComponentInParent<EnemyStats>();
-			if (stats != null)
-			{
-				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
-				UnityEngine.Debug.Log($"[DelusionPlayerWeapons] clockwork gun hit dmg={dmg}");
-			}
-		}
-		var audio = DelusionAudio.Instance;
-		if (audio != null)
-		{
-			audio.PlayAudio(audio.cwkGunFire);
-		}
 	}
 
 	private void QueueAttackOne()
 	{
-		nextAttack = AttackType.AttackOne;
+		if (nextAttack == AttackType.None) nextAttack = AttackType.AttackOne;
+		if (playerAnims != null) playerAnims.SetWeaponBool("attack1", true);
 	}
 
 	private void QueueAttackTwo()
 	{
-		nextAttack = AttackType.AttackTwo;
+		if (nextAttack == AttackType.None) nextAttack = AttackType.AttackTwo;
+		if (playerAnims != null) playerAnims.SetWeaponBool("attack1", true);
 	}
 
 	private void CalculatePowerAttack()
 	{
-		nextAttack = AttackType.Thrust;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.moveState == DelusionPlayerActions.MoveState.movingForwards) StartThrust();
+		else StartVertical();
 	}
 
 	private void QueuePowerAttack()
 	{
-		nextAttack = AttackType.Thrust;
+		if (playerAnims != null) playerAnims.SetWeaponBool("attack1", false);
+		if (nextAttack == AttackType.None)
+	{
+			var actions = DelusionPlayerActions.Instance;
+			bool thrust = actions != null && actions.moveState == DelusionPlayerActions.MoveState.movingForwards;
+			nextAttack = thrust ? AttackType.Thrust : AttackType.Vertical;
+		}
 	}
 
 	private void DepleteAmmo()
 	{
 		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.RemoveItemByID("ammo", ItemRarity.Poor, false, 1, false);
-		}
+		if (inv == null) return;
+		var item = inv.GetItemFromInvAnyRarity("ammo");
+		if (item != null) inv.DepleteStackableItem(item, 1);
+		var eq = DelusionEquipment.Instance;
+		if (eq != null) eq.RefreshAmmo();
 	}
 
 	private void ShootBowHitscan()
@@ -1127,15 +1203,16 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (playerAnims != null) playerAnims.SetWeaponBool("blocking", false);
 	}
 
-	[IteratorStateMachine(typeof(_003CDelayedBlockActivate_003Ed__81))]
 	private IEnumerator DelayedBlockActivate()
 	{
-		return null;
+		yield return new WaitForSeconds(0.05f);
+		isBlocking = true;
 	}
 
 	public bool CheckCanParry()
 	{
-		return isBlocking && parryActive > 0f;
+		if (parryActive <= 0f) return false;
+		return isBlocking;
 	}
 
 	public bool CheckIsBlocking()
@@ -1188,7 +1265,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private void ConstantBlockUpdate()
 	{
-		BlockConstant();
+		if (parryActive > 0f) parryActive -= Time.deltaTime;
 	}
 
 	private void BlockWithClockworkWeapon()
@@ -1219,44 +1296,51 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private void ClockworkTransform()
 	{
-		SetWeaponActionState(WeaponState.Transforming, false);
+		_currentWeaponState = WeaponState.Transforming;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		cwkWpnIsTransformed = true;
-		if (playerAnims != null)
-		{
-			playerAnims.SetWeaponAnimation("ClockworkTransform");
-		}
-		var audio = DelusionAudio.Instance;
-		if (audio != null) audio.PlayAudio(audio.cwkTransform);
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("cwkTrans");
+		CheckAmmo();
 	}
 
 	private void ClockworkTransformBack()
 	{
+		_currentWeaponState = WeaponState.Transforming;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		cwkWpnIsTransformed = false;
-		SetWeaponActionState(WeaponState.ReturningToIdle, true);
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("cwkTransBack");
+		CheckAmmo();
 	}
 
 	private void ClockworkAttack()
 	{
-		if (!cwkWpnIsTransformed)
-		{
-			ClockworkTransform();
+		var ds = DelusionStats.Instance;
+		if (ds != null && !ds.ChangeStamina(smallStaminaAttack, false, 1f)) return;
+		bool needsAmmo = (currentWeaponType == WeaponType.Dagger && cwkWpnIsTransformed) || (currentWeaponType == WeaponType.Greatsword && cwkWpnIsTransformed);
+		if (needsAmmo && !CheckAmmo())
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("ammo", "NOTE_AMMO_DEPLETED", false);
+			return;
 		}
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Clockwork;
-		EnableClockworkWeapon(false);
-		AttackEndStuffLocal();
-		ClockworkTransformBack();
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("cwkAttack");
 	}
 
 	private void ClockworkPowerAttack()
 	{
-		if (!cwkWpnIsTransformed)
-		{
-			ClockworkTransform();
-		}
+		var ds = DelusionStats.Instance;
+		if (ds != null && !ds.ChangeStamina(largeStaminaAttack, false, 1f)) return;
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Clockwork;
-		EnableClockworkWeapon(true);
-		AttackEndStuffLocal();
-		ClockworkTransformBack();
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("cwkPower");
 	}
 
 	internal void BowReady()
@@ -1266,47 +1350,62 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void BlockStateEnter()
 	{
-		BlockStart();
+		isBlocking = true;
 	}
 
 	internal void BlockStateExit()
 	{
-		if (isBlocking)
-		{
-			BlockCancel();
-		}
+		isBlocking = false;
 	}
 
 	internal void AttackAnimStart()
 	{
+		EnableWeapon(false, smallStaminaAttack);
 	}
 
 	internal void PowerAnimStart()
 	{
+		EnableWeapon(true, largeStaminaAttack);
 	}
 
 	internal void ClockworkAttackAnimStart()
 	{
+		if ((currentWeaponType == WeaponType.Dagger || currentWeaponType == WeaponType.Greatsword) && cwkWpnIsTransformed)
+	{
+			ShootClockworkGun();
+			return;
+		}
+		if (currentWeapon == null) return;
+		int dmg = (int)Math.Round((float)currentWeapon.ReturnStatValue() * 0.9f * 1.5f);
+		var ds = DelusionStats.Instance;
+		if (ds != null) dmg = ds.CalculateStamReducedWpnDamage(dmg);
+		if (playerAnims != null) playerAnims.EnableClockworkTransformEffects(dmg, false);
 	}
 
 	internal void ClockworkPowerAnimStart()
 	{
+		int dmg = CalculateDamage(true, true);
+		if (playerAnims != null) playerAnims.EnableClockworkTransformEffects(dmg, true);
 	}
 
 	internal void AttackClockworkEnd()
 	{
+		CalculateNextAttack(false);
 	}
 
 	internal void AttackClockworkPowerEnd()
 	{
+		CalculateNextAttack(true);
 	}
 
 	internal void AttackEnd()
 	{
+		CalculateNextAttack(false);
 	}
 
 	internal void PowerEnd()
 	{
+		CalculateNextAttack(true);
 	}
 
 	internal void WeaponAnimationComplete()
@@ -1315,6 +1414,12 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void RefreshQuickWeapons()
 	{
+		var eq = DelusionEquipment.Instance;
+		if (eq != null)
+	{
+			eq.RefreshQuickWeapons();
+			eq.RefreshAmmo();
+		}
 	}
 
 	internal void UpdateCurrentWeapon(ItemInstance wpnItemInst)
