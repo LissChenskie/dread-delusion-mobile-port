@@ -670,6 +670,21 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void DeleteAllDemoSaves()
 	{
+	// Оригинал удаляет файлы Slot1..3.hell; порт хранит сейвы в PlayerPrefs-ключах PortSave*.
+	UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
+	UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
+	UnityEngine.PlayerPrefs.DeleteKey("PortSaveTasks");
+	UnityEngine.PlayerPrefs.DeleteKey("PortSaveInventory");
+	string idsCsv = UnityEngine.PlayerPrefs.GetString("PortSaveableIds", "");
+	if (!string.IsNullOrEmpty(idsCsv))
+	{
+		foreach (var id in idsCsv.Split(';'))
+		{
+			if (!string.IsNullOrEmpty(id)) UnityEngine.PlayerPrefs.DeleteKey("PortSaveable_" + id);
+		}
+	}
+	UnityEngine.PlayerPrefs.DeleteKey("PortSaveableIds");
+	UnityEngine.PlayerPrefs.Save();
 	}
 
 	public bool CheckFile(SaveSlot slot)
