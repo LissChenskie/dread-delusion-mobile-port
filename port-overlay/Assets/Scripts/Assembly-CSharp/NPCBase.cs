@@ -214,132 +214,162 @@ public class NPCBase : MonoBehaviour
 
 	private void Start()
 	{
-		QuestObjectRef = GetComponent<QuestObject>();
+		if (QuestObjectRef == null)
+	{
+			QuestObjectRef = GetComponent<QuestObject>();
+			if (QuestObjectRef == null) QuestObjectRef = gameObject.GetComponentInParent<QuestObject>();
+		}
+		if (transform.parent != null) parentObject = transform.parent.gameObject;
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.OnGUIExit += ReturnToDefaultPos;
 	}
 
 	private void OnDestroy()
 	{
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.OnGUIExit -= ReturnToDefaultPos;
 	}
 
 	// Порт (batch28): минимальный старт/стоп разговора без исполнения DialogueTree
 	// (граф диалогов и реплики — отдельный этап; сейчас: заморозка игрока + forced look + GUI speech панель).
 	public void PlayerUse()
 	{
-		if (isSpeaking)
-		{
-			FinishTalking();
-			return;
-		}
 		StartTalking();
 	}
 
 	public bool StartTalking()
 	{
-		// Batch41: звук открытия речи (если DelusionAudio в сцене).
+		var dm = DelusionManager.Instance;
+		if (dm == null || dm.CurrentGameState != DelusionManager.GameState.RUNNING)
+	{
+			UnityEngine.Debug.LogError("[DIALOGUE] - Trying to trigger dialogue when game is not RUNNING. Gamestate == " + (dm != null ? dm.CurrentGameState.ToString() : "null"));
+			return false;
+		}
+		if (enemyController != null && enemyController.myStats != null && enemyController.myStats.enemyIsDying) return false;
+		if (dialogueTree == null)
+	{
+			UnityEngine.Debug.LogWarning("This NPC has no dialogue title.");
+		}
+		else
+	{
+			var dialogueNew = DelusionDialogueNEW.Instance;
+			if (dialogueNew != null) dialogueNew.ActivateDialogueTree(dialogueTree, NPCTag);
+		}
+		CalculateCharName();
+		StartTalkingLogic();
 		var audio = DelusionAudio.Instance;
-		if (audio != null)
-		{
-			audio.PlayAudio(audio.speechOpen);
-		}
-		isSpeaking = true;
-		if (QuestObjectRef != null)
-		{
-			QuestObjectRef.CallTalked();
-		}
-		UnityEngine.Debug.Log($"[NPCBase] StartTalking '{NPCTag}' dialogue='{dialogueTitle}' quest={questStage}");
-		var pm = PlayerMove.instance;
-		if (pm != null)
-		{
-			pm.SetFreezeAllMovement(true);
-		}
-		var look = pm != null ? pm.playerLook : null;
-		if (look != null)
-		{
-			look.EnterForcedLook(lookTarget != null ? lookTarget : transform);
-		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ActivateDialogueSpeech();
-		}
-		// Batch32: запускаем исполнитель графа диалогов, если дерево назначено.
-		if (dialogueTree != null)
-		{
-			var ctrl = FindObjectOfType<DelusionDialogueController>();
-			if (ctrl != null)
-			{
-				ctrl.SetTree(dialogueTree, NPCTag);
-				ctrl.StartDialogueTree();
-			}
-			else
-			{
-				UnityEngine.Debug.LogWarning("[NPCBase] dialogueTree set but no DelusionDialogueController in scene");
-			}
-		}
+		if (audio != null) audio.PlayAudio(audio.speechOpen);
+		if (enemyController != null) enemyController.StartedTalking();
+		dm.PlayerForcedLook(lookTarget);
+		if (fovZoomMultiplier > 0.5f) dm.PlayerCameraZoom(fovZoomMultiplier, false, true);
 		return true;
 	}
 
 	public void CalculateCharName()
 	{
+		string nameTag = "";
+		bool nameKnown = false;
+		if (!string.IsNullOrEmpty(NPC_NameTag))
+	{
+			nameTag = NPC_NameTag;
+			nameKnown = true;
+		}
+		else if (!string.IsNullOrEmpty(NPCTag))
+	{
+			nameTag = NPCTag;
+			nameKnown = true;
+		}
+		bool factVal = false;
+		if (!string.IsNullOrEmpty(nameRevealedOnFact))
+	{
+			var save = DelusionSave.Instance;
+			if (save != null && save.Facts != null) save.Facts.GetFact(nameRevealedOnFact, out factVal);
+		}
+		UnityEngine.Debug.Log("NPC NAME!! : nameTag = " + nameTag + " and nameIsKnown = " + factVal.ToString());
+		var dialogueNew = DelusionDialogueNEW.Instance;
+		if (dialogueNew != null) dialogueNew.ActivateCharacterName(nameKnown, nameTag, factVal);
 	}
 
 	public void FinishTalking()
 	{
-		// Batch41: звук закрытия речи.
-		var audio = DelusionAudio.Instance;
-		if (audio != null)
-		{
-			audio.PlayAudio(audio.speechExit);
+		if (QuestObjectRef != null)
+	{
+			QuestObjectRef.CallTalked();
 		}
-		isSpeaking = false;
-		var pm = PlayerMove.instance;
-		if (pm != null)
-		{
-			pm.SetFreezeAllMovement(false);
-			if (pm.playerLook != null)
-			{
-				pm.playerLook.ExitForcedLook();
-			}
-		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ToggleCharPanelCanvas(DelusionGUI.GamePanelState.inactive);
-		}
-		UnityEngine.Debug.Log($"[NPCBase] FinishTalking '{NPCTag}'");
+		FinishTalkingLogic();
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.CancelPlayerForcedLook();
 	}
 
 	private void Update()
 	{
+		if (looksAtPlayer)
+	{
+			if (isSpeaking && player != null) TurnToFaceTarget(player.transform);
+		}
+		else if (isReturning && !characterDoesntMove)
+	{
+			var targetRot = Quaternion.Euler(0f, defaultRotation, 0f);
+			parentObject.transform.rotation = Quaternion.Lerp(parentObject.transform.rotation, targetRot, Time.fixedDeltaTime);
+		}
 	}
 
 	private void StartTalkingLogic()
 	{
+		isSpeaking = true;
+		if (characterAnim != null) characterAnim.SetBool("isSpeaking", true);
+		if (player == null)
+	{
+			var dm = DelusionManager.Instance;
+			player = dm != null ? dm.GetPlayer(false) : null;
+		}
+		StopAllCoroutines();
+		isReturning = false;
+		StopAllCoroutines();
 	}
 
 	private void FinishTalkingLogic()
 	{
+		if (!isSpeaking) return;
+		if (enemyController != null) enemyController.FinishedTalking();
+		if (characterAnim != null) characterAnim.SetBool("isSpeaking", false);
+		StopAllCoroutines();
+		if (gameObject.activeInHierarchy) StartCoroutine(IsReturning());
+		var dm = DelusionManager.Instance;
+		if (dm != null && fovZoomMultiplier > 1f) dm.ReturnFOVToDefault();
+		isSpeaking = false;
 	}
 
 	private void TurnToFaceTarget(Transform target)
 	{
+		if (target == null || parentObject == null) return;
+		Vector3 dir = target.position - parentObject.transform.position;
+		dir.y = 0f;
+		Quaternion look = Quaternion.LookRotation(dir);
+		float yawDeg = look.eulerAngles.y;
+		Quaternion targetRot = Quaternion.Euler(0f, yawDeg, 0f);
+		parentObject.transform.rotation = Quaternion.Lerp(parentObject.transform.rotation, targetRot, Time.fixedDeltaTime);
 	}
 
 	private void ReturnToDefaultPos()
 	{
+		if (parentObject == null) return;
+		var targetRot = Quaternion.Euler(0f, defaultRotation, 0f);
+		parentObject.transform.rotation = Quaternion.Lerp(parentObject.transform.rotation, targetRot, Time.fixedDeltaTime);
 	}
 
-	[IteratorStateMachine(typeof(_003CIsReturning_003Ed__48))]
 	private IEnumerator IsReturning()
 	{
-		return null;
+		isReturning = true;
+		yield return new WaitForSecondsRealtime(4f);
+		isReturning = false;
 	}
 
 	// Порт (batch44): действия диалоговых узлов (CallOnSpeaker). Форматы Param из ассетов:
 	// Task "academyGod,20" (336!), GiveItem "aphraNote", TakeItem "writAirship,99", ChangePlayerCoin "20"/"-200".
 	public void ParamTest(string parameterTest)
 	{
-		UnityEngine.Debug.Log($"[NPCBase] ParamTest '{parameterTest}' on '{NPCTag}'");
+		UnityEngine.Debug.Log("TESTING PARAMETERS: " + parameterTest);
 	}
 
 	public void GiveItem(string s)
@@ -366,42 +396,34 @@ public class NPCBase : MonoBehaviour
 	public void GiveItem(string itemID, int amount, int quality)
 	{
 		var inv = DelusionInventory.Instance;
-		if (inv == null || string.IsNullOrEmpty(itemID))
-		{
-			UnityEngine.Debug.LogWarning($"[NPCBase] GiveItem '{itemID}' (port): no DelusionInventory");
-			return;
-		}
-		var inst = inv.CreateItem(itemID, (ItemRarity)quality, amount > 0 ? amount : 1);
-		if (inst == null)
-		{
-			UnityEngine.Debug.LogWarning($"[NPCBase] GiveItem '{itemID}' (port): CreateItem failed (item not in database?)");
-			return;
-		}
-		inv.StoreItem(inst, ItemPopupMode.PopupIfNew, 0, true);
-		UnityEngine.Debug.Log($"[NPCBase] GiveItem '{itemID}' x{amount} q={quality}");
+		var inst = inv.CreateItem(itemID, (ItemRarity)quality, amount);
+		inv.StoreItem(inst, (ItemPopupMode)0, amount, false);
 	}
 
 	public void TakeItem(string s)
 	{
-		if (string.IsNullOrEmpty(s))
-		{
+		var inv = DelusionInventory.Instance;
+		if (!s.Contains(","))
+	{
+			inv.RemoveItemByID(s, ItemRarity.Poor, false, 0, false);
 			return;
 		}
 		var parts = s.Split(',');
-		string itemID = parts.Length > 0 ? parts[0].Trim().Trim(new[] { '"', '\'' }) : "";
-		int amount = 1;
-		if (parts.Length > 1)
-		{
-			int.TryParse(parts[1].Trim(), out amount);
+		if (parts.Length <= 1)
+	{
+			inv.RemoveItemByID(parts[0], ItemRarity.Poor, false, 0, false);
 		}
-		var inv = DelusionInventory.Instance;
-		if (inv == null || string.IsNullOrEmpty(itemID))
-		{
-			UnityEngine.Debug.LogWarning($"[NPCBase] TakeItem '{s}' (port): no DelusionInventory");
-			return;
+		else if (parts.Length == 2)
+	{
+			int amt = int.Parse(parts[1]);
+			inv.RemoveItemByID(parts[0], ItemRarity.Poor, false, amt, false);
 		}
-		inv.RemoveItemByID(itemID, ItemRarity.Poor, false, amount > 0 ? amount : 1, false);
-		UnityEngine.Debug.Log($"[NPCBase] TakeItem '{itemID}' x{amount}");
+		else
+	{
+			int amount = int.Parse(parts[1]);
+			int rarity = int.Parse(parts[2]);
+			inv.RemoveItemByID(parts[0], (ItemRarity)rarity, true, amount, false);
+		}
 	}
 
 	public void Task(string stringToParse)
@@ -411,153 +433,177 @@ public class NPCBase : MonoBehaviour
 
 	public void TaskPopup(string stringToParse)
 	{
+		var ctrl = FindObjectOfType<DelusionDialogueController>();
+		if (ctrl != null) ctrl.EndDialogue();
 		TaskParseString(stringToParse, true);
 	}
 
 	private void TaskParseString(string stringToParse, bool hasPopup)
 	{
-		if (string.IsNullOrEmpty(stringToParse))
-		{
-			return;
-		}
 		var parts = stringToParse.Split(',');
-		string key = parts.Length > 0 ? parts[0].Trim() : "";
-		int stage = 0;
-		if (parts.Length > 1)
-		{
-			int.TryParse(parts[1].Trim(), out stage);
-		}
-		var save = DelusionSave.Instance;
-		if (save != null && !string.IsNullOrEmpty(key))
-		{
-			save.Facts.SetFact(key, stage);
-			save.TriggerFactEvent();
-		}
-		// Batch45: полный движок задач (факты стадии/награды/предметы/фракции из таблицы).
+		if (parts.Length < 2) return;
+		string key = parts[0].Trim();
+		int.TryParse(parts[1].Trim(), out int stage);
 		var tasks = DelusionTasks.Instance;
-		if (tasks != null && !string.IsNullOrEmpty(key))
-		{
-			tasks.TaskStageTrigger(key, stage, hasPopup);
-		}
-		UnityEngine.Debug.Log($"[NPCBase] Task '{key}' -> stage {stage} popup={hasPopup} (popup UI pending)");
+		if (tasks != null) tasks.TaskStageTrigger(key, stage, hasPopup);
 	}
 
 	public void TriggerTaskPopup()
 	{
+		var ctrl = FindObjectOfType<DelusionDialogueController>();
+		if (ctrl != null) ctrl.EndDialogue();
 		TriggerTaskLogic(questStagePopup, true);
+		UnityEngine.Debug.LogWarning("TriggerTaskAlt() WILL BE DISCONTINUED.");
 	}
 
 	public void TriggerTask()
 	{
 		TriggerTaskLogic(questStage, false);
+		UnityEngine.Debug.LogWarning("TriggerTask() WILL BE DISCONTINUED.");
 	}
 
 	public void TriggerTaskAlt()
 	{
 		TriggerTaskLogic(questStageAlt, false);
+		UnityEngine.Debug.LogWarning("TriggerTaskAlt() WILL BE DISCONTINUED.");
 	}
 
 	public void TriggerTask3()
 	{
 		TriggerTaskLogic(questStage3, false);
+		UnityEngine.Debug.LogWarning("TriggerTaskAlt() WILL BE DISCONTINUED.");
 	}
 
 	private void TriggerTaskLogic(int stage, bool popup)
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && !string.IsNullOrEmpty(questTitleString))
-		{
-			save.Facts.SetFact(questTitleString, stage);
-			save.TriggerFactEvent();
+		UnityEngine.Debug.Log("[DIALOGUE] TriggerTask Called with int: " + stage);
+		if (!string.IsNullOrEmpty(questTitleString))
+	{
+			var tasks = DelusionTasks.Instance;
+			if (tasks != null) tasks.TaskStageTrigger(questTitleString, stage, popup);
 		}
-		UnityEngine.Debug.Log($"[NPCBase] TriggerTaskLogic '{questTitleString}' stage={stage} popup={popup} on '{NPCTag}'");
+		else
+	{
+			UnityEngine.Debug.LogError("Trying to trigger NPC quest but it has no string: " + NPCTag);
+		}
 	}
 
 	public void CheckFaction()
 	{
+		var save = DelusionSave.Instance;
+		if (save == null || save.Facts == null) return;
+		if (enemyController == null)
+	{
+			save.Facts.SetFact("SpeakerFactionInt", 0);
+			save.Facts.SetFact("SpeakerIsFriendly", false);
+			save.Facts.SetFact("SpeakerIsHostile", false);
+			return;
+		}
+		speakerFaction = enemyController.myFaction;
+		var ds = DelusionStats.Instance;
+		int rep = ds != null ? ds.CheckFactionRepAsInt(speakerFaction) : 0;
+		var regions = DelusionRegions.Instance;
+		bool friendly = regions != null && regions.CheckPlayerIsFriend(speakerFaction);
+		bool enemy = regions != null && regions.CheckPlayerIsEnemy(speakerFaction);
+		save.Facts.SetFact("SpeakerFactionInt", rep);
+		save.Facts.SetFact("SpeakerIsFriendly", friendly);
+		save.Facts.SetFact("SpeakerIsHostile", enemy);
+		save.Facts.SetFact("SpeakerIsFollowingPlayer", enemyController.followType == EnemyController.FollowType.PlayerOnly);
 	}
 
 	public void TriggerFactionChange()
 	{
+		if (enemyFactionChanger != null) enemyFactionChanger.ConvertEnemies();
 	}
 
 	public void FollowPlayer()
 	{
+		if (enemyController != null) enemyController.FollowPlayer();
+		else UnityEngine.Debug.LogError("Could not find EnemyController.");
 	}
 
 	public void StopFollowPlayer()
 	{
+		if (enemyController != null) enemyController.FollowPlayerStop();
+		else UnityEngine.Debug.LogError("Could not find EnemyController.");
 	}
 
 	public void AggroEnemy()
 	{
-		// Batch44: агро через порт EnemyController (batch33), если компонент на этом же объекте.
-		var ec = enemyController != null ? enemyController : GetComponent<EnemyController>();
-		if (ec != null)
-		{
-			ec.Provoke();
-		}
-		UnityEngine.Debug.Log($"[NPCBase] AggroEnemy on '{NPCTag}' ec={(ec != null ? "yes" : "none")}");
+		if (enemyController != null) enemyController.AggroFromDialogue();
+		else UnityEngine.Debug.LogError("Could not find EnemyController.");
 	}
 
 	public void KnowName()
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && !string.IsNullOrEmpty(nameRevealedOnFact))
-		{
-			save.Facts.SetFact(nameRevealedOnFact, true);
-			save.TriggerFactEvent();
+		if (!string.IsNullOrEmpty(nameRevealedOnFact))
+	{
+			var save = DelusionSave.Instance;
+			if (save != null && save.Facts != null) save.Facts.SetFact(nameRevealedOnFact, true);
 		}
-		UnityEngine.Debug.Log($"[NPCBase] KnowName '{NPCTag}' fact='{nameRevealedOnFact}'");
+		CalculateCharName();
 	}
 
 	public void SimpleActivation()
 	{
-		gameObject.SetActive(true);
+		if (triggerWithScript == null) triggerWithScript = GetComponentInParent<TriggerWithScript>();
+		if (triggerWithScript == null)
+	{
+			UnityEngine.Debug.LogWarning("NPC does not have a triggerWithScript script.");
+			return;
+		}
+		// Порт: гард «уже активен» (поле @168 TriggerWithScript) не разрешён; вызываем Activate напрямую.
+		triggerWithScript.Activate(false, false);
 	}
 
 	public void SimpleDeactivation()
 	{
-		gameObject.SetActive(false);
+		if (triggerWithScript == null) triggerWithScript = GetComponentInParent<TriggerWithScript>();
+		if (triggerWithScript == null)
+	{
+			UnityEngine.Debug.LogWarning("NPC does not have a triggerWithScript script.");
+			return;
+		}
+		triggerWithScript.Deactivate();
 	}
 
 	public void RemoveItem(string itemID)
 	{
 		var inv = DelusionInventory.Instance;
-		if (inv != null && !string.IsNullOrEmpty(itemID))
-		{
-			inv.RemoveItemByID(itemID.Trim().Trim(new[] { '"', '\'' }), ItemRarity.Poor, false, 1, false);
+		var item = inv != null ? inv.GetItemFromInvAnyRarity(itemID) : null;
+		if (item == null)
+	{
+			UnityEngine.Debug.Log("PLAYER DOES NOT HAVE ITEM.");
+			return;
 		}
-		UnityEngine.Debug.Log($"[NPCBase] RemoveItem '{itemID}'");
+		UnityEngine.Debug.Log("removing item: " + item.ReturnItemName());
+		inv.RemoveItem(item, 1, true);
 	}
 
 	public void ActivateShop()
 	{
-		// Batch86: магазин через ShopSpeaker на этом NPC (или родителе), иначе прямой StartShop из CharPanels.
-		var speaker = GetComponent<ShopSpeaker>();
-		if (speaker == null)
-		{
-			speaker = GetComponentInParent<ShopSpeaker>();
-		}
-		if (speaker != null)
-		{
-			speaker.Activate();
-			return;
-		}
-		var panels = DelusionCharPanels.Instance;
-		if (panels != null)
-		{
-			panels.ActivateShop(shopSpeaker != null ? shopSpeaker.shopInventory : new System.Collections.Generic.List<ItemInstance>(), shopSpeaker != null ? shopSpeaker.sellCategories : null);
+		if (shopSpeaker == null) shopSpeaker = gameObject.GetComponentInParent<ShopSpeaker>();
+		var dialogueNew = DelusionDialogueNEW.Instance;
+		if (dialogueNew != null && dialogueNew.DialogueController != null) dialogueNew.DialogueController.EndDialogue();
+		if (shopSpeaker != null)
+	{
+			shopSpeaker.Activate();
 		}
 		else
-		{
-			UnityEngine.Debug.LogWarning($"[NPCBase] ActivateShop on '{NPCTag}': no ShopSpeaker/CharPanels in scene");
+	{
+			UnityEngine.Debug.LogWarning("NPC does not have a shopSpeaker script.");
 		}
 	}
 
 	public bool CheckTransaction()
 	{
-		return false;
+		if (transaction == null) transaction = gameObject.GetComponentInParent<CharTransaction>();
+		if (transaction == null)
+	{
+			UnityEngine.Debug.LogError("[DIALOGUE ERROR]: '" + NPCTag + "' --- Check Transaction failed because NPCBase has no CharTransaction component attached.");
+			return false;
+		}
+		return transaction.CheckTransactionReqsMet();
 	}
 
 	public bool ActivateTransaction()
@@ -567,120 +613,126 @@ public class NPCBase : MonoBehaviour
 
 	private bool CheckTransactionScript()
 	{
-		return false;
+		if (transaction == null) transaction = gameObject.GetComponentInParent<CharTransaction>();
+		return transaction != null;
 	}
 
 	public bool ActivateTransaction(string numberToBuy)
 	{
-		return false;
+		int.TryParse(numberToBuy, out int amount);
+		if (!CheckTransactionScript()) return false;
+		return transaction.Transaction(amount, false);
 	}
 
 	public bool TransactionMaxItem()
 	{
-		return false;
+		if (!CheckTransactionScript()) return false;
+		return transaction.Transaction(1, true);
 	}
 
 	public void ShowCoin()
 	{
+		var panels = DelusionCharPanels.Instance;
+		if (panels != null) panels.ActivateCoinDisplay(true);
 	}
 
 	public void HideCoin()
 	{
+		var panels = DelusionCharPanels.Instance;
+		if (panels != null) panels.ActivateCoinDisplay(false);
 	}
 
 	public void CharmSuccess()
 	{
+		if (charm != null)
+	{
+			charm.Success();
+			return;
+		}
+		UnityEngine.Debug.Log("[DIALOGUE ERROR]: '" + NPCTag + "' --- missing NPC charm script. ");
+		var note = DelusionNote.Instance;
+		if (note != null) note.StartSimpleNote("IconCharm", "NOTE_CHARM_SUCCESS", true);
 	}
 
 	public void CharmFail()
 	{
+		if (charm == null)
+	{
+			UnityEngine.Debug.Log("[DIALOGUE ERROR]: '" + NPCTag + "' --- missing NPC charm script. ");
+		}
+		else
+	{
+			UnityEngine.Debug.Log("Charm Fail!");
+		}
+		if (!string.IsNullOrEmpty(dialogueTitle))
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("IconCharm", "NOTE_CHARM_FAIL", false);
+		}
 	}
 
 	public void ChangeCharWorldState()
 	{
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.ChangeWorldState(newWorldState);
-		}
-		UnityEngine.Debug.Log($"[NPCBase] ChangeCharWorldState -> {newWorldState} on '{NPCTag}'");
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.ChangeCharWorldState(newWorldState);
 	}
 
 	public void ActivateCrafting()
 	{
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ActivateCraftingCanvas();
-		}
-		UnityEngine.Debug.Log($"[NPCBase] ActivateCrafting on '{NPCTag}' (crafting UI port pending)");
+		var dialogueNew = DelusionDialogueNEW.Instance;
+		if (dialogueNew != null && dialogueNew.DialogueController != null) dialogueNew.DialogueController.EndDialogue();
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.ActivateCraftingCanvas();
 	}
 
 	public void ActivateAlchemy()
 	{
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ActivateAlchemyCanvas();
-		}
-		UnityEngine.Debug.Log($"[NPCBase] ActivateAlchemy on '{NPCTag}' (alchemy UI port pending)");
+		var dialogueNew = DelusionDialogueNEW.Instance;
+		if (dialogueNew != null && dialogueNew.DialogueController != null) dialogueNew.DialogueController.EndDialogue();
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.ActivateAlchemyCanvas();
 	}
 
 	public void TriggerPose(string poseString)
 	{
-		// Позы диалогов (CharDialoguePoses/animator param) — отладочно в лог до порта поз.
-		UnityEngine.Debug.Log($"[NPCBase] TriggerPose '{poseString}' on '{NPCTag}' (pose port pending)");
+		int.TryParse(poseString, out int pose);
+		if (charDialoguePoses != null) charDialoguePoses.AdvanceToPose(pose, true);
 	}
 
 	public void CancelPose(string poseString)
 	{
-		UnityEngine.Debug.Log($"[NPCBase] CancelPose '{poseString}' on '{NPCTag}' (pose port pending)");
+		int.TryParse(poseString, out int pose);
+		if (charDialoguePoses != null) charDialoguePoses.AdvanceToPose(pose, false);
 	}
 
 	public void CheckPlayerKills()
 	{
-		UnityEngine.Debug.Log($"[NPCBase] CheckPlayerKills on '{NPCTag}' (kill counter port pending)");
+		var books = DelusionBooks.Instance;
+		if (books != null) books.SetKillFacts();
 	}
 
 	public void CheckPlayerDeaths()
 	{
-		UnityEngine.Debug.Log($"[NPCBase] CheckPlayerDeaths on '{NPCTag}' (death counter port pending)");
+		var books = DelusionBooks.Instance;
+		if (books != null) books.SetDeathFacts();
 	}
 
 	public void ChangePlayerCoin(string amtString)
 	{
-		// Batch44: монеты — int-факт "coin" (персистится существующим DelusionSave).
-		int delta = StringToInt(amtString);
-		var save = DelusionSave.Instance;
-		if (save != null)
-		{
-			int coin;
-			save.Facts.GetFact("coin", out coin);
-			coin += delta;
-			if (coin < 0)
-			{
-				coin = 0;
-			}
-			save.Facts.SetFact("coin", coin);
-			save.TriggerFactEvent();
-			UnityEngine.Debug.Log($"[NPCBase] ChangePlayerCoin {delta:+#;-#;0} -> coin={coin}");
-		}
+		int.TryParse(amtString, out int amount);
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.ChangeCoin(amount, true, true);
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void CheckPlayerCoin(string amtString)
 	{
-		// Batch44: результат проверки — bool-факт "EnoughCoin" (ключ ветвлений в ассетах, x22).
-		int need = StringToInt(amtString);
+		int.TryParse(amtString, out int amount);
+		var ds = DelusionStats.Instance;
+		bool enough = ds != null && ds.CheckEnoughCoin(amount);
 		var save = DelusionSave.Instance;
-		if (save != null)
-		{
-			int coin;
-			save.Facts.GetFact("coin", out coin);
-			bool enough = coin >= need;
-			save.Facts.SetFact("EnoughCoin", enough);
-			save.TriggerFactEvent();
-			UnityEngine.Debug.Log($"[NPCBase] CheckPlayerCoin need={need} coin={coin} -> EnoughCoin={enough}");
-		}
+		if (save != null && save.Facts != null) save.Facts.SetFact("EnoughCoin", enough);
 	}
 
 	private int StringToInt(string amtString)
@@ -696,81 +748,59 @@ public class NPCBase : MonoBehaviour
 
 	public void AcademyPortal(string portalString)
 	{
-		SetPortalFact(portalString);
-		UnityEngine.Debug.Log($"[NPCBase] AcademyPortal '{portalString}' (portal travel port pending)");
+		var portalType = (AcademyPortalType)System.Enum.Parse(typeof(AcademyPortalType), portalString);
+		var dialogueNew = DelusionDialogueNEW.Instance;
+		if (dialogueNew != null && dialogueNew.DialogueController != null) dialogueNew.DialogueController.EndDialogue();
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.AcademyPortalTeleport(portalType);
 	}
 
 	public void StartCutscene(string cutsceneID)
 	{
-		// Batch69: мировая катсцена по id.
 		var cinematics = DelusionCinematics.Instance;
-		if (cinematics != null)
-		{
-			cinematics.StartWorldCutscene(cutsceneID);
-		}
-		else
-		{
-			UnityEngine.Debug.LogWarning($"[NPCBase] StartCutscene '{cutsceneID}': no DelusionCinematics in scene");
-		}
+		if (cinematics != null) cinematics.StartWorldCutsceneFromDialogue(cutsceneID);
 	}
 
 	public void StartCinematic(string dialogueID)
 	{
-		// Batch69: диалоговая катсцена (x104 в ассетах).
 		var cinematics = DelusionCinematics.Instance;
-		if (cinematics != null)
-		{
-			cinematics.StartDialogueCinematic(dialogueID);
-		}
-		else
-		{
-			UnityEngine.Debug.LogWarning($"[NPCBase] StartCinematic '{dialogueID}': no DelusionCinematics in scene");
-		}
+		if (cinematics != null) cinematics.StartDialogueCinematic(dialogueID);
 	}
 
 	public void ContinueCinematic(string dialogueID)
 	{
 		var cinematics = DelusionCinematics.Instance;
-		if (cinematics != null)
-		{
-			cinematics.ContinueDialogueCinematic(dialogueID);
-		}
+		if (cinematics != null) cinematics.ContinueDialogueCinematic(dialogueID);
 	}
 
 	public void EndCinematic()
 	{
 		var cinematics = DelusionCinematics.Instance;
-		if (cinematics != null)
-		{
-			cinematics.TrySkipCinematic();
-		}
+		if (cinematics != null) cinematics.EndDialogueCinematic();
 	}
 
 	public void Achievement(string achievement)
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && !string.IsNullOrEmpty(achievement))
-		{
-			save.Facts.SetFact("ACHIEVEMENT_" + achievement, true);
-			save.TriggerFactEvent();
-		}
 		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.TriggerAchievement(achievement);
-		}
-		UnityEngine.Debug.Log($"[NPCBase] Achievement '{achievement}' (Steam no-op on Android)");
+		if (dm != null) dm.TriggerAchievement(achievement);
 	}
 
 	public void CheckPortal()
 	{
-		UnityEngine.Debug.Log($"[NPCBase] CheckPortal on '{NPCTag}' (portal port pending)");
+		SetPortalFact("AcademyPortal");
+		SetPortalFact("EndlessPortal");
+		SetPortalFact("ClockworkPortal");
+		SetPortalFact("HallowPortal");
+		SetPortalFact("StartAreaPortal");
+		SetPortalFact("ShroomIslePortal");
 	}
 
 	public void CheckChartsLandmarks()
 	{
-		// Картографические проверки — в лог; Landmark-система отдельным батчем.
-		UnityEngine.Debug.Log($"[NPCBase] CheckChartsLandmarks on '{NPCTag}' (pending)");
+		var inv = DelusionInventory.Instance;
+		bool has = inv != null && (inv.GetItemFromInvAnyRarity("mapChart") != null || inv.GetItemFromInvAnyRarity("mapLandmark") != null);
+		var save = DelusionSave.Instance;
+		if (save != null && save.Facts != null) save.Facts.SetFact("GotChartOrLandmark", has);
 	}
 
 	public void CheckCharts()
@@ -780,85 +810,75 @@ public class NPCBase : MonoBehaviour
 
 	private void SetPortalFact(string portalEnum)
 	{
+		string factActive = portalEnum + "_IsActive";
+		string factCheck = "PortalCheck_" + portalEnum;
 		var save = DelusionSave.Instance;
-		if (save != null && !string.IsNullOrEmpty(portalEnum))
-		{
-			save.Facts.SetFact(portalEnum, true);
-			save.TriggerFactEvent();
+		if (save == null || save.Facts == null) return;
+		bool val = false;
+		save.Facts.GetFact(factActive, out val);
+		UnityEngine.Debug.Log(factCheck + " getting fact: " + val.ToString());
+		if (academyPortalScript != null && academyPortalScript.academyPortalType.ToString() == portalEnum)
+	{
+			save.Facts.SetFact(factCheck, val);
 		}
 	}
 
 	public void FlashRed()
 	{
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.FlashRedScreen();
-		}
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.FlashRedScreen();
 	}
 
 	public void FlashWhite()
 	{
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.FlashWhiteScreen();
-		}
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.FlashWhiteScreen();
 	}
 
 	public void ChangeSnow(string snowLevel)
 	{
-		UnityEngine.Debug.Log($"[NPCBase] ChangeSnow '{snowLevel}' (weather port pending)");
+		if (snowLevel == null) return;
+		int.TryParse(snowLevel.Trim(), out int level);
+		var dn = DelusionDayNight.Instance;
+		if (dn != null) dn.ChangeCWKSnowLevel(level);
 	}
 
-	[IteratorStateMachine(typeof(_003CDelayedShop_003Ed__103))]
 	private IEnumerator DelayedShop()
 	{
-		return null;
+		yield return null;
+		if (shopSpeaker != null) shopSpeaker.Activate();
 	}
 
 	public void InfoPrintOne(string intAsString)
 	{
-		if (infoPrinter1 != null)
-		{
-			infoPrinter1.PrintPageOnlyOnce(StringToInt(intAsString));
-		}
+		if (intAsString == null) return;
+		if (int.TryParse(intAsString.Trim(), out int page) && infoPrinter1 != null) infoPrinter1.QueuePage(page);
 	}
 
 	public void InfoPrintTwo(string intAsString)
 	{
-		if (infoPrinter2 != null)
-		{
-			infoPrinter2.PrintPageOnlyOnce(StringToInt(intAsString));
-		}
+		if (intAsString == null) return;
+		if (int.TryParse(intAsString.Trim(), out int page) && infoPrinter2 != null) infoPrinter2.QueuePage(page);
 	}
 
 	public void InfoPrintBoth(string infoNums)
 	{
-		// Формат из ассетов: "9,6" — страница принтера 1 и принтера 2.
-		if (string.IsNullOrEmpty(infoNums))
-		{
-			return;
-		}
 		var parts = infoNums.Split(',');
-		if (parts.Length > 0 && infoPrinter1 != null)
-		{
-			infoPrinter1.PrintPageOnlyOnce(StringToInt(parts[0]));
-		}
-		if (parts.Length > 1 && infoPrinter2 != null)
-		{
-			infoPrinter2.PrintPageOnlyOnce(StringToInt(parts[1]));
-		}
+		if (parts.Length > 0 && int.TryParse(parts[0].Trim(), out int page1) && infoPrinter1 != null) infoPrinter1.QueuePage(page1);
+		if (parts.Length > 1 && int.TryParse(parts[1].Trim(), out int page2) && infoPrinter2 != null) infoPrinter2.QueuePage(page2);
 	}
 
 	public void LookAtOther()
 	{
-		UnityEngine.Debug.Log($"[NPCBase] LookAtOther on '{NPCTag}' (pending)");
+		if (secondaryLookTarget == null) return;
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.PlayerForcedLook(secondaryLookTarget);
 	}
 
 	public void LookAtSpeaker()
 	{
-		UnityEngine.Debug.Log($"[NPCBase] LookAtSpeaker on '{NPCTag}' (pending)");
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.PlayerForcedLook(lookTarget);
 	}
 
 	public void SendMsg(string msg)
@@ -874,16 +894,12 @@ public class NPCBase : MonoBehaviour
 
 	public void Teleport()
 	{
-		if (teleportPlayerToMe == null)
-		{
-			UnityEngine.Debug.LogWarning($"[NPCBase] Teleport on '{NPCTag}': teleportPlayerToMe not assigned");
-			return;
-		}
-		PortPositionStore.Teleport(PlayerMove.instance, teleportPlayerToMe.position);
-		UnityEngine.Debug.Log($"[NPCBase] Teleport player -> '{teleportPlayerToMe.name}' at {teleportPlayerToMe.position}");
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.PlayerTransitTeleport(teleportPlayerToMe, false, false);
 	}
 
 	public void TestMethod()
 	{
+		UnityEngine.Debug.LogWarning("TEST METHOD CALLED");
 	}
 }
