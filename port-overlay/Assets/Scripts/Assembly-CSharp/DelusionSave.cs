@@ -222,6 +222,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 			UnityEngine.PlayerPrefs.SetString("PortSaveFactsBak", previous);
 		}
 		UnityEngine.PlayerPrefs.SetString("PortSaveFacts", json);
+		// Batch42: инвентарь — отдельным ключом PortSaveInventory (DelusionInventory).
+		var invSave = DelusionInventory.Instance;
+		if (invSave != null)
+		{
+			invSave.SaveInventoryToPrefs();
+		}
 		// Позиция — только безопасная (на земле, конечные координаты); иначе остаётся прошлая.
 		PortPositionStore.TrySave(PlayerMove.instance, false);
 		UnityEngine.PlayerPrefs.Save();
@@ -268,6 +274,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 			return;
 		}
 		loadedState = new Dictionary<string, object>();
+		// Batch42: восстановить инвентарь (если синглтон уже создан; иначе подхватит его Init).
+		var invLoad = DelusionInventory.Instance;
+		if (invLoad != null)
+		{
+			invLoad.LoadInventoryFromPrefs();
+		}
 		try
 		{
 			OnLoad?.Invoke();

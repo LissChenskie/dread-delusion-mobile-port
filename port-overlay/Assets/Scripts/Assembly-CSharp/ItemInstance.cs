@@ -1,0 +1,258 @@
+using System;
+using UnityEngine;
+
+[Serializable]
+public class ItemInstance : IComparable<ItemInstance>
+{
+	public enum InstantUse
+	{
+		None = 0,
+		Coin = 1,
+		Delusion = 2,
+		Pick = 3,
+		QuestOnly = 4
+	}
+
+	public enum BarterValue
+	{
+		Normal = 0,
+		Expensive = 1,
+		Cheap = 2
+	}
+
+	public string itemInstanceID;
+
+	public Item item;
+
+	public InstantUse instantUse;
+
+	public ItemRarity rarity;
+
+	public int amount;
+
+	public bool isEquipped;
+
+	public EquippedSlot equippedSlot;
+
+	public bool notEnoughUpgradeMats;
+
+	public bool soldToShop;
+
+	public BarterValue barterValue;
+
+	private StatModifier statModifier;
+
+	// Порт (batch42): модификаторы берём из Item базы (в экспорте были заглушками 0/None).
+	public SkillType skillModifier => item != null ? item.skillModifier : SkillType.None;
+
+	public int skillModAmount => item != null ? item.skillModAmount : 0;
+
+	public float rarityMultiplier => item != null && item.skillModMultiplier > 0f ? item.skillModMultiplier : 1f;
+
+	public ItemInstance(Item item, ItemRarity quality, int amount)
+	{
+		this.item = item;
+		rarity = quality;
+		this.amount = amount;
+		itemInstanceID = item != null ? item.itemID : null;
+		instantUse = InstantUse.None;
+	}
+
+	public ItemInstance()
+	{
+	}
+
+	public ItemInstance CloneItem()
+	{
+		var copy = new ItemInstance();
+		copy.itemInstanceID = itemInstanceID;
+		copy.item = item;
+		copy.instantUse = instantUse;
+		copy.rarity = rarity;
+		copy.amount = amount;
+		copy.isEquipped = isEquipped;
+		copy.equippedSlot = equippedSlot;
+		copy.notEnoughUpgradeMats = notEnoughUpgradeMats;
+		copy.soldToShop = soldToShop;
+		copy.barterValue = barterValue;
+		copy.statModifier = statModifier;
+		return copy;
+	}
+
+	public int CompareTo(ItemInstance other)
+	{
+		if (other == null)
+		{
+			return 1;
+		}
+		int byId = string.Compare(itemInstanceID, other.itemInstanceID, System.StringComparison.Ordinal);
+		if (byId != 0)
+		{
+			return byId;
+		}
+		return ((int)rarity).CompareTo((int)other.rarity);
+	}
+
+	public Sprite ReturnItemSprite()
+	{
+		try
+		{
+			var db = DelusionItemDatabase.Instance;
+			if (db == null || item == null || item.spriteIDs == null || item.spriteIDs.Length == 0)
+			{
+				return null;
+			}
+			int ri = Mathf.Clamp((int)rarity, 0, item.spriteIDs.Length - 1);
+			return db.ReturnSprite(item.spriteIDs[ri]);
+		}
+		catch (Exception)
+		{
+			return null;
+		}
+	}
+
+	public string ReturnItemName()
+	{
+		if (item == null)
+		{
+			return itemInstanceID ?? "";
+		}
+		if (item.itemNames != null && item.itemNames.Length > 0)
+		{
+			int ri = Mathf.Clamp((int)rarity, 0, item.itemNames.Length - 1);
+			if (!string.IsNullOrEmpty(item.itemNames[ri]))
+			{
+				return item.itemNames[ri];
+			}
+			if (!string.IsNullOrEmpty(item.itemNames[0]))
+			{
+				return item.itemNames[0];
+			}
+		}
+		return item.itemID ?? itemInstanceID ?? "";
+	}
+
+	public int ReturnItemBuyValue()
+	{
+		if (item == null || item.buyValues == null || item.buyValues.Length == 0)
+		{
+			return 0;
+		}
+		int ri = Mathf.Clamp((int)rarity, 0, item.buyValues.Length - 1);
+		return item.buyValues[ri];
+	}
+
+	public string ReturnItemDescription()
+	{
+		if (item == null || item.itemDescriptions == null || item.itemDescriptions.Length == 0)
+		{
+			return "";
+		}
+		int ri = Mathf.Clamp((int)rarity, 0, item.itemDescriptions.Length - 1);
+		string desc = item.itemDescriptions[ri];
+		if (string.IsNullOrEmpty(desc))
+		{
+			desc = item.itemDescriptions[0];
+		}
+		return desc != null ? desc.Replace("#", "\n") : "";
+	}
+
+	public int ReturnStatValue()
+	{
+		if (item == null || item.statValues == null || item.statValues.Length == 0)
+		{
+			return 0;
+		}
+		int ri = Mathf.Clamp((int)rarity, 0, item.statValues.Length - 1);
+		return item.statValues[ri];
+	}
+
+	public bool ReduceAmount_TrueIfDepleted(int amountToReduce)
+	{
+		amount -= amountToReduce;
+		if (amount < 0)
+		{
+			amount = 0;
+		}
+		return amount <= 0;
+	}
+
+	public bool ReduceAmount_TrueIfDepleted(int amountToReduce, bool saveFact)
+	{
+		bool depleted = ReduceAmount_TrueIfDepleted(amountToReduce);
+		if (saveFact)
+		{
+			var save = DelusionSave.Instance;
+			if (save != null && !string.IsNullOrEmpty(itemInstanceID))
+			{
+				save.Facts.SetFact(itemInstanceID, amount);
+				save.Facts.SetFact(itemInstanceID, amount > 0);
+			}
+		}
+		return depleted;
+	}
+
+	public int ReturnMajorStatMod()
+	{
+		return MultiplyModByRarity(skillModAmount);
+	}
+
+	public bool CalculateItemInstance()
+	{
+		if (item == null)
+		{
+			return false;
+		}
+		statModifier = new StatModifier(ReturnStatValue(), StatModifier.StatModType.Equipment, this);
+		statModifier.modValue = ReturnStatValue();
+		statModifier.modType = StatModifier.StatModType.Equipment;
+		statModifier.source = this;
+		return true;
+	}
+
+	private bool CheckIfArmourClothing(string nameToCheck)
+	{
+		return false;
+	}
+
+	private bool CheckIfUpgradeableClothing(string nameToCheck)
+	{
+		return false;
+	}
+
+	public CraftType CalculateCraftType()
+	{
+		return CraftType.None;
+	}
+
+	public CraftingUpgrades CalculatePossibleUpgrades()
+	{
+		return null;
+	}
+
+	public bool CheckIfAnyUpgradesPossible()
+	{
+		return false;
+	}
+
+	public ItemUpgradeMats ReturnUpgradeMatsNeeded()
+	{
+		return null;
+	}
+
+	public void OnEquip()
+	{
+		isEquipped = true;
+		CalculateItemInstance();
+	}
+
+	private int MultiplyModByRarity(int modifierAmt)
+	{
+		return Mathf.RoundToInt(modifierAmt * rarityMultiplier);
+	}
+
+	public void OnUnequip()
+	{
+		isEquipped = false;
+	}
+}
