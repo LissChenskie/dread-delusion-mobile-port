@@ -490,6 +490,8 @@ public class EnemyController : Agent
 	// Порт (batch33): минимальный ИИ — агрессия по дистанции, движение NavMeshAgent'ом, патруль.
 	private float lastHitTime = -10f;
 	private bool loggedAggro;
+	// Порт (batch51): флаг следования за игроком (FollowPlayer из диалогов).
+	private bool m_followingPlayer;
 
 	public void Awake()
 	{
@@ -547,32 +549,67 @@ public class EnemyController : Agent
 		return false;
 	}
 
+	// Порт (batch51): разговор останавливает движение/бой, выход — обратно.
 	internal void StartedTalking()
 	{
+		if (agent != null && agent.enabled && agent.isOnNavMesh)
+		{
+			agent.ResetPath();
+		}
+		UnityEngine.Debug.Log($"[EnemyAI] '{name}' started talking");
 	}
 
 	public override void Restart()
 	{
+		hasBeenProvoked = false;
+		loggedAggro = false;
+		if (agent != null && agent.enabled && agent.isOnNavMesh)
+		{
+			agent.ResetPath();
+		}
 	}
 
 	internal void FinishedTalking()
 	{
+		UnityEngine.Debug.Log($"[EnemyAI] '{name}' finished talking");
 	}
 
 	public void AggroFromDialogue()
 	{
+		Provoke();
 	}
 
 	public void ChangeHostileType(HostileType newHostileType)
 	{
+		hostileType = newHostileType;
+		UnityEngine.Debug.Log($"[EnemyAI] '{name}' hostileType -> {newHostileType}");
 	}
 
 	public void CombatMode(CombatModes newMode)
 	{
+		combatMode = newMode;
+		CalculateHolsterByWeaponType(newMode);
+		UnityEngine.Debug.Log($"[EnemyAI] '{name}' combatMode -> {newMode}");
 	}
 
 	private void CalculateHolsterByWeaponType(CombatModes newMode)
 	{
+		if (myAnim == null)
+		{
+			myAnim = GetComponent<EnemyAnimator>();
+		}
+		if (myAnim == null)
+		{
+			return;
+		}
+		if (newMode == CombatModes.InCombat)
+		{
+			myAnim.WeaponOut();
+		}
+		else
+		{
+			myAnim.CombatHolster();
+		}
 	}
 
 	private void SetDialogueObject()
@@ -585,7 +622,7 @@ public class EnemyController : Agent
 
 	public CombatModes ReturnInCombat()
 	{
-		return CombatModes.InCombat;
+		return combatMode;
 	}
 
 	private void Update()
@@ -627,18 +664,40 @@ public class EnemyController : Agent
 				if (Time.time - lastHitTime > 1.2f)
 				{
 					lastHitTime = Time.time;
-					UnityEngine.Debug.Log($"[EnemyAI] '{name}' melee hit on player");
-					PortBootstrap.DamagePlayer(8f);
-					if (pm.controller != null)
+					// Batch51: бой через EnemyCombat (анимация+хитбокс оружия), фолбэк — прямой урон batch33.
+					var combat = this.combat != null ? this.combat : GetComponent<EnemyCombat>();
+					if (combat != null)
 					{
-						Vector3 away = pm.transform.position - transform.position;
-						away.y = 0f;
-						if (away.sqrMagnitude > 0.001f)
+						combat.Attack();
+					}
+					else
+					{
+						UnityEngine.Debug.Log($"[EnemyAI] '{name}' melee hit on player (legacy)");
+						PortBootstrap.DamagePlayer(8f);
+						if (pm.controller != null)
 						{
-							pm.controller.Move(away.normalized * 0.6f);
+							Vector3 away = pm.transform.position - transform.position;
+							away.y = 0f;
+							if (away.sqrMagnitude > 0.001f)
+							{
+								pm.controller.Move(away.normalized * 0.6f);
+							}
 						}
 					}
 				}
+			}
+			return;
+		}
+		// Batch51: следование за игроком (FollowPlayer).
+		if (m_followingPlayer && player != null)
+		{
+			if (Vector3.Distance(transform.position, player.transform.position) > 2.2f)
+			{
+				agent.SetDestination(player.transform.position);
+			}
+			else
+			{
+				agent.ResetPath();
 			}
 			return;
 		}
@@ -660,10 +719,17 @@ public class EnemyController : Agent
 
 	public void FollowPlayer()
 	{
+		m_followingPlayer = true;
+		UnityEngine.Debug.Log($"[EnemyAI] '{name}' following player");
 	}
 
 	public void FollowPlayerStop()
 	{
+		m_followingPlayer = false;
+		if (agent != null && agent.enabled && agent.isOnNavMesh)
+		{
+			agent.ResetPath();
+		}
 	}
 
 	[IteratorStateMachine(typeof(_003CStopFollowingWhenIdle_003Ed__99))]
@@ -718,14 +784,27 @@ public class EnemyController : Agent
 
 	public void Spell_ApplyBuff()
 	{
+		// Batch51: бафф на себя (таймер 10с — EnemyStats.ApplyBuff ведёт отсчёт).
+		if (myStats != null)
+		{
+			myStats.ApplyBuff(10);
+		}
 	}
 
 	public void Spell_ApplyHeal(int amount)
 	{
+		if (myStats != null)
+		{
+			myStats.ApplyHeal(amount);
+		}
 	}
 
 	internal void AttackParried()
 	{
+		if (myAnim != null)
+		{
+			myAnim.ActivateParry();
+		}
 	}
 
 	public bool IsNearToTarget(GameObject targetToCheck)
