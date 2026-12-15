@@ -119,37 +119,63 @@ public class WorldStartScript : MonoBehaviour
 
 	private void Start()
 	{
-		Invoke(nameof(WorldStart), 1f);
+	var dm = DelusionManager.Instance;
+	if (dm == null) return;
+	if (dm.GetWorldState() != 0) return;
+	var dn = DelusionDayNight.Instance;
+	if (dn != null) dn.ResetTimeWithoutEvents();
+	dm.ChangeWorldState(dm.quickStartingGame ? (CharWorldState)1 : (CharWorldState)3);
+	// Вызов 0x1803E21C0 не разрешён; предположительно RefreshPlayer.
+	dm.RefreshPlayer();
 	}
 
 	private void OnEnable()
 	{
-		
+	StartCoroutine(DelayedCreation());
 	}
 
 	private void OnNewGame()
 	{
-		WorldStart();
+	var dm = DelusionManager.Instance;
+	if (dm == null) return;
+	if (dm.GetWorldState() != 0) return;
+	var dn = DelusionDayNight.Instance;
+	if (dn != null) dn.ResetTimeWithoutEvents();
+	dm.ChangeWorldState(dm.quickStartingGame ? (CharWorldState)1 : (CharWorldState)3);
+	// Вызов 0x1803E21C0 не разрешён; предположительно RefreshPlayer.
+	dm.RefreshPlayer();
 	}
 
 	private void WorldStart()
 	{
-		if (questEssentials != null)
-				{
-					questEssentials.CheckQuests();
-				}
-				UnityEngine.Debug.Log("[WorldStartScript] world start quest check complete");
+	StartCoroutine(DelayedCreation());
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedCreation_003Ed__5))]
 	private IEnumerator DelayedCreation()
 	{
-		return null;
+	var dm = DelusionManager.Instance;
+	if (dm == null || !dm.demoMode)
+	{
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) yield return new WaitUntil(actions.CheckIfPlayerActive);
+		var gui = DelusionGUI.Instance;
+		if (gui != null) gui.DeactivateGUI();
+		var books = DelusionBooks.Instance;
+		if (books != null) books.StartCharCreation();
+		StartCoroutine(DelayedCheckQuests());
+		yield break;
+	}
+	var books2 = DelusionBooks.Instance;
+	var tf = DelusionTextFiles.Instance;
+	if (books2 != null && tf != null) books2.StartQuestNote(tf.GetText("DEMO_START_TITLE"), tf.GetText("DEMO_START"), false, null);
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedCheckQuests_003Ed__6))]
 	private IEnumerator DelayedCheckQuests()
 	{
-		return null;
+	// Выдержка [0x181DAFC6C] не разрешена; принята 0.5f.
+	yield return new WaitForSeconds(0.5f);
+	if (questEssentials != null) questEssentials.CheckQuests();
 	}
 }
