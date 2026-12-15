@@ -1555,12 +1555,9 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public int ReturnTotalStackablePrice(int multiple)
 	{
-		if (itemToTrade == null)
-		{
-			return 0;
-		}
-		int price = CurrentShopPrice(itemToTrade);
-		return price * Mathf.Max(1, multiple);
+		tradeAmount = multiple;
+		multipleTradePrice = multiple * currentPrice;
+		return multipleTradePrice;
 	}
 
 	private int CurrentShopPrice(ItemInstance item)
@@ -1624,86 +1621,212 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public bool CanAffordStackableAmount()
 	{
-		return PlayerCanAfford(ReturnTotalStackablePrice(tradeAmount > 0 ? tradeAmount : 1));
+		var ds = DelusionStats.Instance;
+		if (ds == null) return false;
+		return !ds.CheckEnoughCoin(multipleTradePrice);
 	}
 
 	public void StartBuyItem(ItemInstance itemToBuy)
 	{
+		isSellingStackables = false;
 		itemToTrade = itemToBuy;
-		tradeAmount = 1;
-		currentPrice = ReturnTotalStackablePrice(1);
-		UnityEngine.Debug.Log($"[DelusionInventory] StartBuyItem '{(itemToBuy != null ? itemToBuy.ReturnItemName() : "null")}' price={currentPrice} afford={PlayerCanAfford(currentPrice)}");
+		var ds = DelusionStats.Instance;
+		currentPrice = ds != null && itemToBuy != null ? ds.CalculateBuyPrice(itemToBuy.ReturnItemBuyValue(), itemToBuy.barterValue) : 0;
+		if (itemToBuy != null && itemToBuy.item != null && itemToBuy.item.itemID.Contains("lockpick"))
+	{
+			if (ds != null && ds.CheckIfPicksAreFull(true)) return;
+		}
+		if (ds != null && !ds.CheckEnoughCoin(currentPrice))
+	{
+			var note = DelusionNote.Instance;
+			var db = DelusionItemDatabase.Instance;
+			var tf = DelusionTextFiles.Instance;
+			if (note != null && db != null && tf != null) note.StartNewNote(db.ReturnSprite("EmblemCoins"), tf.GetText("NOTE_NO_COIN"), false);
+			return;
+		}
+		var menu = DelusionMenu.Instance;
+		if (itemToBuy != null && itemToBuy.item != null && itemToBuy.item.isStackable && itemToBuy.amount > 1)
+	{
+			if (itemToBuy.item.itemID.Contains("lockpick"))
+	{
+				int missing = 1;
+				if (ds != null && ds.characterStats != null) missing = ds.characterStats.maxPicks - ds.characterStats.picks;
+				maxStackableAmt = itemToBuy.amount < 1 ? 1 : (itemToBuy.amount <= missing ? itemToBuy.amount : missing);
+			}
+			else maxStackableAmt = itemToBuy.amount;
+			if (menu != null)
+	{
+				var panel = menu.GetComponent<ConfirmPanel_BuyStackable>();
+				if (panel == null) panel = new ConfirmPanel_BuyStackable();
+				menu.ActivateConfirmScreen(panel, true);
+			}
+			return;
+		}
+		if (menu != null)
+	{
+			var panel = menu.GetComponent<ConfirmPanel_Buy>();
+			if (panel == null) panel = new ConfirmPanel_Buy();
+			menu.ActivateConfirmScreen(panel, false);
+		}
 	}
 
 	public void FinishBuyItem(bool sellingMultiple)
 	{
 		if (itemToTrade == null)
-		{
+	{
+			UnityEngine.Debug.LogError("Item to buy is NULL");
 			return;
 		}
-		int amount = sellingMultiple && tradeAmount > 0 ? tradeAmount : 1;
-		int price = ReturnTotalStackablePrice(amount);
-		if (!PlayerCanAfford(price))
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionInventory] FinishBuyItem: cannot afford {price}");
-			return;
+		if (!sellingMultiple) tradeAmount = 1;
+		bool stored = StoreItemFromShop(itemToTrade, ItemPopupMode.ForceNote, tradeAmount);
+		if (stored)
+	{
+			int price = ReturnBargain(sellingMultiple ? multipleTradePrice : currentPrice);
+			var ds = DelusionStats.Instance;
+			if (ds != null) ds.ChangeCoin(-price, false, true);
+			if (actualShopList != null)
+	{
+				for (int i = actualShopList.Count - 1; i >= 0; i--)
+	{
+					if (actualShopList[i] != itemToTrade) continue;
+					if (itemToTrade.item != null && !itemToTrade.item.isStackable) actualShopList.Remove(itemToTrade);
+					else DepleteShopStackable(itemToTrade, tradeAmount);
+				}
+			}
 		}
-		PayCoin(price);
-		var bought = itemToTrade.item != null && itemToTrade.item.isStackable
-			? new ItemInstance(itemToTrade.item, itemToTrade.rarity, amount)
-			: itemToTrade.CloneItem();
-		StoreItem(bought, ItemPopupMode.NoNote, amount, true);
-		if (actualShopList != null && bought != itemToTrade)
-		{
-			RemoveItemFromShop(itemToTrade, amount);
+		if (shopSaveItemList != null) shopSaveItemList.listChanged = true;
+		if (duplicateShopList != null)
+	{
+			duplicateShopList.Clear();
+			if (actualShopList != null) duplicateShopList.AddRange(actualShopList);
 		}
-		itemToTrade = null;
-		RefreshBuy();
+		BuyDisplayEssentials();
 	}
 
 	private int ReturnBargain(int basePrice)
 	{
-		var ds = DelusionStats.Instance;
-		return ds != null ? ds.CalculateBuyPrice(basePrice, ItemInstance.BarterValue.Normal) : basePrice;
+		var buffs = DelusionBuffs.Instance;
+		if (buffs == null || !buffs.CheckItemBuffs("guildMask")) return basePrice;
+		if (basePrice < 2)
+	{
+			UnityEngine.Debug.Log("Can't get bargain; item only costs 1 coin.");
+			return basePrice;
+		}
+		// Порог [0x181DAFD44] не разрешён; принят 0.3f (скидка по логу — тоже 0.3f).
+		if (UnityEngine.Random.value >= 0.3f) return basePrice;
+		float discountRemoved = basePrice * 0.3f;
+		UnityEngine.Debug.Log("discountRemoved = basePrice * 0.3f:" + discountRemoved);
+		int discountInt = (int)discountRemoved;
+		if (discountInt < 1) discountInt = 1;
+		else if (discountInt > 999) discountInt = 999;
+		UnityEngine.Debug.Log("discountInt = " + discountInt);
+		int result = basePrice - discountInt;
+		if (result < 1) result = 1;
+		else if (result > 999) result = 999;
+		var tf = DelusionTextFiles.Instance;
+		var db = DelusionItemDatabase.Instance;
+		var note = DelusionNote.Instance;
+		if (tf != null && db != null && note != null) note.StartNewNote(db.ReturnSprite("IconCoins"), discountInt + " " + tf.GetText("NOTE_BARGAIN"), true);
+		return result;
 	}
 
 	public void StartSellItem(ItemInstance itemToSell)
 	{
+		isSellingStackables = true;
 		itemToTrade = itemToSell;
-		tradeAmount = 1;
-		currentPrice = ReturnTotalStackablePrice(1);
-		UnityEngine.Debug.Log($"[DelusionInventory] StartSellItem '{(itemToSell != null ? itemToSell.ReturnItemName() : "null")}' price={currentPrice}");
+		if (itemToSell != null && itemToSell.item != null) UnityEngine.Debug.Log("Selling item: ID:" + itemToSell.item.itemID + " name: " + itemToSell.ReturnItemName() + " rarity: " + itemToSell.rarity);
+		var ds = DelusionStats.Instance;
+		currentPrice = ds != null && itemToSell != null ? ds.CalculateSellPrice(itemToSell.ReturnItemBuyValue(), itemToSell.barterValue) : 0;
+		var menu = DelusionMenu.Instance;
+		if (itemToSell != null && itemToSell.item != null && itemToSell.item.isStackable && itemToSell.amount > 1)
+	{
+			maxStackableAmt = itemToSell.amount;
+			if (menu != null)
+	{
+				var panel = menu.GetComponent<ConfirmPanel_SellStackable>();
+				if (panel == null) panel = new ConfirmPanel_SellStackable();
+				menu.ActivateConfirmScreen(panel, true);
+			}
+			return;
+		}
+		if (menu != null)
+	{
+			var panel = menu.GetComponent<ConfirmPanel_Sell>();
+			if (panel == null) panel = new ConfirmPanel_Sell();
+			menu.ActivateConfirmScreen(panel, false);
+		}
 	}
 
 	public void FinishSellItem(bool sellingMultiple)
 	{
 		if (itemToTrade == null)
-		{
+	{
+			UnityEngine.Debug.LogError("Item to sell is NULL");
 			return;
 		}
-		int amount = sellingMultiple && tradeAmount > 0 ? tradeAmount : 1;
-		int price = ReturnTotalStackablePrice(amount);
-		bool depleted = RemoveItem(itemToTrade, amount, false);
-		EarnCoin(price);
-		StoreItemInShop(itemToTrade.CloneItem(), depleted ? 0 : itemToTrade.amount);
-		itemToTrade = null;
-		RefreshSell();
+		if (itemToTrade.item != null) UnityEngine.Debug.Log("Finish Selling item: ID:" + itemToTrade.item.itemID + " name: " + itemToTrade.ReturnItemName() + " rarity: " + itemToTrade.rarity);
+		if (!sellingMultiple) tradeAmount = 1;
+		int price = sellingMultiple ? multipleTradePrice : currentPrice;
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.ChangeCoin(price, false, true);
+		StoreItemInShop(itemToTrade, tradeAmount);
+		RemoveItem(itemToTrade, tradeAmount, false);
+		var wpn = DelusionPlayerWeapons.Instance;
+		if (wpn != null) wpn.InstantHolster();
+		if (shopSaveItemList != null) shopSaveItemList.listChanged = true;
+		if (duplicateShopList != null)
+	{
+			duplicateShopList.Clear();
+			if (actualShopList != null) duplicateShopList.AddRange(actualShopList);
+		}
+		SellDisplayEssentials();
 	}
 
 	public void SetBarterValues(List<ItemInstance> expensiveItems, List<ItemInstance> cheapItems, SaveItemList saveItemList)
 	{
+		expensiveGoods = expensiveItems;
+		cheapGoods = cheapItems;
+		shopSaveItemList = saveItemList;
 	}
 
 	private void CaluclateBarterPrices(List<ItemInstance> itemList)
 	{
+		if (itemList == null) return;
+		foreach (var it in itemList) if (it != null) it.barterValue = ItemInstance.BarterValue.Normal;
+		SortBarterPrices(expensiveGoods, itemList, ItemInstance.BarterValue.Expensive);
+		SortBarterPrices(cheapGoods, itemList, ItemInstance.BarterValue.Cheap);
 	}
 
 	private void ResetBarterPrices(List<ItemInstance> itemList)
 	{
+		if (itemList == null) return;
+		foreach (var it in itemList) if (it != null) it.barterValue = ItemInstance.BarterValue.Normal;
 	}
 
 	private void SortBarterPrices(List<ItemInstance> barterList, List<ItemInstance> itemList, ItemInstance.BarterValue barterValue)
 	{
+		if (barterList == null || itemList == null || barterList.Count < 1) return;
+		foreach (var b in barterList) if (b != null) b.CalculateItemInstance();
+		for (int i = 0; i < itemList.Count; i++)
+	{
+			var item = itemList[i];
+			if (item == null || item.item == null) continue;
+			bool match = false;
+			for (int j = 0; j < barterList.Count; j++)
+	{
+				var barter = barterList[j];
+				if (barter == null || barter.item == null) continue;
+				if (!barter.item.itemID.Contains(item.item.itemID)) { match = false; continue; }
+				if (!barter.item.hasRarity) { match = true; continue; }
+				UnityEngine.Debug.Log("barterList[barter].rarity: " + barter.rarity + "itemList[item].rarity: " + item.rarity);
+				if (barter.rarity == item.rarity) match = true;
+			}
+			if (match)
+	{
+				item.barterValue = barterValue;
+				UnityEngine.Debug.Log("[Barter] Item: " + item.itemInstanceID + "MATCH: " + barterValue);
+			}
+		}
 	}
 
 	private void AddItemToHotBar(InventoryEntry itemForHotBar)
