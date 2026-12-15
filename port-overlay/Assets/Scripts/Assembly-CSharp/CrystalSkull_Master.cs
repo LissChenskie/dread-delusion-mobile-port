@@ -229,7 +229,18 @@ public class CrystalSkull_Master : UsableBase, ISaveable
 	[IteratorStateMachine(typeof(_003CTimer_003Ed__19))]
 	private IEnumerator Timer()
 	{
-		return null;
+	yield return new WaitForSeconds(timerMinutes * 60f);
+	if (challengeComplete) yield break;
+	timerActive = false;
+	var note = DelusionNote.Instance;
+	if (note != null) note.StartSimpleNote("skull", "CRYSTALSKULL_TIMERFAIL", true);
+	if (skullTriggers != null)
+	{
+		foreach (var skull in skullTriggers)
+		{
+			if (skull != null) skull.ResetSkull();
+		}
+	}
 	}
 
 	private void FailTimer()

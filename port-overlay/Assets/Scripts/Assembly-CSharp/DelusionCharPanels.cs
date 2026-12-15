@@ -553,7 +553,7 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public PlayerHousePanel GetPlayerHousePanelScript()
 	{
-		return null;
+	return playerHousePanel;
 	}
 
 	public void ActivateEquipCraft(bool animates)

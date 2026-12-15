@@ -21,7 +21,7 @@ public class BeBlue : AIState
 
 	public override void AIUpdate(float delta)
 	{
-		
+	base.AIUpdate(delta);
 	}
 
 	public override void Exit()
