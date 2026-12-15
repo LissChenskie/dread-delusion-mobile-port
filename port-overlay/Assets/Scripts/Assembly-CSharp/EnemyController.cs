@@ -650,6 +650,11 @@ public class EnemyController : Agent
 			fadeSave.Facts.GetFact("playerFaded", out faded);
 		}
 		bool aggro = hostile && (hasBeenProvoked || (!faded && dist < 14f + bonusAggression));
+		// Batch59: combat-слой музыки при агрессии любого врага.
+		if (MusicMommy.instance != null)
+		{
+			MusicMommy.instance.SetCombat(aggro);
+		}
 		if (agent == null || !agent.enabled || !agent.isOnNavMesh)
 		{
 			return;
