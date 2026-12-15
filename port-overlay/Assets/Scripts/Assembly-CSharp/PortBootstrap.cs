@@ -49,6 +49,7 @@ public class PortBootstrap : MonoBehaviour
 
 	// Batch23: FP-риг оружия + interact + автосейв.
 	private float punchStart = -10f;
+	private float lastAttackTap = -10f;
 	private float lastSaveTime;
 	private Vector3 lastSavedPos = new Vector3(float.NaN, 0f, 0f);
 	private static Transform weaponRig;
@@ -111,8 +112,18 @@ public class PortBootstrap : MonoBehaviour
 		{
 			if (SimpleInput.GetButtonDown("Attack"))
 			{
-				CycleWeapon();
-				punchStart = Time.unscaledTime;
+				// Batch30: тап = взмах + урон рейкастом; дабл-тап = смена оружия (игровой комбат — отдельный этап).
+				float now = Time.unscaledTime;
+				if (now - lastAttackTap < 0.4f)
+				{
+					CycleWeapon();
+				}
+				else
+				{
+					SwingAttack();
+				}
+				lastAttackTap = now;
+				punchStart = now;
 			}
 			if (SimpleInput.GetButtonDown("Interact"))
 			{
@@ -843,6 +854,26 @@ public class PortBootstrap : MonoBehaviour
 			if (t != null)
 			{
 				t.gameObject.SetActive(i == weaponIndex);
+			}
+		}
+	}
+
+	private static void SwingAttack()
+	{
+		if (PlayerCam == null)
+		{
+			return;
+		}
+		if (Physics.Raycast(PlayerCam.transform.position, PlayerCam.transform.forward, out var hit, 2.8f))
+		{
+			var stats = hit.collider.GetComponentInParent<EnemyStats>();
+			if (stats != null)
+			{
+				stats.EnemyTakesDamage(25, 0f, true, true, null);
+			}
+			else
+			{
+				Debug.Log($"[PortBoot] SWING hit '{hit.collider.gameObject.name}' (no EnemyStats)");
 			}
 		}
 	}
