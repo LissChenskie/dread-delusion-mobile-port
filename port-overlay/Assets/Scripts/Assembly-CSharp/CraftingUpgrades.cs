@@ -29,9 +29,13 @@ public class CraftingUpgrades
 	// Порт (batch62): возможность апгрейда по тирам редкости выше текущей.
 	public void UpgradesPossible()
 	{
-		upgradesPossible = commonPossible == CraftPossible.Possible || finePossible == CraftPossible.Possible
-			|| shroomPossible == CraftPossible.Possible || clockPossible == CraftPossible.Possible
-			|| voidPossible == CraftPossible.Possible || emberianPossible == CraftPossible.Possible;
+	upgradesPossible = false;
+	if (commonPossible != CraftPossible.NotPossible) upgradesPossible = true;
+	if (finePossible != CraftPossible.NotPossible) upgradesPossible = true;
+	if (shroomPossible != CraftPossible.NotPossible) upgradesPossible = true;
+	if (clockPossible != CraftPossible.NotPossible) upgradesPossible = true;
+	if (voidPossible != CraftPossible.NotPossible) upgradesPossible = true;
+	if (emberianPossible != CraftPossible.NotPossible) upgradesPossible = true;
 	}
 
 	public CraftingUpgrades(ItemRarity itemRarity, CraftType upgradeType, string itemName)
@@ -67,42 +71,48 @@ public class CraftingUpgrades
 		UpgradesPossible();
 	}
 
-	private CraftPossible CheckTier(ItemRarity targetRarity)
-	{
-	if (targetRarity <= thisRarity) return CraftPossible.NotPossible;
-	var db = DelusionItemDatabase.Instance;
-	if (db == null) return CraftPossible.NotPossible;
-	var probeItem = db.GetItem(itemName);
-	if (probeItem == null) return CraftPossible.NotPossible;
-	var probe = new ItemInstance(probeItem, targetRarity, 1);
-	var mats = probe.ReturnUpgradeMatsNeeded();
-	return CheckEnoughMaterials(mats);
-	}
 
 	private void CalculateCraftArmour()
 	{
-		CalculateAllTiers();
+	bool hatOrClothes = itemName != null && (itemName.Contains("hatEmberian") || itemName.Contains("clothesEmberian"));
+	var data = DelusionItemDatabase.Instance.itemUpgradeData;
+	if (hatOrClothes)
+	{
+		if (thisRarity != ItemRarity.Emberian) emberianPossible = CheckEnoughMaterials(data.armourEmberian);
+		return;
+	}
+	if (thisRarity == ItemRarity.Poor) commonPossible = CheckEnoughMaterials(data.armourCommon);
 	}
 
 	private void CaluclateWeave()
 	{
-		CalculateAllTiers();
+	var data = DelusionItemDatabase.Instance.itemUpgradeData;
+	if (thisRarity == ItemRarity.Poor) commonPossible = CheckEnoughMaterials(data.clothingCommon);
+	else if (thisRarity == ItemRarity.Common) finePossible = CheckEnoughMaterials(data.clothingFine);
 	}
 
 	private void CalculateCraft()
 	{
-		CalculateAllTiers();
+	var data = DelusionItemDatabase.Instance.itemUpgradeData;
+	switch (thisRarity)
+	{
+		case ItemRarity.Poor:
+			commonPossible = CheckEnoughMaterials(data.weaponCommon);
+			break;
+		case ItemRarity.Common:
+			finePossible = CheckEnoughMaterials(data.weaponFine);
+			break;
+		case ItemRarity.Fine:
+			emberianPossible = CheckEnoughMaterials(data.weaponEmberian);
+			break;
+		case ItemRarity.Shroomweave:
+			shroomPossible = CheckEnoughMaterials(data.weaponShroom);
+			clockPossible = CheckEnoughMaterials(data.weaponClockwork);
+			voidPossible = CheckEnoughMaterials(data.weaponVoid);
+			break;
+	}
 	}
 
-	private void CalculateAllTiers()
-	{
-		commonPossible = CheckTier(ItemRarity.Common);
-		finePossible = CheckTier(ItemRarity.Fine);
-		shroomPossible = CheckTier(ItemRarity.Shroomweave);
-		clockPossible = CheckTier(ItemRarity.Clockwork);
-		voidPossible = CheckTier(ItemRarity.Void);
-		emberianPossible = CheckTier(ItemRarity.Emberian);
-	}
 
 	private CraftPossible CheckEnoughMaterials(ItemUpgradeMats matsNeeded)
 	{
