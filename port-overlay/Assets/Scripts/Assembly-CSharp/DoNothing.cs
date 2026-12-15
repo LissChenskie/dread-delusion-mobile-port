@@ -1,3 +1,4 @@
+using UnityEngine;
 public class DoNothing : AIState
 {
 	public bool stopMoving;

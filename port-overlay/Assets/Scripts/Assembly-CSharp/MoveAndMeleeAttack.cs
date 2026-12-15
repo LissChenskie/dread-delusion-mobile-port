@@ -72,7 +72,7 @@ public class MoveAndMeleeAttack : AIState
 					toTarget.y = 0f;
 					if (toTarget.sqrMagnitude > 0.01f)
 					{
-						float angle = Vector3.Angle(self.forward, toTarget.normalized);
+						float angle = Vector3.Angle(agent.transform.forward, toTarget.normalized);
 						if (angle > attackAngle)
 						{
 							agent.Look(targetPos);
@@ -104,10 +104,10 @@ public class MoveAndMeleeAttack : AIState
 				{
 					return;
 				}
-				Agent.MeleeAttackType chosen;
+				global::Agent.MeleeAttackType chosen;
 				if (alwaysOneTwo)
 				{
-					chosen = lastAttackType == Agent.MeleeAttackType.AttackOne ? Agent.MeleeAttackType.AttackTwo : Agent.MeleeAttackType.AttackOne;
+					chosen = lastAttackType == global::Agent.MeleeAttackType.AttackOne ? global::Agent.MeleeAttackType.AttackTwo : global::Agent.MeleeAttackType.AttackOne;
 				}
 				else
 				{
@@ -115,26 +115,26 @@ public class MoveAndMeleeAttack : AIState
 					float wTwo = Mathf.Max(0f, attackTwo);
 					float wStrong = Mathf.Max(0f, attackStrong);
 					float wTaunt = Mathf.Max(0f, taunt);
-					if (noConsecutiveTaunts && lastAttackType == Agent.MeleeAttackType.Taunt)
+					if (noConsecutiveTaunts && lastAttackType == global::Agent.MeleeAttackType.Taunt)
 					{
 						wTaunt = 0f;
 					}
-					else if (lastAttackType == Agent.MeleeAttackType.Taunt)
+					else if (lastAttackType == global::Agent.MeleeAttackType.Taunt)
 					{
 						wTaunt *= consecutiveAttackWeightMultiplier > 0f ? consecutiveAttackWeightMultiplier : 0.5f;
 					}
 					float total = wOne + wTwo + wStrong + wTaunt;
 					if (total <= 0f)
 					{
-						chosen = Agent.MeleeAttackType.AttackOne;
+						chosen = global::Agent.MeleeAttackType.AttackOne;
 					}
 					else
 					{
 						float roll = Random.value * total;
-						if (roll < wOne) chosen = Agent.MeleeAttackType.AttackOne;
-						else if (roll < wOne + wTwo) chosen = Agent.MeleeAttackType.AttackTwo;
-						else if (roll < wOne + wTwo + wStrong) chosen = Agent.MeleeAttackType.StrongAttack;
-						else chosen = Agent.MeleeAttackType.Taunt;
+						if (roll < wOne) chosen = global::Agent.MeleeAttackType.AttackOne;
+						else if (roll < wOne + wTwo) chosen = global::Agent.MeleeAttackType.AttackTwo;
+						else if (roll < wOne + wTwo + wStrong) chosen = global::Agent.MeleeAttackType.StrongAttack;
+						else chosen = global::Agent.MeleeAttackType.Taunt;
 					}
 				}
 				lastAttackType = chosen;

@@ -97,10 +97,6 @@ public class Inquisitor : SingletonBehaviour<Inquisitor>
 						continue;
 					}
 					var rend = behaviour.GetComponent<Renderer>();
-					if (rend == null && behaviour is Renderer)
-					{
-						rend = behaviour as Renderer;
-					}
 					if (rend != null && !rend.enabled)
 					{
 						UnityEngine.Object.Destroy(behaviour);
@@ -118,7 +114,7 @@ public class Inquisitor : SingletonBehaviour<Inquisitor>
 				UnityEngine.Debug.Log($"[Inquisitor] collider report near player: {count} colliders");
 				if (hits != null)
 				{
-					var counts = new Dictionary<string, int>();
+					var counts = new System.Collections.Generic.Dictionary<string, int>();
 					foreach (var hit in hits)
 					{
 						if (hit == null)

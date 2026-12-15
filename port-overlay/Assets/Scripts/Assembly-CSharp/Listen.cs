@@ -20,16 +20,13 @@ public class Listen : AITransition
 
 	public bool CanQueue(TransitionData data)
 	{
-		if (data == null)
-				{
-					return false;
-				}
+
 				switch (queueType)
 				{
 					case QueueType.One:
 						return !queued;
 					case QueueType.OncePerTarget:
-						return incomingData == null || incomingData != data;
+						return !queued || incomingData.Equals(data) == false;
 					default:
 						return true;
 				}
@@ -43,11 +40,9 @@ public class Listen : AITransition
 
 	public override AIState Evaluate(TransitionData data)
 	{
-		if (queued && incomingData != null)
+		if (queued)
 				{
 					queued = false;
-					var captured = incomingData;
-					incomingData = null;
 					return Traverse("output");
 				}
 				return Traverse("elseOut");

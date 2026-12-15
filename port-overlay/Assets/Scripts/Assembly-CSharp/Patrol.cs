@@ -1,3 +1,4 @@
+using UnityEngine;
 public class Patrol : AIState
 {
 	private int nextWaypoint;

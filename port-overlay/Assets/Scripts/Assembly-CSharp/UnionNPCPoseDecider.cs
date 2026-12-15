@@ -81,16 +81,7 @@ public class UnionNPCPoseDecider : MonoBehaviour
 				{
 					return;
 				}
-				var lods = lodGroup.GetLODs();
-				if (lods == null)
-				{
-					return;
-				}
-				foreach (var lod in lods)
-				{
-					lod.size = 0f;
-				}
-				lodGroup.SetLODs(lods);
+				lodGroup.enabled = false;
 				lodGroup.enabled = false;
 	}
 
@@ -106,9 +97,9 @@ public class UnionNPCPoseDecider : MonoBehaviour
 				{
 					return;
 				}
-				foreach (var lod in lods)
+				for (int i = 0; i < lods.Length; i++)
 				{
-					lod.screenRelativeTransitionHeight *= mult;
+					lods[i].screenRelativeTransitionHeight *= mult;
 				}
 				lodGroup.SetLODs(lods);
 	}

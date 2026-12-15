@@ -1,3 +1,4 @@
+using UnityEngine;
 public class DrinkPotion : OneTimeAction
 {
 	protected override void Perform()

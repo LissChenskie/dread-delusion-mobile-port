@@ -142,27 +142,7 @@ public class DelusionPromptArt : MonoBehaviour
 	}
 	private Sprite LookupSprite(string controlPath)
 	{
-		string path = (controlPath ?? "").ToLowerInvariant();
-		if (path.Contains("south") || path.Contains("button0") || path.EndsWith("/a") || path.Contains("cross")) return buttonSouth;
-		if (path.Contains("north") || path.Contains("button3") || path.EndsWith("/y") || path.Contains("triangle")) return buttonNorth;
-		if (path.Contains("west") || path.Contains("button2") || path.EndsWith("/x") || path.Contains("square")) return buttonWest;
-		if (path.Contains("east") || path.Contains("button1") || path.EndsWith("/b") || path.Contains("circle")) return buttonEast;
-		if (path.Contains("start") || path.Contains("button7")) return startButton;
-		if (path.Contains("select") || path.Contains("button6") || path.Contains("touchpad") || path.Contains("share")) return selectButton;
-		if (path.Contains("lefttrigger") || path.Contains("button4") || path.Contains("l2")) return leftTrigger;
-		if (path.Contains("righttrigger") || path.Contains("button5") || path.Contains("r2")) return rightTrigger;
-		if (path.Contains("leftshoulder") || path.Contains("l1")) return leftShoulder;
-		if (path.Contains("rightshoulder") || path.Contains("r1")) return rightShoulder;
-		if (path.Contains("dpadup")) return dpadUp;
-		if (path.Contains("dpaddown")) return dpadDown;
-		if (path.Contains("dpadleft")) return dpadLeft;
-		if (path.Contains("dpadright")) return dpadRight;
-		if (path.Contains("dpad")) return dpad;
-		if (path.Contains("leftstickpress") || path.Contains("leftstickbutton")) return leftStickPress;
-		if (path.Contains("rightstickpress") || path.Contains("rightstickbutton")) return rightStickPress;
-		if (path.Contains("leftstick")) return leftStick;
-		if (path.Contains("rightstick")) return rightStick;
-		if (path.Contains("touchpad")) return touchpadButton;
-		return buttonSouth;
+		var art = promptsXbox != null ? promptsXbox : GetArtForDevice("xbox");
+		return art != null ? art.GetSprite(controlPath) : null;
 	}
 }

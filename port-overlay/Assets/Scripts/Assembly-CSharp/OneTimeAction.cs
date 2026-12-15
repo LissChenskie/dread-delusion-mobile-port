@@ -1,3 +1,4 @@
+using UnityEngine;
 public abstract class OneTimeAction : AIState
 {
 	protected bool isDone;

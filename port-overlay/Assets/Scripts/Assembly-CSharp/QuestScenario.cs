@@ -8,7 +8,7 @@ public class QuestScenario : QuestBase
 		: base(null)
 	{
 		m_data = i_data;
-		m_questID = i_data != null ? i_data.ID : null;
+		SetQuestID(i_data != null ? i_data.ID : null);
 		SubQuests = new List<SubQuest>();
 		if (i_data != null && i_data.SubQuests != null)
 		{

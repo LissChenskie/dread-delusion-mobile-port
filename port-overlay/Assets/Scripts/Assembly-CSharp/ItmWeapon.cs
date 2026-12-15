@@ -13,6 +13,6 @@ public class ItmWeapon : Item
 
 	private void Awake()
 	{
-		UnityEngine.Debug.Log($"[ItmWeapon] weapon '{itemInstanceID}' type={weaponType}");
+		UnityEngine.Debug.Log($"[ItmWeapon] weapon '{itemID}' type={weaponType}");
 	}
 }

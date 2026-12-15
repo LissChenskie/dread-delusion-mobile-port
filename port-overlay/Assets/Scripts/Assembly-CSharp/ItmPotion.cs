@@ -17,6 +17,6 @@ public class ItmPotion : Item
 
 	private void Awake()
 	{
-		UnityEngine.Debug.Log($"[ItmPotion] potion '{itemInstanceID}' type={potionType} useValue={useValue}");
+		UnityEngine.Debug.Log($"[ItmPotion] potion '{itemID}' type={potionType} useValue={useValue}");
 	}
 }

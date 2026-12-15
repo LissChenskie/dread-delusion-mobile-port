@@ -4,7 +4,7 @@ public class SubQuest : QuestBase
 		: base(null)
 	{
 		m_data = i_data;
-		m_questID = i_data != null ? i_data.ID : null;
+		SetQuestID(i_data != null ? i_data.ID : null);
 		m_completed = false;
 	}
 

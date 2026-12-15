@@ -199,13 +199,13 @@ public class FadeCanvas : MonoBehaviour
 
 	public void StartScreenFade(float timer, bool hasArtwork)
 	{
-		condition = null;
+		m_condition = null;
 				BeginFade(timer, hasArtwork, false, true);
 	}
 
 	public void StartScreenFadeWhile(float timer, Func<bool> condition, bool hasArtwork, bool showRotatingIcon)
 	{
-		this.condition = condition;
+		m_condition = condition;
 				BeginFade(timer, hasArtwork, showRotatingIcon, false);
 	}
 
@@ -242,6 +242,7 @@ public class FadeCanvas : MonoBehaviour
 	{
 		return null;
 	}
+	private System.Func<bool> m_condition;
 	private float m_fadeFrom;
 	private float m_fadeTo;
 	private float m_fadeElapsed;
@@ -270,7 +271,7 @@ public class FadeCanvas : MonoBehaviour
 		m_waitForCondition = !useTimer;
 		m_fadeFrom = faderCanvasGroup != null ? faderCanvasGroup.alpha : 0f;
 		m_fadeTo = 1f;
-		m_fadeDur = setFadeDuration > 0f ? setFadeDuration : (fadeDuration > 0f ? fadeDuration : 0.5f);
+		m_fadeDur = setFadeDuration > 0f ? setFadeDuration : (setFadeDuration > 0f ? setFadeDuration : 0.5f);
 		m_fadeElapsed = 0f;
 		m_fadePhase = 1;
 		m_fading = true;
@@ -298,7 +299,7 @@ public class FadeCanvas : MonoBehaviour
 		else if (m_fadePhase == 2)
 		{
 			bool done = m_waitForCondition
-				? (condition == null || condition())
+				? (m_condition == null || m_condition())
 				: m_fadeElapsed >= generalFadeTimer;
 			if (!done)
 			{

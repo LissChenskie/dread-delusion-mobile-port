@@ -5,6 +5,6 @@ public class ItmArmour : Item
 {
 	private void Awake()
 	{
-		UnityEngine.Debug.Log($"[ItmArmour] armour '{itemInstanceID}'");
+		UnityEngine.Debug.Log($"[ItmArmour] armour '{itemID}'");
 	}
 }

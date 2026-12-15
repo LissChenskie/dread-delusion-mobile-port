@@ -450,12 +450,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 					var wrapper = new PortItemListWrapper();
 					wrapper.items = itemList;
 					typeName = typeof(PortItemListWrapper).AssemblyQualifiedName;
-					payload = JsonUtility.ToJson(wrapper);
+					payload = UnityEngine.JsonUtility.ToJson(wrapper);
 				}
 				else
 				{
 					typeName = state.GetType().AssemblyQualifiedName;
-					payload = JsonUtility.ToJson(state);
+					payload = UnityEngine.JsonUtility.ToJson(state);
 				}
 			}
 			catch (Exception ex)
@@ -467,16 +467,16 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 			{
 				continue;
 			}
-			PlayerPrefs.SetString("PortSaveable_" + pair.Key, typeName + "\n" + payload);
+			UnityEngine.PlayerPrefs.SetString("PortSaveable_" + pair.Key, typeName + "\n" + payload);
 			ids.Add(pair.Key);
 		}
-		PlayerPrefs.SetString("PortSaveableIds", string.Join(";", ids));
+		UnityEngine.PlayerPrefs.SetString("PortSaveableIds", string.Join(";", ids));
 		UnityEngine.Debug.Log($"[DelusionSave] captured {ids.Count} saveable states to prefs");
 	}
 
 	private void RestoreSaveablesFromPrefs()
 	{
-		string idsCsv = PlayerPrefs.GetString("PortSaveableIds", "");
+		string idsCsv = UnityEngine.PlayerPrefs.GetString("PortSaveableIds", "");
 		if (string.IsNullOrEmpty(idsCsv))
 		{
 			return;
@@ -492,7 +492,7 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 			{
 				continue;
 			}
-			string raw = PlayerPrefs.GetString("PortSaveable_" + id, null);
+			string raw = UnityEngine.PlayerPrefs.GetString("PortSaveable_" + id, null);
 			if (string.IsNullOrEmpty(raw))
 			{
 				continue;
@@ -531,12 +531,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 				}
 				else if (type == typeof(PortItemListWrapper))
 				{
-					var wrapper = JsonUtility.FromJson<PortItemListWrapper>(payload);
+					var wrapper = UnityEngine.JsonUtility.FromJson<PortItemListWrapper>(payload);
 					state = wrapper != null ? wrapper.items : null;
 				}
 				else
 				{
-					state = JsonUtility.FromJson(payload, type);
+					state = UnityEngine.JsonUtility.FromJson(payload, type);
 				}
 			}
 			catch (Exception ex)
@@ -598,7 +598,7 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public bool CheckFile(SaveSlot slot)
 	{
-		return UnityEngine.PlayerPrefs.HasKey("PortSaveFacts");
+		return UnityEngine.UnityEngine.PlayerPrefs.HasKey("PortSaveFacts");
 	}
 
 	private bool FileExists(string path)
@@ -613,10 +613,10 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void EraseData(SaveSlot eraseSlot)
 	{
-		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
-		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
+		UnityEngine.UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
+		UnityEngine.UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
 		PortPositionStore.Clear();
-		UnityEngine.PlayerPrefs.Save();
+		UnityEngine.UnityEngine.PlayerPrefs.Save();
 	}
 
 	private void GatherComponentIdentifiers()

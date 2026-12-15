@@ -1,3 +1,4 @@
+using UnityEngine;
 public class DialogueTesterLever : UsableBase
 {
 	public enum Action
@@ -16,14 +17,31 @@ public class DialogueTesterLever : UsableBase
 
 	public override void PlayerUse()
 	{
-		if (action != null)
-				{
-					action.Invoke();
-				}
-				if (tester != null)
-				{
-					tester.Next();
-				}
-				UnityEngine.Debug.Log($"[DialogueTesterLever] '{name}': used");
+		if (tester == null)
+		{
+			UnityEngine.Debug.LogWarning($"[DialogueTesterLever] '{name}': no tester assigned");
+			return;
+		}
+		switch (action)
+		{
+			case Action.Next:
+				tester.Next();
+				break;
+			case Action.Prev:
+				tester.Prev();
+				break;
+			case Action.Next10:
+				tester.Next10();
+				break;
+			case Action.Prev10:
+				tester.Prev10();
+				break;
+			case Action.Next100:
+				tester.Next100();
+				break;
+			case Action.Prev100:
+				tester.Prev100();
+				break;
+		}
 	}
 }

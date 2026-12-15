@@ -1,3 +1,4 @@
+using UnityEngine;
 public class Pass : AIState
 {
 	public override void AIUpdate(float delta)

@@ -100,4 +100,11 @@ public class SkeletonFacts : MonoBehaviour
 			OnDeath(null, false);
 		}
 	}
+	private void OnEnemyDeath(EnemyController enemy, bool killedByPlayer)
+	{
+		if (killedByPlayer)
+		{
+			OnKill();
+		}
+	}
 }

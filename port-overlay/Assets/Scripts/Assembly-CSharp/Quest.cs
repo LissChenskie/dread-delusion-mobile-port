@@ -12,7 +12,7 @@ public class Quest : QuestBase
 		: base(null)
 	{
 		m_data = i_data;
-		m_questID = i_data != null ? i_data.ID : null;
+		SetQuestID(i_data != null ? i_data.ID : null);
 		Active = false;
 		BranchingScenarios = new List<QuestScenario>();
 		if (i_data != null)

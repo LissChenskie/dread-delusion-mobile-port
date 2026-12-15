@@ -1,3 +1,4 @@
+using UnityEngine;
 public class Wakeup : OneTimeAction
 {
 	protected override void Perform()

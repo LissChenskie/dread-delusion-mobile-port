@@ -25,7 +25,7 @@ public class Ps4SubmitButtonSetting : MonoBehaviour
 
 	private int GetPs4SubmitButtonAssignment()
 	{
-		if (simulateInvertedAssignmentInEditor && UnityEngine.Debug.isEditor)
+		if (simulateInvertedAssignmentInEditor && UnityEngine.Application.isEditor)
 				{
 					return 1;
 				}

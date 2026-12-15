@@ -1,3 +1,4 @@
+using UnityEngine;
 using XNode;
 
 public class Cooldown : AITransition
