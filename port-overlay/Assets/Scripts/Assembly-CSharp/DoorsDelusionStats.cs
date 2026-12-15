@@ -36,7 +36,7 @@ public class DoorsDelusionStats : MonoBehaviour
 
 	public bool destroyItemOnUse;
 
-	private bool isChangedFromDefault;
+	internal bool isChangedFromDefault;
 
 	private OffMeshLink link;
 
@@ -65,7 +65,7 @@ public class DoorsDelusionStats : MonoBehaviour
 		return isChangedFromDefault;
 	}
 
-	private void RefreshNavLink()
+	internal void RefreshNavLink()
 	{
 		if (link != null)
 		{

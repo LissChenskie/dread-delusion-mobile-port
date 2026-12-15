@@ -167,6 +167,8 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	public override void OnStart()
 	{
+		CalculateLock();
+		if (doorStats == null) UnityEngine.Debug.LogError(gameObject.name + " is missing a DoorsDelusionStats script");
 	}
 
 	private void OnEnable()
@@ -179,18 +181,22 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	public override void PlayerUse()
 	{
-		// Порт (batch36): минимальное открытие/закрытие без замков/роллов.
-		if (isAnimating)
-		{
-			return;
-		}
-		if (!isOpen)
-		{
-			OpenDoor(PlayerMove.instance != null ? PlayerMove.instance.transform : null);
-		}
-		else if (!staysOpen)
-		{
-			StartClose();
+		if (CheckIsAnimating()) return;
+		if (doorStats == null) return;
+		switch (doorStats.isLocked)
+	{
+			case DoorsDelusionStats.IsLocked.Locked:
+				StartUnlock();
+				break;
+			case DoorsDelusionStats.IsLocked.Barred:
+				TryUnbarDoor();
+				break;
+			case DoorsDelusionStats.IsLocked.needItem:
+				TryUseItem();
+				break;
+			default:
+				OpenDoor(null);
+				break;
 		}
 	}
 
@@ -236,7 +242,22 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	private bool CheckIsAnimating()
 	{
-		return isAnimating;
+		if (doorAnim == null) return isAnimating;
+		var clips = doorAnim.GetCurrentAnimatorClipInfo(0);
+		if (clips == null || clips.Length == 0) return isAnimating;
+		string clipName = clips[0].clip != null ? clips[0].clip.name : "";
+		UnityEngine.Debug.Log("[DOOR] CheckIsAnimating clip name: " + clipName, gameObject);
+		bool animPlaying = clipName.Contains("openFront") || clipName.Contains("openBack") || clipName.Contains("barrierClosed") || clipName.Contains("Closed") || clipName.Contains("EmbDoor_Closed") || clipName.Contains("EmbDoor_OpenIdle") || clipName.Contains("EmbDoor_Unbar");
+		var dm = DelusionManager.Instance;
+		if (animPlaying)
+	{
+			if (!isAnimating) UnityEngine.Debug.LogError("[DOOR BUG] - isAnimating bool is false, but door IS animating.", gameObject);
+			if (dm != null && dm.debugMode) UnityEngine.Debug.Log("[DOOR 1] - Anim playing, cancelling.");
+			return true;
+		}
+		if (isAnimating) UnityEngine.Debug.LogError("[DOOR BUG] - isAnimating bool is true, but door is not animating.", gameObject);
+		if (dm != null && dm.debugMode) UnityEngine.Debug.Log("[DOOR 1] - Anim not playing.");
+		return false;
 	}
 
 	private bool CheckAnimString(string stringToCheck)
@@ -254,44 +275,165 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	public void UnlockDoor()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.CancelPlayerForcedLook();
+		if (doorStats != null)
+	{
+			doorStats.isLocked = DoorsDelusionStats.IsLocked.Unlocked;
+			doorStats.isChangedFromDefault = true;
+			doorStats.RefreshNavLink();
+		}
+		CalculateLock();
+		OpenDoor(null);
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.unlock);
 	}
 
 	public void CalculateLock()
 	{
+		if (silverLocks != null) silverLocks.SetActive(false);
+		if (goldLocks != null) goldLocks.SetActive(false);
+		if (bar != null) bar.SetActive(false);
+		if (itemLock != null) itemLock.SetActive(false);
+		if (doorStats == null) return;
+		switch (doorStats.isLocked)
+	{
+			case DoorsDelusionStats.IsLocked.Locked:
+				if (doorStats.enemyCanOpen == DoorsDelusionStats.EnemyCanOpen.Always || doorStats.enemyCanOpen == DoorsDelusionStats.EnemyCanOpen.Never)
+				{
+					if (goldLocks != null) goldLocks.SetActive(true);
+				}
+				else if (silverLocks != null) silverLocks.SetActive(true);
+				break;
+			case DoorsDelusionStats.IsLocked.Barred:
+				if (bar != null) bar.SetActive(true);
+				animDisablePending = false;
+				if (doorAnim != null)
+				{
+					doorAnim.enabled = true;
+					doorAnim.Play("barrierClosed");
+				}
+				break;
+			case DoorsDelusionStats.IsLocked.Unbarred:
+				if (bar != null) bar.SetActive(true);
+				animDisablePending = false;
+				if (doorAnim != null)
+				{
+					doorAnim.enabled = true;
+					doorAnim.Play("Closed");
+				}
+				break;
+			case DoorsDelusionStats.IsLocked.needItem:
+				if (itemLock != null) itemLock.SetActive(true);
+				break;
+		}
 	}
 
 	private void TryUseItem()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null && dm.debugMode) UnityEngine.Debug.Log("[DOOR 2] - TryUseItem");
+		if (doorStats == null) return;
+		if (string.IsNullOrEmpty(doorStats.itemNeededID))
+	{
+			UnityEngine.Debug.Log("There is no item assigned to this ItemDoor- it must be activated through script.");
+			return;
+		}
+		var inv = DelusionInventory.Instance;
+		if (inv == null) return;
+		ItemInstance found;
+		if (!doorStats.usesRarity) found = inv.GetItemFromInvAnyRarity(doorStats.itemNeededID);
+		else found = inv.GetItemFromInventory(doorStats.itemNeededID, doorStats.itemNeededRarity);
+		if (found != null)
+	{
+			UnityEngine.Debug.Log("Door unlocked with item: " + found.ReturnItemName());
+			if (doorStats.destroyItemOnUse) inv.RemoveItem(found, 1, true);
+			UnlockDoor();
+			return;
+		}
+		var note = DelusionNote.Instance;
+		if (note != null) note.StartSimpleNote("EmblemLock", "DOOR_NEED_KEY", false);
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.locked);
 	}
 
 	private void StartUnlock()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null && dm.debugMode) UnityEngine.Debug.Log("[DOOR 2] - StartUnlock");
+		var dice = DelusionDiceRoll.Instance;
+		if (dice == null || doorStats == null) return;
+		if (!dice.StartLockpickRoll(doorStats.skillDifficulty)) return;
+		StopAllCoroutines();
+		if (dm != null) dm.PlayerForcedLook(lookTarget);
+		dice.OnDiceRollComplete.AddListener(OnRollComplete);
 	}
 
 	private void OnRollComplete(bool isSuccess)
 	{
+		var dice = DelusionDiceRoll.Instance;
+		if (dice != null && dice.OnDiceRollComplete != null) dice.OnDiceRollComplete.RemoveAllListeners();
+		StopAllCoroutines();
+		if (!isSuccess)
+	{
+			var dm = DelusionManager.Instance;
+			if (dm != null) dm.CancelPlayerForcedLook();
+			return;
+		}
+		UnlockDoor();
 	}
 
 	private void TryUnbarDoor()
 	{
+		var dm = DelusionManager.Instance;
+		if (dm != null && dm.debugMode) UnityEngine.Debug.Log("[DOOR 2] - TryUnbarDoor");
+		if (IsPlayerInFront())
+	{
+			CantUnbar();
+			return;
+		}
+		StartUnbarDoor();
 	}
 
 	private void CantUnbar()
 	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.StartSimpleNote("EmblemLock", "DOOR_BARRED", false);
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.locked);
 	}
 
 	private void StartUnbarDoor()
 	{
+		animDisablePending = false;
+		if (doorAnim != null)
+	{
+			doorAnim.enabled = true;
+			doorAnim.SetTrigger("unbar");
+			doorAnim.Play("barrierOpening");
+		}
+		isAnimating = true;
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.unlock);
 	}
 
 	internal void DoorUnbarred()
 	{
+		if (doorStats != null)
+	{
+			doorStats.isLocked = DoorsDelusionStats.IsLocked.Unbarred;
+			doorStats.isChangedFromDefault = true;
+			doorStats.RefreshNavLink();
+		}
+		StartCoroutine(DelayedOpen());
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedOpen_003Ed__31))]
 	private IEnumerator DelayedOpen()
 	{
-		return null;
+		// Длительность [0x181DAFC6C] не разрешена; принята 0.5f.
+		yield return new WaitForSeconds(0.5f);
+		OpenDoor(null);
 	}
 
 	public void OpenDoor(Transform user = null)
@@ -316,12 +458,19 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	private bool IsInFront(Transform t)
 	{
-		return false;
+		if (lookTarget == null) return true;
+		if (t == null) return true;
+		// Порог [0x181DAFCC0] не разрешён; принят 0.
+		return Vector3.Dot(t.position - lookTarget.position, lookTarget.forward) < 0f;
 	}
 
 	private bool IsPlayerInFront()
 	{
-		return false;
+		var dm = DelusionManager.Instance;
+		if (dm == null) return false;
+		var player = dm.GetPlayer();
+		if (player == null) return false;
+		return IsInFront(player.transform);
 	}
 
 	private void StartOpenFront()
