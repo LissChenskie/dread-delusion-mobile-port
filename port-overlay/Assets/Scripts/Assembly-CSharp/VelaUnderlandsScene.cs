@@ -75,12 +75,14 @@ public class VelaUnderlandsScene : MonoBehaviour
 
 	private void OnEnable()
 	{
-		
+	var cine = DelusionCinematics.Instance;
+	if (cine != null) cine.OnCinematicComplete += AfterCutscene;
 	}
 
 	private void OnDisable()
 	{
-		CancelInvoke();
+	var cine = DelusionCinematics.Instance;
+	if (cine != null) cine.OnCinematicComplete -= AfterCutscene;
 	}
 
 	private void OnTriggerEnter(Collider other)
@@ -98,43 +100,46 @@ public class VelaUnderlandsScene : MonoBehaviour
 
 	private void Activate()
 	{
-		if (onlyTriggerOnce && hasBeenTriggered)
-				{
-					return;
-				}
-				hasBeenTriggered = true;
-				if (disableBeforeForcedRespawn != null)
-				{
-					disableBeforeForcedRespawn.SetActive(false);
-				}
-				waitingForAngelCutscene = true;
-				waitingForVelaCutscene = true;
-				if (conversationToTrigger != null)
-				{
-					conversationToTrigger.StartTalking();
-				}
-				else
-				{
-					UnityEngine.Debug.LogWarning($"[VelaUnderlandsScene] '{name}': no conversation assigned");
-					AfterCutscene();
-				}
-				Invoke(nameof(AfterCutscene), 2f);
+	if (conversationToTrigger == null) return;
+	if (!conversationToTrigger.gameObject.activeInHierarchy) return;
+	var note = DelusionNote.Instance;
+	if (note != null) note.DebugAndConsole("[UNDERLANDS CUTSCENE] [1] - Vela Dialogue.");
+	conversationToTrigger.PlayerUse();
+	hasBeenTriggered = true;
+	waitingForAngelCutscene = true;
 	}
 
 	private void AfterCutscene()
 	{
+	UnityEngine.Debug.Log("[VELA UNDERLANDS] - After Cutscene");
+	if (waitingForAngelCutscene)
+	{
+		StartCoroutine(DelayedAfterCutscene());
 		waitingForAngelCutscene = false;
-				waitingForVelaCutscene = false;
-				if (disableBeforeForcedRespawn != null)
-				{
-					disableBeforeForcedRespawn.SetActive(true);
-				}
-				UnityEngine.Debug.Log($"[VelaUnderlandsScene] '{name}': after cutscene complete");
+		return;
+	}
+	if (!waitingForVelaCutscene) return;
+	var note = DelusionNote.Instance;
+	if (note != null) note.DebugAndConsole("[UNDERLANDS CUTSCENE] [3] - After Vela Kills Player.");
+	var tasks = DelusionTasks.Instance;
+	if (tasks != null)
+	{
+		tasks.TaskStageTrigger("mainQuest", 10, false);
+		tasks.TaskStageTrigger("underlands", 120, false);
+	}
+	if (disableBeforeForcedRespawn != null) disableBeforeForcedRespawn.SetActive(false);
+	var actions = DelusionPlayerActions.Instance;
+	if (actions != null) actions.ForceRespawnAtDeathGod();
+	waitingForVelaCutscene = false;
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedAfterCutscene_003Ed__11))]
 	private IEnumerator DelayedAfterCutscene()
 	{
-		return null;
+	yield return null;
+	var note = DelusionNote.Instance;
+	if (note != null) note.DebugAndConsole("[UNDERLANDS CUTSCENE] [2] - After Angel Clip.");
+	if (conversationToTrigger != null) conversationToTrigger.StartTalking();
+	waitingForVelaCutscene = true;
 	}
 }
