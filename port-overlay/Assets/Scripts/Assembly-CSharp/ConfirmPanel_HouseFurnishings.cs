@@ -8,7 +8,11 @@ public class ConfirmPanel_HouseFurnishings : ConfirmPanelStates
 
 	public override void OnAccept()
 	{
-		// Мебель дома игрока — дом-система позже.
-		UnityEngine.Debug.Log("[ConfirmPanel_HouseFurnishings] accept (player house port pending)");
+		// Batch64: мебель через панель дома.
+		var panel = UnityEngine.Object.FindObjectOfType<PlayerHousePanel>();
+		if (panel != null)
+		{
+			panel.UpgradeFurniture();
+		}
 	}
 }

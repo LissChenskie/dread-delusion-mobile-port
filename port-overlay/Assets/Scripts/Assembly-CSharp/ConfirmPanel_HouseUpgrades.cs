@@ -8,7 +8,11 @@ public class ConfirmPanel_HouseUpgrades : ConfirmPanelStates
 
 	public override void OnAccept()
 	{
-		// Апгрейды дома игрока — дом-система позже (данные уже парсятся в DelusionItemDatabase).
-		UnityEngine.Debug.Log("[ConfirmPanel_HouseUpgrades] accept (player house port pending)");
+		// Batch64: апгрейд секции через панель дома.
+		var panel = UnityEngine.Object.FindObjectOfType<PlayerHousePanel>();
+		if (panel != null)
+		{
+			panel.UpgradeHouseSection();
+		}
 	}
 }
