@@ -1648,11 +1648,15 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void CalculateQuestScrollbar(List<Task> questList)
 	{
-		int count = questList != null ? questList.Count : 0;
-		scrollUpPossible = currentTopRow > 0;
-		scrollDownPossible = currentTopRow + SlotCount() < count;
-		if (scrollUp != null) scrollUp.interactable = scrollUpPossible;
-		if (scrollDown != null) scrollDown.interactable = scrollDownPossible;
+	if (questList == null || inventoryColumns == 0) return;
+	numberOfRows = (int)System.Math.Round(questList.Count / (double)inventoryColumns);
+	scrollUpPossible = numberOfRows >= inventoryRows;
+	scrollDownPossible = numberOfRows >= inventoryRows;
+	if (currentTopRow <= 1) scrollUpPossible = false;
+	numberOfRows = (int)System.Math.Round(questList.Count / (double)inventoryColumns);
+	if (currentTopRow - 1 + inventoryRows >= numberOfRows) scrollDownPossible = false;
+	if (scrollDown != null) scrollDown.interactable = scrollDownPossible;
+	if (scrollUp != null) scrollUp.interactable = scrollUpPossible;
 	}
 
 	public int ReturnTotalStackablePrice(int multiple)
