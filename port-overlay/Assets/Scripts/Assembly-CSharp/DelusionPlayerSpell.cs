@@ -894,7 +894,7 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		var dn = DelusionDayNight.Instance;
 		if (dn != null)
 		{
-			dn.PassTime(2f);
+			dn.PassTime(240f);
 		}
 	}
 

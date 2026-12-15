@@ -78,8 +78,7 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 	// Порт (batch50): модель времени — секунды в сутках (0..86400), 1 игровая секунда = 1/60 реальной
 	// при обычном ходе (полный день ≈ 24 мин), PassTime(amount) — amount в ИГРОВЫХ ЧАСАХ.
 	// Точные константы оригинала не подтверждены дампом; SleepUntil* ставят час напрямую и от константы не зависят.
-	private const float SecondsPerDay = 86400f;
-	private const float RealSecondsPerGameSecond = 1f / 60f;
+	private const float SecondsPerDay = 1440f;
 
 	public float starTimeSeconds => _starTimeSeconds;
 
@@ -120,8 +119,7 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public override void Init()
 	{
-		_starTimeSeconds = 10f * 3600f;
-		_starTimeHours = 10f;
+		_starTimeHours = _starTimeSeconds / 120f;
 		CalculateTypeOfDay();
 		newTypeOfDay = typeOfDay;
 		starIsActive = true;
@@ -143,22 +141,35 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public void ResetDayNight()
 	{
-		ResetTimeWithoutEvents();
-		_starTimeSeconds = 10f * 3600f;
-		_starTimeHours = 10f;
-		CalculateTypeOfDay();
-		typeOfDay = newTypeOfDay;
-		restingInBed = false;
-		badSleep = false;
+		// Оригинал (batch104, декомпиляция): только сброс color-фильтра к дефолтному, время не трогает.
+		ColorFilter_Change(defaultColorFilter);
 	}
 
 	private void Update()
 	{
+		// Оригинал (batch104): при manualChange кадр пропускается и флаг сбрасывается;
+		// иначе seconds += Time.deltaTime (день = 1440с, час = 120с).
 		if (!starIsActive)
 		{
 			return;
 		}
-		AdvanceSeconds(Time.unscaledDeltaTime / RealSecondsPerGameSecond);
+		if (manualChange)
+		{
+			manualChange = false;
+			return;
+		}
+		_starTimeSeconds += Time.deltaTime;
+		if (_starTimeSeconds >= SecondsPerDay)
+		{
+			_starTimeSeconds -= SecondsPerDay;
+			DayHasPassed();
+		}
+		CalculateTypeOfDay();
+		if (newTypeOfDay != typeOfDay)
+		{
+			TypeOfDayHasChanged();
+		}
+		_starTimeHours = _starTimeSeconds / 120f;
 	}
 
 	private void AdvanceSeconds(float delta)
@@ -173,7 +184,7 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 		{
 			_starTimeSeconds = 0f;
 		}
-		_starTimeHours = _starTimeSeconds / 3600f;
+		_starTimeHours = _starTimeSeconds / 120f;
 		CalculateTypeOfDay();
 		if (newTypeOfDay != typeOfDay)
 		{
@@ -194,29 +205,40 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public void PassTime(float increaseAmount)
 	{
-		// increaseAmount — игровые часы.
-		AdvanceSeconds(increaseAmount * 3600f);
+		// Оригинал (batch104): amount — секунды, прибавляются напрямую, wrap один раз.
+		_starTimeSeconds += increaseAmount;
+		if (_starTimeSeconds >= SecondsPerDay)
+		{
+			_starTimeSeconds -= SecondsPerDay;
+			DayHasPassed();
+		}
+		CalculateTypeOfDay();
+		if (newTypeOfDay != typeOfDay)
+		{
+			TypeOfDayHasChanged();
+		}
 		DisplayTimeInLog();
 	}
 
 	private void CalculateTypeOfDay()
 	{
-		float h = _starTimeHours;
-		if (h >= 5f && h < 8f)
-		{
-			newTypeOfDay = TypeOfDay.Dawn;
-		}
-		else if (h >= 8f && h < 17f)
+		// Оригинал (batch104): Noon при sec<180 или sec>1260; Dusk <540; Night <900; иначе Dawn.
+		float sec = _starTimeSeconds;
+		if (sec < 180f || sec > 1260f)
 		{
 			newTypeOfDay = TypeOfDay.Noon;
 		}
-		else if (h >= 17f && h < 20f)
+		else if (sec < 540f)
 		{
 			newTypeOfDay = TypeOfDay.Dusk;
 		}
-		else
+		else if (sec < 900f)
 		{
 			newTypeOfDay = TypeOfDay.Night;
+		}
+		else
+		{
+			newTypeOfDay = TypeOfDay.Dawn;
 		}
 	}
 
@@ -240,16 +262,22 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public void WaitHours(int hours)
 	{
-		waitingForScreenFade = true;
-		AdvanceSeconds(hours * 3600f);
-		hourAfterScreenFade = Mathf.FloorToInt(_starTimeHours);
-		ScreenFadeEnded();
+		// Оригинал (batch104): manualChange=true, target=(int)floor(hours)+hours, wrap >12 одним вычитанием, SetHour(target,true).
+		manualChange = true;
+		int currentHour = Mathf.FloorToInt(_starTimeHours);
+		UnityEngine.Debug.Log("currentHour:" + currentHour);
+		int target = currentHour + hours;
+		if (target > 12)
+		{
+			target -= 12;
+		}
+		SetHour(target, true);
 	}
 
 	public void SetSeconds(float seconds)
 	{
 		_starTimeSeconds = Mathf.Repeat(seconds, SecondsPerDay);
-		_starTimeHours = _starTimeSeconds / 3600f;
+		_starTimeHours = _starTimeSeconds / 120f;
 		CalculateTypeOfDay();
 		if (newTypeOfDay != typeOfDay)
 		{
@@ -259,15 +287,14 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public void SetHour(int hour, bool timeIsPassing)
 	{
-		float minutesPart = _starTimeSeconds % 3600f;
-		_starTimeSeconds = hour * 3600f + minutesPart;
-		_starTimeHours = _starTimeSeconds / 3600f;
-		starIsActive = timeIsPassing;
-		CalculateTypeOfDay();
-		if (newTypeOfDay != typeOfDay)
+		// Оригинал (batch104): manualChange=true; если часы назад и timeIsPassing — DayHasPassed; sec = hour*120.
+		UnityEngine.Debug.Log("Setting Hour");
+		manualChange = true;
+		if (_starTimeHours > hour && timeIsPassing)
 		{
-			TypeOfDayHasChanged();
+			DayHasPassed();
 		}
+		_starTimeSeconds = hour * 120f;
 	}
 
 	private void DayHasPassed()
@@ -331,7 +358,7 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 	private void SleepUntilHour(float targetHour)
 	{
 		float current = _starTimeSeconds;
-		float target = targetHour * 3600f;
+		float target = targetHour * 120f;
 		float delta = target - current;
 		if (delta <= 0f)
 		{
@@ -345,22 +372,22 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public void SleepUntilDawn()
 	{
-		SleepUntilHour(6f);
+		SleepUntilHour(9f);
 	}
 
 	public void SleepUntilNoon()
 	{
-		SleepUntilHour(12f);
+		SleepUntilHour(11f);
 	}
 
 	public void SleepUntilDusk()
 	{
-		SleepUntilHour(18f);
+		SleepUntilHour(3f);
 	}
 
 	public void SleepUntilNight()
 	{
-		SleepUntilHour(0f);
+		SleepUntilHour(6f);
 	}
 
 	private void PassTimeResting()

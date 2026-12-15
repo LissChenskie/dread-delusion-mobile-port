@@ -92,10 +92,10 @@ public class RestPanel : MonoBehaviour
 		int hour = 6;
 		switch ((TypeOfDay)index)
 		{
-			case TypeOfDay.Dawn: hour = 6; break;
-			case TypeOfDay.Noon: hour = 12; break;
-			case TypeOfDay.Dusk: hour = 18; break;
-			case TypeOfDay.Night: hour = 22; break;
+			case TypeOfDay.Dawn: hour = 9; break;
+			case TypeOfDay.Noon: hour = 11; break;
+			case TypeOfDay.Dusk: hour = 3; break;
+			case TypeOfDay.Night: hour = 6; break;
 		}
 		var dn = DelusionDayNight.Instance;
 		if (dn != null)

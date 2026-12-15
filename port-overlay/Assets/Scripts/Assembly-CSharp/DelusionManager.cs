@@ -360,7 +360,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 		var dn = DelusionDayNight.Instance;
 		if (dn != null)
 		{
-			dn.PassTime(1f);
+			dn.PassTime(120f);
 		}
 		else
 		{
