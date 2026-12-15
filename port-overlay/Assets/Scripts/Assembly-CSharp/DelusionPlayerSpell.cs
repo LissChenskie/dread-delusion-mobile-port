@@ -712,7 +712,8 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 			var buffs = DelusionBuffs.Instance;
 			if (buffs != null && buffs.CheckItemBuffs("ringSpellcraft") && UnityEngine.Random.value < 0.25f)
 	{
-				// Порт: звук крита (DelusionAudio @104) опущен.
+				var audio = DelusionAudio.Instance;
+				if (audio != null) audio.PlayAudio(audio.spellCrit);
 				var note = DelusionNote.Instance;
 				if (note != null) note.StartSimpleNote("IconCasting", "NOTE_CRITICAL_CAST", false);
 				value *= 1.3f;
@@ -726,7 +727,8 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		var buffs = DelusionBuffs.Instance;
 		if (buffs != null && buffs.CheckItemBuffs("ringSpellcraft") && UnityEngine.Random.value < 0.25f)
 	{
-			// Порт: звук крита (DelusionAudio @104) опущен.
+			var audio = DelusionAudio.Instance;
+			if (audio != null) audio.PlayAudio(audio.spellCrit);
 			var note = DelusionNote.Instance;
 			if (note != null) note.StartSimpleNote("IconCasting", "NOTE_CRITICAL_CAST", false);
 			return 1.3f;

@@ -1015,7 +1015,8 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 	public void LowStaminaWarning()
 	{
 		if (staminaWarningDelay) return;
-		// Порт: звук предупреждения (DelusionAudio @392) опущен — имя клипа не разрешено.
+		var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.outOfBreath);
 		if (staminaFlashScript != null) staminaFlashScript.EnableFlashes();
 		staminaWarningDelay = true;
 	}

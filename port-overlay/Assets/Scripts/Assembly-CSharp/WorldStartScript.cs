@@ -125,8 +125,7 @@ public class WorldStartScript : MonoBehaviour
 	var dn = DelusionDayNight.Instance;
 	if (dn != null) dn.ResetTimeWithoutEvents();
 	dm.ChangeWorldState(dm.quickStartingGame ? (CharWorldState)1 : (CharWorldState)3);
-	// Вызов 0x1803E21C0 не разрешён; предположительно RefreshPlayer.
-	dm.RefreshPlayer();
+	dm.NewGameStarted();
 	}
 
 	private void OnEnable()
@@ -142,8 +141,7 @@ public class WorldStartScript : MonoBehaviour
 	var dn = DelusionDayNight.Instance;
 	if (dn != null) dn.ResetTimeWithoutEvents();
 	dm.ChangeWorldState(dm.quickStartingGame ? (CharWorldState)1 : (CharWorldState)3);
-	// Вызов 0x1803E21C0 не разрешён; предположительно RefreshPlayer.
-	dm.RefreshPlayer();
+	dm.NewGameStarted();
 	}
 
 	private void WorldStart()

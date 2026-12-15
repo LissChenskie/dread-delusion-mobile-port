@@ -350,7 +350,7 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 	if (charPanelsDirector != null) charPanelsDirector.Play();
 	var gui = DelusionGUI.Instance;
 	if (gui != null) gui.GUIChangeEvent();
-	// Финальный вызов оригинала (0x181AF89E0) не разрешён; RefreshStats не вызывается.
+	CancelInvoke();
 	}
 
 	private void RefreshStats()

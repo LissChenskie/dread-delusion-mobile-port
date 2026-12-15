@@ -527,7 +527,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		}
 		var audio = DelusionAudio.Instance;
 	if (audio != null) audio.PlayAudio(audio.weaponDraw);
-	// Оригинал (batch124): сброс счётчика @728 не портирован (singleton-поле).
+	var input = DelusionInput.Instance;
+	if (input != null) input._isPressingAttack = 0f;
 		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed && playerAnims != null && playerAnims.bowWeapon != null)
 	{
 			if (!CheckAmmo()) playerAnims.bowWeapon.ToggleArrows(false);
@@ -591,7 +592,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 	{
 		if (attackIsDelayed)
 	{
-			// Оригинал: при bow-неразвёрнутом оружии сбрасывает поле @728 синглтона [0x18252BF50] (не разрешено).
+			var input = DelusionInput.Instance;
+			if (input != null) input._isPressingAttack = 0f;
 			return;
 		}
 		if (!CheckWeaponIsEquipped()) return;
@@ -617,7 +619,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 				}
 				else if (currentAttack == AttackType.BowFire)
 	{
-					// Оригинал: сброс поля @728 синглтона (не разрешено).
+					var input = DelusionInput.Instance;
+					if (input != null) input._isPressingAttack = 0f;
 				}
 				else
 	{
@@ -653,7 +656,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 	{
 				if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed)
 	{
-					// Оригинал: сброс поля @728 синглтона (не разрешено).
+					var input = DelusionInput.Instance;
+					if (input != null) input._isPressingAttack = 0f;
 				}
 			}
 		}

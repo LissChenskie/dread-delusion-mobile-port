@@ -369,7 +369,7 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 
 	private const string ControlOverridesKey = "ControlOverrides";
 
-	private float _isPressingAttack;
+	internal float _isPressingAttack;
 
 	public float isPressingShipTiltUp;
 
