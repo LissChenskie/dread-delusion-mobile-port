@@ -361,15 +361,13 @@ public class PlantPickup : UsableBase, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return m_picked;
+	if (respawn != null && respawn.CheckDefaultChanged()) return respawn;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is bool picked && picked)
-		{
-			m_picked = true;
-			ApplyPickedGraphics();
-		}
+	if (state is RespawnTimer restored) respawn = restored;
+	if (respawn != null && !respawn.IsActive()) NullifyItem();
 	}
 }
