@@ -391,7 +391,9 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private bool CheckWeaponAnimationIsIdle()
 	{
-		return _currentWeaponState == WeaponState.Idle;
+		if (playerAnims == null) return false;
+		string clip = playerAnims.GetWeaponAnimationClipName();
+		return clip.Contains("idle") || clip.Contains("idleAlt") || clip.Contains("cwk_Idle") || clip.Contains("idle_bows") || clip.Contains("idle_bowsStealth") || clip.Contains("cwk_Idle_bows") || clip.Contains("idle_bowsSprint") || clip.Contains("BowAttackReturn_bows") || clip.Contains("BowAttackReturn_bowsStealth") || clip.Contains("idle_DaggersAlt") || clip.Contains("idle_DaggersBored") || clip.Contains("runLoop_DaggersAlt") || clip.Contains("idle_DaggersSteath") || clip.Contains("cwk_Idle_Daggers") || clip.Contains("idle_GSwords") || clip.Contains("runLoop_GSwordsAlt") || clip.Contains("idle_GSwordsStealth") || clip.Contains("bored_GSwords") || clip.Contains("cwk_Idle_GSwords") || clip.Contains("runLoop") || clip.Contains("runLoopAlt") || clip.Contains("runStart") || clip.Contains("runEnd") || clip.Contains("bored") || clip.Contains("stealth") || clip.Contains("sprint");
 	}
 
 	private bool CheckWeaponIsEquipped()
@@ -429,13 +431,12 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void HolsterWeapon()
 	{
-		SetWeaponActionState(WeaponState.Holstering, false);
+		if (!CheckWeaponAnimationIsIdle()) return;
+		_currentWeaponState = WeaponState.Holstering;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
+		if (playerAnims != null) playerAnims.SetWeaponTrigger("holster");
 		ApplyWeaponRigVisibility(true);
-		if (playerAnims != null)
-		{
-			playerAnims.SetWeaponAnimation("Holster");
-		}
-		SetWeaponActionState(WeaponState.Holstered, false);
 	}
 
 	public void InstantHolster()
@@ -453,19 +454,22 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	internal void UnholsterWeapon()
 	{
-		SyncWeaponFromEquipped();
-		if (!CheckWeaponIsEquipped())
-		{
-			SetWeaponActionState(WeaponState.Holstered, false);
-			return;
-		}
-		SetWeaponActionState(WeaponState.ReturningToIdle, false);
-		ApplyWeaponRigVisibility(false);
+		if (!CheckWeaponIsEquipped()) return;
+		_currentWeaponState = WeaponState.ReturningToIdle;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		if (playerAnims != null)
-		{
-			playerAnims.SetWeaponAnimation("Unholster");
+	{
+			playerAnims.CalculateActiveWeapon(currentWeapon);
+			playerAnims.SetWeaponAnimation("unsheathe");
 		}
-		SetWeaponActionState(WeaponState.Idle, true);
+		// Порт: звук доставания (DelusionAudio @440) и сброс счётчика @728 опущены.
+		if (currentWeaponType == WeaponType.Bow && !cwkWpnIsTransformed && playerAnims != null && playerAnims.bowWeapon != null)
+	{
+			if (!CheckAmmo()) playerAnims.bowWeapon.ToggleArrows(false);
+			else playerAnims.bowWeapon.ToggleSingleArrow(currentWeaponRarity, true);
+		}
+		ApplyWeaponRigVisibility(false);
 	}
 
 	[IteratorStateMachine(typeof(_003CAttackClickDelay_003Ed__43))]
@@ -680,28 +684,54 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private void StartBowAttack()
 	{
+		if (currentWeaponType != WeaponType.Bow) return;
 		if (!CheckAmmo())
-		{
-			UnityEngine.Debug.LogWarning("[DelusionPlayerWeapons] StartBowAttack: no ammo");
-			CancelBowAttack();
+	{
+			var note = DelusionNote.Instance;
+			if (note != null) note.StartSimpleNote("ammo", "NOTE_AMMO_DEPLETED", false);
+			if (playerAnims != null && playerAnims.bowWeapon != null) playerAnims.bowWeapon.ToggleArrows(false);
 			return;
 		}
-		bowReadyToFire = true;
-		SetWeaponActionState(WeaponState.BowCharging, false);
+		// Порт: звук нажатия лука (DelusionAudio @448) опущен.
+		if (playerAnims != null && playerAnims.bowWeapon != null)
+	{
+			if (!CheckAmmo()) playerAnims.bowWeapon.ToggleArrows(false);
+			else playerAnims.bowWeapon.ToggleSingleArrow(currentWeaponRarity, true);
+		}
+		_currentWeaponState = WeaponState.BowCharging;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
+		currentAttack = AttackType.BowFire;
 		if (playerAnims != null)
-		{
-			playerAnims.SetWeaponAnimation("BowCharge");
+	{
+			playerAnims.SetWeaponBool("bowCharging", true);
+			playerAnims.SetWeaponAnimation("bowCharge");
 		}
 	}
 
 	public void BowRelease()
 	{
-		if (!bowReadyToFire)
-		{
-			return;
+		if (!CheckWeaponIsEquipped()) return;
+		if (playerAnims != null) playerAnims.CalculateActiveWeapon(currentWeapon);
+		if (currentWeaponType != WeaponType.Bow || cwkWpnIsTransformed) return;
+		if (!bowReadyToFire) { CancelBowAttack(); return; }
+		DepleteAmmo();
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.ChangeStamina(largeStaminaAttack, false, 1f);
+		// Порт: звук выстрела (DelusionAudio @456) опущен.
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
+		currentAttack = AttackType.BowFire;
+		if (playerAnims != null)
+	{
+			playerAnims.SetWeaponTrigger("bowFire");
+			playerAnims.SetWeaponBool("bowCharging", false);
 		}
 		bowReadyToFire = false;
-		FireBowAttack();
+		if (playerAnims != null && playerAnims.bowWeapon != null) playerAnims.bowWeapon.ToggleArrows(false);
+		// Порт: синхронный рейкаст-урон (стрельный пул — анимационный пайплайн).
+		ShootBowHitscan();
 	}
 
 	private int CalculateDamage(bool usesStamina, bool isPower)
@@ -968,43 +998,53 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		}
 	}
 
-	private void FireBowAttack()
+	private void ShootBowHitscan()
 	{
-		if (!CheckAmmo())
-		{
-			UnityEngine.Debug.LogWarning("[DelusionPlayerWeapons] FireBowAttack: no ammo");
-			return;
-		}
-		DepleteAmmo();
-		SetWeaponActionState(WeaponState.Attacking, false);
-		// Стрельный пул игрока (ArrowPool) — отдельный этап; сейчас хитскан по центру (документированное упрощение).
 		var cam = PortBootstrap.PlayerCam;
 		if (cam == null)
-		{
+	{
 			return;
 		}
 		int dmg = CalculateDamage(false, false);
 		if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 40f))
-		{
+	{
 			var stats = hit.collider.GetComponentInParent<EnemyStats>();
 			if (stats != null)
-			{
+	{
 				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
-				UnityEngine.Debug.Log($"[DelusionPlayerWeapons] bow hit dmg={dmg} (hitscan simplification)");
 			}
 		}
-		var audio = DelusionAudio.Instance;
-		if (audio != null)
-		{
-			audio.PlayAudio(audio.bowFire);
+	}
+
+	private void FireBowAttack()
+	{
+		DepleteAmmo();
+		var ds = DelusionStats.Instance;
+		if (ds != null) ds.ChangeStamina(largeStaminaAttack, false, 1f);
+		_currentWeaponState = WeaponState.Attacking;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
+		currentAttack = AttackType.BowFire;
+		if (playerAnims != null)
+	{
+			playerAnims.SetWeaponTrigger("bowFire");
+			playerAnims.SetWeaponBool("bowCharging", false);
 		}
-		AttackEndStuffLocal();
+		bowReadyToFire = false;
+		if (playerAnims != null && playerAnims.bowWeapon != null) playerAnims.bowWeapon.ToggleArrows(false);
 	}
 
 	private void CancelBowAttack()
 	{
+		_currentWeaponState = WeaponState.Idle;
+		var actions = DelusionPlayerActions.Instance;
+		if (actions != null && actions.playerState == DelusionPlayerActions.PlayerState.WeaponAction)
+	{
+			actions.playerState = DelusionPlayerActions.PlayerState.Idle;
+		}
+		currentAttack = AttackType.None;
+		if (playerAnims != null) playerAnims.SetWeaponBool("bowCharging", false);
 		bowReadyToFire = false;
-		SetWeaponActionState(WeaponState.ReturningToIdle, true);
 	}
 
 	internal void BlockRoot()
