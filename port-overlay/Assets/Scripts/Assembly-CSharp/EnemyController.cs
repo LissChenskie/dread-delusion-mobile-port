@@ -486,6 +486,9 @@ public class EnemyController : Agent
 	private readonly List<Agent> agentsToDelete = new List<Agent>();
 
 	private readonly List<Agent> agentsToProcess = new List<Agent>();
+	// Порт (batch118): гарды от дублей idle-корутин (в оригинале Stop() стартует без проверки, но у нас это уходило в бесконечный Restart-цикл на спавне).
+	private Coroutine m_stopFollowingIdle;
+	private Coroutine m_followPlayerIdle;
 
 	// Порт (batch33): минимальный ИИ — агрессия по дистанции, движение NavMeshAgent'ом, патруль.
 	private float lastHitTime = -10f;
@@ -1060,9 +1063,12 @@ public class EnemyController : Agent
 
 	public void FollowPlayer()
 	{
-		// Оригинал (batch109): StartCoroutine(FollowPlayerWhenIdle()); флаг — порт-фолбэк для безграфового пути.
+		// Оригинал (batch109): StartCoroutine(FollowPlayerWhenIdle()). Порт (batch118): гард от дублей + порт-фолбэк флаг.
 		m_followingPlayer = true;
-		StartCoroutine(FollowPlayerWhenIdle());
+		if (m_followPlayerIdle == null)
+		{
+			m_followPlayerIdle = StartCoroutine(FollowPlayerWhenIdle());
+		}
 	}
 
 	public void FollowPlayerStop()
@@ -1075,6 +1081,7 @@ public class EnemyController : Agent
 	private IEnumerator StopFollowingWhenIdle()
 	{
 		// Оригинал (batch109): WaitUntil ArrivedOrStopped -> followType=default; SetGraph(nonFollowerGraph) если есть; Restart().
+		// Порт (batch118): сброс гарда после Restart (повторный Stop() внутри Initialize игнорируется, пока корутина жива).
 		yield return new WaitUntil(() => ArrivedOrStopped());
 		if (graph != null)
 		{
@@ -1085,11 +1092,12 @@ public class EnemyController : Agent
 			}
 		}
 		Restart();
+		m_stopFollowingIdle = null;
 	}
 
 	private IEnumerator FollowPlayerWhenIdle()
 	{
-		// Оригинал (batch109): WaitUntil ArrivedOrStopped -> nonFollowerGraph=graph, followType=PlayerOnly, SetGraph(followerGraph); Restart().
+		// Оригинал (batch109): WaitUntil ArrivedOrStopped -> nonFollowerGraph=graph, followType=PlayerOnly, SetGraph(followerGraph); Restart(). Порт (batch118): сброс гарда.
 		yield return new WaitUntil(() => ArrivedOrStopped());
 		if (followerGraph != null)
 		{
@@ -1098,6 +1106,7 @@ public class EnemyController : Agent
 			SetGraph(followerGraph);
 		}
 		Restart();
+		m_followPlayerIdle = null;
 	}
 
 	public float CurrentSpeed()
@@ -1563,6 +1572,11 @@ public class EnemyController : Agent
 				cloneNode.graph = graphInstance;
 				foreach (var port in cloneNode.Ports)
 				{
+					// Порт (batch118): переподключаем только с output-стороны — Disconnect/Connect правят обе стороны, обработка input дала бы дубли и "Port already connected".
+					if (!port.IsOutput)
+					{
+						continue;
+					}
 					var oldConns = port.GetConnections();
 					if (oldConns == null)
 					{
@@ -1824,8 +1838,11 @@ public class EnemyController : Agent
 
 	public override void Stop()
 	{
-		// Оригинал (batch109): StartCoroutine(StopFollowingWhenIdle()).
-		StartCoroutine(StopFollowingWhenIdle());
+		// Оригинал (batch109): StartCoroutine(StopFollowingWhenIdle()). Порт (batch118): гард от параллельных дублей.
+		if (m_stopFollowingIdle == null)
+		{
+			m_stopFollowingIdle = StartCoroutine(StopFollowingWhenIdle());
+		}
 	}
 
 	public override bool ArrivedOrStopped()
