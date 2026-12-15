@@ -533,8 +533,26 @@ public class NPCBase : MonoBehaviour
 
 	public void ActivateShop()
 	{
-		// Магазинный UI — отдельный батч (DelusionGUI.ActivateShopCanvas + DelusionInventory.StartShop).
-		UnityEngine.Debug.Log($"[NPCBase] ActivateShop on '{NPCTag}' (shop UI port pending)");
+		// Batch86: магазин через ShopSpeaker на этом NPC (или родителе), иначе прямой StartShop из CharPanels.
+		var speaker = GetComponent<ShopSpeaker>();
+		if (speaker == null)
+		{
+			speaker = GetComponentInParent<ShopSpeaker>();
+		}
+		if (speaker != null)
+		{
+			speaker.Activate();
+			return;
+		}
+		var panels = DelusionCharPanels.Instance;
+		if (panels != null)
+		{
+			panels.ActivateShop(shopSpeaker != null ? shopSpeaker.shopInventory : new System.Collections.Generic.List<ItemInstance>(), shopSpeaker != null ? shopSpeaker.sellCategories : null);
+		}
+		else
+		{
+			UnityEngine.Debug.LogWarning($"[NPCBase] ActivateShop on '{NPCTag}': no ShopSpeaker/CharPanels in scene");
+		}
 	}
 
 	public bool CheckTransaction()
