@@ -598,7 +598,7 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public bool CheckFile(SaveSlot slot)
 	{
-		return UnityEngine.UnityEngine.PlayerPrefs.HasKey("PortSaveFacts");
+		return UnityEngine.PlayerPrefs.HasKey("PortSaveFacts");
 	}
 
 	private bool FileExists(string path)
@@ -613,10 +613,10 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void EraseData(SaveSlot eraseSlot)
 	{
-		UnityEngine.UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
-		UnityEngine.UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
+		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
+		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
 		PortPositionStore.Clear();
-		UnityEngine.UnityEngine.PlayerPrefs.Save();
+		UnityEngine.PlayerPrefs.Save();
 	}
 
 	private void GatherComponentIdentifiers()
