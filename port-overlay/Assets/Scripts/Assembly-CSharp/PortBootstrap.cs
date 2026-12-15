@@ -870,6 +870,11 @@ public class PortBootstrap : MonoBehaviour
 			if (stats != null)
 			{
 				stats.EnemyTakesDamage(25, 0f, true, true, null);
+				var ec = hit.collider.GetComponentInParent<EnemyController>();
+				if (ec != null)
+				{
+					ec.Provoke();
+				}
 				if (stats.currentHealth <= 0)
 				{
 					var qo = hit.collider.GetComponentInParent<QuestObject>();
