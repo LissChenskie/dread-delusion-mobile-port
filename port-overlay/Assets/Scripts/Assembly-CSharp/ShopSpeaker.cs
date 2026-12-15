@@ -157,14 +157,29 @@ public class ShopSpeaker : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return savedShop;
+	UnityEngine.Debug.Log("[SHOP RESTOCK] - capturing shop data - " + (transform.parent != null ? transform.parent.name : name));
+	savedShop.itemList = new List<ItemInstance>(shopInventory);
+	return savedShop;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveItemList restored)
-		{
-			savedShop = restored;
-		}
+	if (state is List<ItemInstance> restoredList)
+	{
+		shopInventory = restoredList;
+		return;
+	}
+	if (state is SaveItemList restored) savedShop = restored;
+	if (savedShop == null) return;
+	if (savedShop.listChanged && !shopLoaded)
+	{
+		shopInventory.Clear();
+		shopInventory = new List<ItemInstance>(savedShop.itemList);
+		shopLoaded = true;
+		CheckIfShouldRestock();
+		return;
+	}
+	RestockShop();
+	shopLoaded = true;
 	}
 }
