@@ -25,76 +25,101 @@ public class PerformMeleeAttack : AIState
 
 	public override void AIUpdate(float delta)
 	{
+		// Оригинал (batch112): !isDone && IsIdle && !EvaluateTransitions -> Perform().
 		if (isDone)
-				{
-					Continue();
-				}
+		{
+			return;
+		}
+		var agent = Agent();
+		if (agent == null || !agent.IsIdle())
+		{
+			return;
+		}
+		if (EvaluateTransitions())
+		{
+			return;
+		}
+		Perform();
 	}
 
 	public override void Enter()
 	{
-		isDone = false;
-				Perform();
+		// Оригинал (batch112): Perform(); onBecomesIdle += Continue.
+		Perform();
+		var agent = Agent();
+		if (agent != null)
+		{
+			agent.onBecomesIdle += Continue;
+		}
 	}
 
 	private void Perform()
 	{
+		// Оригинал (batch112): Stop; target=GetFirstInput("input"); isDone=false; взвешенный выбор атаки (consecutive-множитель, taunt=0 при noConsecutiveTaunts); MeleeAttack(target, chosen).
 		var agent = Agent();
-				if (agent == null)
+		if (agent == null)
+		{
+			return;
+		}
+		agent.Stop();
+		var data = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
+		isDone = false;
+		float w1 = attackOne;
+		if (lastAttackType == Agent.MeleeAttackType.AttackOne)
+		{
+			w1 *= consecutiveAttackWeightMultiplier;
+		}
+		float w2 = attackTwo;
+		if (lastAttackType == Agent.MeleeAttackType.AttackTwo)
+		{
+			w2 *= consecutiveAttackWeightMultiplier;
+		}
+		float w3 = attackStrong;
+		if (lastAttackType == Agent.MeleeAttackType.StrongAttack)
+		{
+			w3 *= consecutiveAttackWeightMultiplier;
+		}
+		float w4 = taunt;
+		if (noConsecutiveTaunts && lastAttackType == Agent.MeleeAttackType.Taunt)
+		{
+			w4 = 0f;
+		}
+		var types = new Agent.MeleeAttackType[] { Agent.MeleeAttackType.AttackOne, Agent.MeleeAttackType.AttackTwo, Agent.MeleeAttackType.StrongAttack, Agent.MeleeAttackType.Taunt };
+		float[] weights = new float[] { w1, w2, w3, w4 };
+		float total = w1 + w2 + w3 + w4;
+		Agent.MeleeAttackType chosen = types[0];
+		if (total > 0f)
+		{
+			float roll = UnityEngine.Random.value * total;
+			float acc = 0f;
+			for (int i = 0; i < weights.Length; i++)
+			{
+				acc += weights[i];
+				if (roll <= acc)
 				{
-					return;
+					chosen = types[i];
+					break;
 				}
-				GameObject target = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-				if (target == null)
-				{
-					return;
-				}
-				global::Agent.MeleeAttackType chosen;
-				if (false)
-				{
-					chosen = lastAttackType == global::Agent.MeleeAttackType.AttackOne ? global::Agent.MeleeAttackType.AttackTwo : global::Agent.MeleeAttackType.AttackOne;
-				}
-				else
-				{
-					float wOne = Mathf.Max(0f, attackOne);
-					float wTwo = Mathf.Max(0f, attackTwo);
-					float wStrong = Mathf.Max(0f, attackStrong);
-					float wTaunt = Mathf.Max(0f, taunt);
-					if (noConsecutiveTaunts && lastAttackType == global::Agent.MeleeAttackType.Taunt)
-					{
-						wTaunt = 0f;
-					}
-					else if (lastAttackType == global::Agent.MeleeAttackType.Taunt)
-					{
-						wTaunt *= consecutiveAttackWeightMultiplier > 0f ? consecutiveAttackWeightMultiplier : 0.5f;
-					}
-					float total = wOne + wTwo + wStrong + wTaunt;
-					if (total <= 0f)
-					{
-						chosen = global::Agent.MeleeAttackType.AttackOne;
-					}
-					else
-					{
-						float roll = Random.value * total;
-						if (roll < wOne) chosen = global::Agent.MeleeAttackType.AttackOne;
-						else if (roll < wOne + wTwo) chosen = global::Agent.MeleeAttackType.AttackTwo;
-						else if (roll < wOne + wTwo + wStrong) chosen = global::Agent.MeleeAttackType.StrongAttack;
-						else chosen = global::Agent.MeleeAttackType.Taunt;
-					}
-				}
-				lastAttackType = chosen;
-				agent.MeleeAttack(target, chosen);
-				UnityEngine.Debug.Log($"[MeleeAttack] performed {chosen}");
-				isDone = true;
+			}
+		}
+		lastAttackType = chosen;
+		agent.MeleeAttack(data.target, chosen);
 	}
 
 	public override void Exit()
 	{
-		isDone = false;
+		// Оригинал (batch112): onBecomesIdle -= Continue.
+		var agent = Agent();
+		if (agent != null)
+		{
+			agent.onBecomesIdle -= Continue;
+		}
 	}
 
 	private void Continue()
 	{
+		// Оригинал (batch112): isDone=true; Resume().
+		isDone = true;
 		Resume();
 	}
 }

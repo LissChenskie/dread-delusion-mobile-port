@@ -15,57 +15,88 @@ public class Block : AIState
 
 	public override void AIUpdate(float delta)
 	{
+		// Оригинал (batch112): timer+=delta; IsIdle && !IsBlocking -> SetBlocking(true,target);
+		// в радиусе blockingAttackRange и Random<blockingAttackChance -> Stop + MeleeAttack(AttackOne);
+		// footsies: ArrivedOrStopped && IsIdle -> случайная точка на aggression-интерполяции к цели (мин. дистанция radius*1.5) Go 0.2;
+		// IsIdle и !(timer<=minimumBlockingTime && IsBlocking) -> EvaluateTransitions.
+		timer += delta;
 		var agent = Agent();
-				if (agent == null)
+		if (agent == null)
+		{
+			return;
+		}
+		if (agent.IsIdle() && !agent.IsBlocking())
+		{
+			agent.SetBlocking(true, output.target);
+		}
+		bool attacked = false;
+		if (output.target != null)
+		{
+			float dist = Vector3.Distance(agent.transform.position, output.target.transform.position) - agent.Radius();
+			if (blockingAttackRange > dist)
+			{
+				if (agent.IsIdle() && UnityEngine.Random.value < blockingAttackChance)
 				{
-					return;
+					agent.Stop();
+					agent.MeleeAttack(output.target, Agent.MeleeAttackType.AttackOne);
 				}
-				timer += delta;
-				GameObject target = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-				Transform targetTransform = target != null ? target.transform : null;
-				if (targetTransform != null)
+				attacked = true;
+			}
+		}
+		if (!attacked && footsies && output.target != null && agent.ArrivedOrStopped() && agent.IsIdle())
+		{
+			Vector3 rand = UnityEngine.Random.onUnitSphere * 1.25f;
+			Vector3 point = agent.transform.position + rand;
+			Vector3 dest = point + (output.target.transform.position - point) * aggression;
+			var targetAgent = output.target.GetComponent<Agent>();
+			if (targetAgent != null)
+			{
+				float targetRadius = targetAgent.Radius();
+				Vector3 toDest = dest - output.target.transform.position;
+				float distDest = toDest.magnitude;
+				if (targetRadius > distDest)
 				{
-					agent.Look(targetTransform.position);
-					float dist = Vector3.Distance(agent.transform.position, targetTransform.position);
-					float range = blockingAttackRange > 0f ? blockingAttackRange : 3f;
-					if (timer >= minimumBlockingTime && dist <= range && Random.value < blockingAttackChance)
+					if (toDest.sqrMagnitude > 0.0000000001f)
 					{
-						Resume();
-						return;
-					}
-					if (footsies && timer >= minimumBlockingTime)
-					{
-						timer = 0f;
-						Vector3 dir = (targetTransform.position - agent.transform.position);
-						dir.y = 0f;
-						dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
-						float sign = Random.value < 0.5f ? -1f : 1f;
-						agent.Go(agent.transform.position + dir * sign * 1.2f, 0.2f);
+						dest = dest + toDest.normalized * targetRadius * 1.5f;
 					}
 				}
-				if (aggression > 0f && timer > 4f)
-				{
-					Resume();
-				}
+			}
+			agent.Go(dest, 0.2f);
+		}
+		if (agent.IsIdle())
+		{
+			if (!(timer <= minimumBlockingTime && agent.IsBlocking()))
+			{
+				EvaluateTransitions();
+			}
+		}
 	}
 
 	public override void Enter()
 	{
+		// Оригинал (batch112): output=GetFirstInput("input"); timer=0; Agent().Stop(); если IsIdle — SetBlocking(true, output.target).
+		output = AINodeGraph.GetFirstInput(this, "input", d => d.target != null);
 		timer = 0f;
-				var agent = Agent();
-				if (agent != null)
-				{
-					GameObject target = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-					agent.SetBlocking(true, target);
-				}
+		var agent = Agent();
+		if (agent == null)
+		{
+			return;
+		}
+		agent.Stop();
+		if (agent.IsIdle())
+		{
+			agent.SetBlocking(true, output.target);
+		}
 	}
 
 	public override void Exit()
 	{
+		// Оригинал (batch112): Agent().SetBlocking(false, null).
 		var agent = Agent();
-				if (agent != null)
-				{
-					agent.SetBlocking(false, null);
-				}
+		if (agent != null)
+		{
+			agent.SetBlocking(false, null);
+		}
 	}
 }
