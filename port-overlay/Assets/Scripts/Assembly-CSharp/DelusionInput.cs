@@ -1312,7 +1312,9 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 	[IteratorStateMachine(typeof(_003CDelayedInteract_003Ed__276))]
 	private IEnumerator DelayedInteract()
 	{
-		return null;
+	delayedInteract = true;
+	yield return null;
+	delayedInteract = false;
 	}
 
 	public void OnAttack(InputAction.CallbackContext context)
