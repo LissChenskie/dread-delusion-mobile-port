@@ -174,17 +174,20 @@ public class ItemChest : UsableBase, ISaveable
 
 	private void NullifyChestInstant()
 	{
-		if (trigger != null)
+	if (chestAnim != null)
+	{
+		chestAnim.enabled = true;
+		chestAnim.SetBool("isOpen", true);
+	}
+	if (saveData != null) saveData.ToggleActivate(true);
+	if (trigger != null) trigger.enabled = false;
+	if (chestEffects != null)
+	{
+		foreach (var go in chestEffects)
 		{
-			trigger.enabled = false;
+			if (go != null) go.SetActive(false);
 		}
-		if (chestEffects != null)
-		{
-			foreach (var go in chestEffects)
-			{
-				if (go != null) go.SetActive(false);
-			}
-		}
+	}
 	}
 
 	[IteratorStateMachine(typeof(_003CNullifyChest_003Ed__15))]
