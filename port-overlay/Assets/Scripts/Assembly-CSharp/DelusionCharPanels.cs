@@ -317,7 +317,40 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateCharPanels()
 	{
-		ActivatePanel(lastActiveCharPanel);
+	if (requiredParents != null)
+	{
+		foreach (var go in requiredParents)
+		{
+			if (go != null) go.SetActive(true);
+		}
+	}
+	switch (lastActiveCharPanel)
+	{
+		case ActiveCharacterPanel.character:
+			DisableAllPanels();
+			PlayAudioJournalOpen();
+			ActivateCharacter();
+			break;
+		case ActiveCharacterPanel.equipment:
+			DisableAllPanels();
+			PlayAudioJournalOpen();
+			ActivateEquipment();
+			break;
+		case ActiveCharacterPanel.quest:
+			DisableAllPanels();
+			PlayAudioJournalOpen();
+			ActivateQuest();
+			break;
+		default:
+			DisableAllPanels();
+			PlayAudioJournalOpen();
+			ActivateInventory();
+			break;
+	}
+	if (charPanelsDirector != null) charPanelsDirector.Play();
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.GUIChangeEvent();
+	// Финальный вызов оригинала (0x181AF89E0) не разрешён; RefreshStats не вызывается.
 	}
 
 	private void RefreshStats()
