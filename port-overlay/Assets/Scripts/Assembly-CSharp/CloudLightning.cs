@@ -1,0 +1,181 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+public class CloudLightning : MonoBehaviour
+{
+	[CompilerGenerated]
+	private sealed class _003CLightningStrikeLogic_003Ed__12 : IEnumerator<object>, IEnumerator, IDisposable
+	{
+		private int _003C_003E1__state;
+
+		private object _003C_003E2__current;
+
+		public CloudLightning _003C_003E4__this;
+
+		object IEnumerator<object>.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		object IEnumerator.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		[DebuggerHidden]
+		public _003CLightningStrikeLogic_003Ed__12(int _003C_003E1__state)
+		{
+		}
+
+		[DebuggerHidden]
+		void IDisposable.Dispose()
+		{
+		}
+
+		private bool MoveNext()
+		{
+			return false;
+		}
+
+		bool IEnumerator.MoveNext()
+		{
+			//ILSpy generated this explicit interface implementation from .override directive in MoveNext
+			return this.MoveNext();
+		}
+
+		[DebuggerHidden]
+		void IEnumerator.Reset()
+		{
+		}
+	}
+
+	[Header("Lightning Timer")]
+	public float lightningTimer;
+
+	public float timerRandomisation;
+
+	public float lightningDuration;
+
+	[Header("Assignments")]
+	public AudioSource lightningAudio;
+
+	public Light lightningLight;
+
+	public GameObject[] lightningGraphics;
+
+	public bool pitchVariation;
+
+	private bool isStriking;
+
+	private void OnEnable()
+	{
+		SetupTimer();
+				LightningOff(true);
+				Invoke(nameof(LightningStrike), lightningTimer);
+	}
+
+	private void OnDisable()
+	{
+		CancelInvoke();
+				LightningOff(true);
+	}
+
+	private void SetupTimer()
+	{
+		float center = lightningTimer > 0f ? lightningTimer : 8f;
+				float spread = timerRandomisation > 0f ? timerRandomisation : 3f;
+				lightningTimer = Mathf.Max(1.5f, center + Random.Range(-spread, spread));
+	}
+
+	private void LightningStrike()
+	{
+		if (isStriking)
+				{
+					return;
+				}
+				isStriking = true;
+				LightningOn();
+				if (lightningAudio != null)
+				{
+					lightningAudio.pitch = pitchVariation ? Random.Range(0.85f, 1.15f) : 1f;
+					lightningAudio.Play();
+				}
+				Invoke(nameof(LightningOffDelayed), lightningDuration > 0f ? lightningDuration : 0.4f);
+	}
+
+	[IteratorStateMachine(typeof(_003CLightningStrikeLogic_003Ed__12))]
+	private IEnumerator LightningStrikeLogic()
+	{
+		return null;
+	}
+
+	private void LightningOn()
+	{
+		SetGraphics(true);
+				if (lightningLight != null)
+				{
+					lightningLight.intensity = 3f;
+					lightningLight.enabled = true;
+				}
+				if (lightningGraphics != null)
+				{
+					foreach (var go in lightningGraphics)
+					{
+						if (go != null) go.SetActive(true);
+					}
+				}
+	}
+
+	private void LightningOff(bool resetFog)
+	{
+		isStriking = false;
+				SetGraphics(false);
+				if (lightningLight != null)
+				{
+					lightningLight.intensity = 0f;
+				}
+				if (lightningGraphics != null)
+				{
+					foreach (var go in lightningGraphics)
+					{
+						if (go != null) go.SetActive(false);
+					}
+				}
+				if (resetFog)
+				{
+					SetupTimer();
+					if (isActiveAndEnabled)
+					{
+						Invoke(nameof(LightningStrike), lightningTimer);
+					}
+				}
+	}
+	private void SetGraphics(bool isActive)
+	{
+		if (lightningGraphics == null)
+		{
+			return;
+		}
+		foreach (var go in lightningGraphics)
+		{
+			if (go != null) go.SetActive(isActive);
+		}
+	}
+
+	private void LightningOffDelayed()
+	{
+		LightningOff(true);
+	}
+}
