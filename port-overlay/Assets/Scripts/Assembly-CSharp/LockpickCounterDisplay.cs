@@ -80,13 +80,24 @@ public class LockpickCounterDisplay : MonoBehaviour
 					}
 					UpdateFade();
 	}
+	private Image[] m_cachedImages;
+	private Text[] m_cachedTexts;
+	private GameObject m_cachedRoot;
+
 	private void SetAlpha(GameObject root, float alpha)
 	{
 		if (root == null)
 		{
 			return;
 		}
-		var images = root.GetComponentsInChildren<Image>(true);
+		// Batch103 (perf): кэш массивов вместо GetComponentsInChildren каждый кадр.
+		if (m_cachedRoot != root || m_cachedImages == null)
+		{
+			m_cachedRoot = root;
+			m_cachedImages = root.GetComponentsInChildren<Image>(true);
+			m_cachedTexts = root.GetComponentsInChildren<Text>(true);
+		}
+		var images = m_cachedImages;
 		foreach (var img in images)
 		{
 			if (img != null)
@@ -96,7 +107,7 @@ public class LockpickCounterDisplay : MonoBehaviour
 				img.color = col;
 			}
 		}
-		var texts = root.GetComponentsInChildren<Text>(true);
+		var texts = m_cachedTexts;
 		foreach (var txt in texts)
 		{
 			if (txt != null)

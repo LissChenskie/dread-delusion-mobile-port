@@ -3,10 +3,12 @@ using UnityEngine;
 public class AirshipShadow : MonoBehaviour
 {
 	private Vector3 offset;
+	private AirshipController m_ship;
 
 	private void Start()
 	{
 		var ship = FindObjectOfType<AirshipController>();
+		m_ship = ship;
 				if (ship != null)
 				{
 					offset = transform.position - ship.transform.position;
@@ -19,7 +21,13 @@ public class AirshipShadow : MonoBehaviour
 
 	private void FixedUpdate()
 	{
-		var ship = FindObjectOfType<AirshipController>();
+		// Batch103 (perf): FindObjectOfType каждый FixedUpdate — кэшируем корабль.
+		var ship = m_ship;
+		if (ship == null)
+		{
+			ship = FindObjectOfType<AirshipController>();
+			m_ship = ship;
+		}
 				if (ship == null)
 				{
 					return;

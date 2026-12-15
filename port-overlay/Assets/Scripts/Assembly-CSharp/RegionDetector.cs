@@ -35,8 +35,18 @@ public class RegionDetector : MonoBehaviour
 				subRegions = new HashSet<DreadSubRegions>();
 	}
 
+	private Collider[] m_overlapBuffer = new Collider[32];
+	private float m_refreshTimer;
+
 	private void FixedUpdate()
 	{
+		// Batch103 (perf): OverlapBox каждый FixedUpdate давал аллокацию массива на шаг физики — троттлим до 4 Гц + NonAlloc.
+		m_refreshTimer += Time.fixedDeltaTime;
+		if (m_refreshTimer < 0.25f)
+		{
+			return;
+		}
+		m_refreshTimer = 0f;
 		RefreshRegions(colliders != null ? colliders.Length : 0);
 	}
 
@@ -46,13 +56,14 @@ public class RegionDetector : MonoBehaviour
 				if (subRegions == null) subRegions = new HashSet<DreadSubRegions>();
 				masterRegions.Clear();
 				subRegions.Clear();
-				Collider[] hits = Physics.OverlapBox(transform.position + center, halfExtents.sqrMagnitude > 0f ? halfExtents : Vector3.one * 2f, Quaternion.identity, mask, QueryTriggerInteraction.Collide);
-				if (hits == null)
+				if (m_overlapBuffer == null)
 				{
-					return;
+					m_overlapBuffer = new Collider[32];
 				}
-				foreach (var hit in hits)
+				int hitCount = Physics.OverlapBoxNonAlloc(transform.position + center, halfExtents.sqrMagnitude > 0f ? halfExtents : Vector3.one * 2f, m_overlapBuffer, Quaternion.identity, mask, QueryTriggerInteraction.Collide);
+				for (int hi = 0; hi < hitCount; hi++)
 				{
+					var hit = m_overlapBuffer[hi];
 					if (hit == null)
 					{
 						continue;

@@ -296,6 +296,8 @@ public class EnemyDetector : MonoBehaviour
 		RemoveCombatantFromDetectedEnemies(root);
 	}
 
+	private Collider[] m_overlapBuffer;
+
 	public void GetItemsInsideCollider()
 	{
 		if (sphereCollider == null)
@@ -306,10 +308,15 @@ public class EnemyDetector : MonoBehaviour
 		{
 			return;
 		}
-		var hits = Physics.OverlapSphere(sphereCollider.transform.position, sphereCollider.radius, ~0, QueryTriggerInteraction.Collide);
-		foreach (var hit in hits)
+		// Batch103 (perf): NonAlloc вместо аллоцирующего OverlapSphere на каждый VerySlowUpdate каждого врага.
+		if (m_overlapBuffer == null)
 		{
-			ProcessCollider(hit);
+			m_overlapBuffer = new Collider[64];
+		}
+		int hitCount = Physics.OverlapSphereNonAlloc(sphereCollider.transform.position, sphereCollider.radius, m_overlapBuffer, ~0, QueryTriggerInteraction.Collide);
+		for (int hi = 0; hi < hitCount; hi++)
+		{
+			ProcessCollider(m_overlapBuffer[hi]);
 		}
 	}
 
