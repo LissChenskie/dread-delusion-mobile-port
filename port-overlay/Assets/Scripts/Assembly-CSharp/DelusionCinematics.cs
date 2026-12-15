@@ -424,6 +424,8 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public override void Init()
 	{
+		var mgr = DelusionManager.Instance;
+		if (mgr != null) mgr.OnGameReset += ResetBootCinematics;
 		InitVideoPlayer();
 		if (CinematicsCanvas != null)
 		{
@@ -443,13 +445,17 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 	if (videoPlayer == null || m_videoInit) return;
 	m_videoInit = true;
 	videoPlayer.clip = UnityEngine.Screen.height >= 2160 ? introVideo4K : introVideo1080p;
-	var rt = new RenderTexture(UnityEngine.Screen.width, UnityEngine.Screen.height, 24);
+	int rtW = 1920;
+	int rtH = 1080;
+	if (UnityEngine.Screen.height >= 2160) { rtW = 3840; rtH = 2160; }
+	var rt = new RenderTexture(rtW, rtH, 0);
 	rt.depthStencilFormat = UnityEngine.Experimental.Rendering.GraphicsFormat.D24_UNorm_S8_UInt;
 	if (rt.IsCreated()) rt.Release();
 	rt.Create();
 	videoPlayer.targetTexture = rt;
 	GL.Clear(true, true, Color.black);
 	if (videoPlayerImage != null) videoPlayerImage.texture = rt;
+	videoPlayer.Prepare();
 	}
 
 	private IEnumerator DelayedLogoStart()
