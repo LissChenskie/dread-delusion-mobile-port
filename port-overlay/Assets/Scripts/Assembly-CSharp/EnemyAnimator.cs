@@ -277,33 +277,43 @@ public class EnemyAnimator : MonoBehaviour
 
 	public void Wakeup()
 	{
-		AnimTrigger("Wakeup");
+		// Оригинал (batch120): animator.SetTrigger("wakeup").
+		if (animator != null)
+		{
+			animator.SetTrigger("wakeup");
+		}
 	}
 
 	public void Initialize()
 	{
+		// Оригинал (batch120): если не init — GetComponent<EnemyController/NavMeshAgent>; animator из modelOfAnimator или GetComponentInChildren;
+		// pivots с аниматора; combat/stats GetComponent; altLook bool если hasAlternateIdleLookAnim; SetupEquipment; helplessnessCounter=0; hasBeenInitialized=true.
 		if (hasBeenInitialized)
 		{
 			return;
 		}
-		if (controller == null) controller = GetComponent<EnemyController>();
-		if (agent == null) agent = GetComponent<NavMeshAgent>();
-		if (stats == null) stats = GetComponent<EnemyStats>();
-		if (combat == null) combat = GetComponent<EnemyCombat>();
-		if (pivots == null) pivots = GetComponent<HeldObjectPivots>();
-		if (animator == null) animator = GetComponentInChildren<Animator>(true);
-		SetupEquipment();
-		var renderRoot = modelOfAnimator != null ? modelOfAnimator : gameObject;
-		enemyRenderers = renderRoot.GetComponentsInChildren<Renderer>(true);
-		if (enemyRenderers != null && enemyRenderers.Length > 0)
+		controller = GetComponent<EnemyController>();
+		agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+		if (modelOfAnimator != null)
 		{
-			baseTexColors = new Color[enemyRenderers.Length];
-			for (int i = 0; i < enemyRenderers.Length; i++)
-			{
-				var mat = enemyRenderers[i] != null ? enemyRenderers[i].sharedMaterial : null;
-				baseTexColors[i] = mat != null && mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white;
-			}
+			animator = modelOfAnimator.GetComponent<Animator>();
 		}
+		else
+		{
+			animator = GetComponentInChildren<Animator>();
+		}
+		if (animator != null)
+		{
+			pivots = animator.GetComponent<HeldObjectPivots>();
+		}
+		combat = GetComponent<EnemyCombat>();
+		stats = GetComponent<EnemyStats>();
+		if (hasAlternateIdleLookAnim && animator != null)
+		{
+			animator.SetBool("altLook", true);
+		}
+		SetupEquipment();
+		helplessnessCounter = 0;
 		hasBeenInitialized = true;
 	}
 
@@ -333,10 +343,49 @@ public class EnemyAnimator : MonoBehaviour
 
 	private void SetupEquipment()
 	{
-		ToggleEquipLevel(meleeWpnsOut, true);
-		ToggleEquipLevel(meleeWpnsHolstered, false);
-		ToggleAccessories();
-		weaponIsOut = meleeWpnsOut != null && meleeWpnsOut.Length > 0;
+		// Оригинал (batch120): melee==Melee_NeedsUnholster -> WeaponAway-ветка, иначе WeaponOut-ветка; ranged/spellBook по rangedAttacks;
+		// level1/2/3_items по EffectiveLevel спавнера (0->L1, 1->L2, 2->L3); ToggleAttackObjects(false).
+		if (controller != null && controller.meleeAttacks == EnemyController.MeleeAttacks.Melee_NeedsUnholster)
+		{
+			controller.AIDebugMessage("Enemy Weapon AWAY");
+			if (animator != null)
+			{
+				animator.SetBool("weaponOut", false);
+			}
+			weaponIsOut = false;
+			ToggleEquipLevel(meleeWpnsOut, false);
+			ToggleEquipLevel(meleeWpnsHolstered, true);
+			ToggleMeleeExtraGfx(false);
+		}
+		else
+		{
+			if (controller != null)
+			{
+				controller.AIDebugMessage("Enemy Weapon OUT");
+			}
+			if (animator != null)
+			{
+				animator.logWarnings = false;
+				animator.SetBool("weaponOut", true);
+				weaponIsOut = true;
+				animator.logWarnings = true;
+			}
+			if (controller == null || controller.meleeAttacks != EnemyController.MeleeAttacks.Melee_None)
+			{
+				ToggleEquipLevel(meleeWpnsOut, true);
+				ToggleEquipLevel(meleeWpnsHolstered, false);
+			}
+			ToggleMeleeExtraGfx(true);
+		}
+		bool rangedOn = controller != null && controller.rangedAttacks == EnemyController.RangedAttacks.Ranged_Bow;
+		bool spellOn = controller != null && controller.rangedAttacks == EnemyController.RangedAttacks.Ranged_Spell;
+		ToggleEquipLevel(rangedWpn, rangedOn);
+		ToggleEquipLevel(spellBook, spellOn);
+		var level = controller != null && controller.mySpawner != null ? (int)controller.mySpawner.EffectiveLevel() : 0;
+		ToggleArray(level1_items, level == 0);
+		ToggleArray(level2_items, level == 1);
+		ToggleArray(level3_items, level == 2);
+		ToggleAttackObjects(false);
 	}
 
 	private void ToggleAccessories()
@@ -369,17 +418,28 @@ public class EnemyAnimator : MonoBehaviour
 
 	private void ToggleEquipLevel(GameObject[] arrayToToggle, bool isActive)
 	{
-		// Уровневое оружие: включаем только [0] (lvl1 в порту), остальные — выкл.
-		if (arrayToToggle == null || arrayToToggle.Length == 0)
+		// Оригинал (batch120): null/empty -> return; выключить индексы 0,1,2; включить isActive на индексе по EffectiveLevel (1->1, 2->2, иначе 0).
+		if (arrayToToggle == null || arrayToToggle.Length < 1)
 		{
 			return;
 		}
-		for (int i = 0; i < arrayToToggle.Length; i++)
+		if (arrayToToggle.Length > 0 && arrayToToggle[0] != null)
 		{
-			if (arrayToToggle[i] != null)
-			{
-				arrayToToggle[i].SetActive(isActive && i == 0);
-			}
+			arrayToToggle[0].SetActive(false);
+		}
+		if (arrayToToggle.Length > 1 && arrayToToggle[1] != null)
+		{
+			arrayToToggle[1].SetActive(false);
+		}
+		if (arrayToToggle.Length > 2 && arrayToToggle[2] != null)
+		{
+			arrayToToggle[2].SetActive(false);
+		}
+		int level = controller != null && controller.mySpawner != null ? (int)controller.mySpawner.EffectiveLevel() : 0;
+		int idx = level == 1 ? 1 : (level == 2 ? 2 : 0);
+		if (arrayToToggle.Length > idx && arrayToToggle[idx] != null)
+		{
+			arrayToToggle[idx].SetActive(isActive);
 		}
 	}
 
@@ -391,15 +451,30 @@ public class EnemyAnimator : MonoBehaviour
 
 	internal void ToggleSpellEffect(GameObject[] array, int arrayNum)
 	{
+		// Оригинал (batch120): i==arrayNum -> SetActive(true) + SpellEffect.StartEffect если есть; остальные SetActive(false).
 		if (array == null)
 		{
 			return;
 		}
 		for (int i = 0; i < array.Length; i++)
 		{
-			if (array[i] != null)
+			var go = array[i];
+			if (go == null)
 			{
-				array[i].SetActive(i == arrayNum);
+				continue;
+			}
+			if (i == arrayNum)
+			{
+				go.SetActive(true);
+				var fx = go.GetComponent<SpellEffect>();
+				if (fx != null)
+				{
+					fx.StartEffect();
+				}
+			}
+			else
+			{
+				go.SetActive(false);
 			}
 		}
 	}
@@ -444,33 +519,52 @@ public class EnemyAnimator : MonoBehaviour
 
 	internal void CombatHolster()
 	{
-		isHolstering = true;
-		holsterStopTimer = 0.6f;
-		AnimTrigger("Holster");
+		// Оригинал (batch120): пустой метод.
 	}
 
 	internal void CombatHolsterComplete()
 	{
-		isHolstering = false;
-		HolsterComplete();
+		// Оригинал (batch120): пустой метод.
 	}
 
 	internal void WeaponAway()
 	{
+		// Оригинал (batch120): AIDebugMessage AWAY; SetBool weaponOut false; weaponIsOut=false; equip toggles; ToggleMeleeExtraGfx(false).
+		if (controller != null)
+		{
+			controller.AIDebugMessage("Enemy Weapon AWAY");
+		}
+		if (animator != null)
+		{
+			animator.SetBool("weaponOut", false);
+		}
 		weaponIsOut = false;
 		ToggleEquipLevel(meleeWpnsOut, false);
 		ToggleEquipLevel(meleeWpnsHolstered, true);
-		AnimBool("WeaponOut", false);
+		ToggleMeleeExtraGfx(false);
 	}
 
 	internal void WeaponOut()
 	{
-		weaponIsOut = true;
-		isHolstering = false;
-		ToggleEquipLevel(meleeWpnsOut, true);
-		ToggleEquipLevel(meleeWpnsHolstered, false);
-		AnimBool("WeaponOut", true);
-		AnimTrigger("WeaponOut");
+		// Оригинал (batch120): AIDebugMessage OUT; logWarnings off/on вокруг SetBool weaponOut=true; weaponIsOut=true;
+		// melee!=None: equip toggles; ToggleMeleeExtraGfx(true).
+		if (controller != null)
+		{
+			controller.AIDebugMessage("Enemy Weapon OUT");
+		}
+		if (animator != null)
+		{
+			animator.logWarnings = false;
+			animator.SetBool("weaponOut", true);
+			weaponIsOut = true;
+			animator.logWarnings = true;
+		}
+		if (controller == null || controller.meleeAttacks != EnemyController.MeleeAttacks.Melee_None)
+		{
+			ToggleEquipLevel(meleeWpnsOut, true);
+			ToggleEquipLevel(meleeWpnsHolstered, false);
+		}
+		ToggleMeleeExtraGfx(true);
 	}
 
 	private void ToggleMeleeExtraGfx(bool isActive)
@@ -486,36 +580,67 @@ public class EnemyAnimator : MonoBehaviour
 
 	public void AttackWeaponOutCheck()
 	{
-		if (!weaponIsOut)
+		// Оригинал (batch120): если melee==NeedsUnholster && weaponIsOut && animator.GetBool("weaponOut") — return; иначе SetBool("weaponOut", true).
+		if (controller != null && controller.meleeAttacks == EnemyController.MeleeAttacks.Melee_NeedsUnholster && weaponIsOut && animator != null && animator.GetBool("weaponOut"))
 		{
-			WeaponOut();
+			return;
+		}
+		if (animator != null)
+		{
+			animator.SetBool("weaponOut", true);
 		}
 	}
 
 	internal void ActivateHolsterAnim()
 	{
-		AnimTrigger("Holster");
+		// Оригинал (batch120): если уже holstering — return; SetHelpless(true); AIDebugMessage; trigger "activateHolster"; isHolstering=true.
+		if (isHolstering)
+		{
+			return;
+		}
+		SetHelpless(true);
+		if (controller != null)
+		{
+			controller.AIDebugMessage("Activating Holster Anim.");
+		}
+		AnimTrigger("activateHolster");
+		isHolstering = true;
 	}
 
 	public void ResetAnimations()
 	{
-		hyperArmor = STANDING_ARMOR_DEFAULT;
-		AnimBool("Blocking", false);
-		AnimBool("WeaponOut", false);
-		ToggleAttackObjects(false);
-		DeactivateAllArray(spellCastFX);
-		DeactivateAllArray(spellBuffFX);
-		if (animator != null && AnimHas("Speed"))
+		// Оригинал (batch120): animator null -> LogError "[ENEMY NULL]: {name} is ResettingAnimations() but animator is null";
+		// иначе Play("Locomotion"), SetBool enemyIsHostile/idleLook false, spellCastFX/spellBuffFX off, isHolstering=false, SetupEquipment.
+		if (animator == null)
 		{
-			animator.SetFloat("Speed", 0f);
+			UnityEngine.Debug.LogError("[ENEMY NULL]: " + gameObject.name + " is ResettingAnimations() but animator is null");
+			return;
 		}
+		animator.Play("Locomotion", 0, 0f);
+		animator.SetBool("enemyIsHostile", false);
+		animator.SetBool("idleLook", false);
+		ToggleArray(spellCastFX, false);
+		ToggleArray(spellBuffFX, false);
+		isHolstering = false;
+		SetupEquipment();
 	}
 
 	public void OnReadySpell(EnemyCombat.SpellType spellType)
 	{
-		hyperArmor = CAST_ARMOR_DEFAULT;
-		AnimTrigger("ReadySpell");
-		ActivateSpellEffect(spellType, spellCastFX);
+		// Оригинал (batch120): если не умирает — trigger "spellStart"; combat.currentSpellType=spellType; isAimingRanged=true;
+		// ToggleSpellEffect(spellCastFX, idx): Missile->2, Heal->0, Buff->1.
+		if (!AnimTargetAlive() || animator == null)
+		{
+			return;
+		}
+		animator.SetTrigger("spellStart");
+		if (combat != null)
+		{
+			combat.currentSpellType = spellType;
+			combat.isAimingRanged = true;
+		}
+		int idx = spellType == EnemyCombat.SpellType.Missile ? 2 : (spellType == EnemyCombat.SpellType.Heal ? 0 : 1);
+		ToggleSpellEffect(spellCastFX, idx);
 	}
 
 	public void ActivateBuffEffect(EnemyCombat.SpellType spellType)
@@ -530,8 +655,16 @@ public class EnemyAnimator : MonoBehaviour
 
 	public void OnReadyBow()
 	{
-		hyperArmor = CAST_ARMOR_DEFAULT;
-		AnimTrigger("ReadyBow");
+		// Оригинал (batch120): если не умирает — trigger "rangedStart"; combat.isAimingRanged=true.
+		if (!AnimTargetAlive() || animator == null)
+		{
+			return;
+		}
+		animator.SetTrigger("rangedStart");
+		if (combat != null)
+		{
+			combat.isAimingRanged = true;
+		}
 	}
 
 	public void OnCancelRanged()
@@ -552,10 +685,20 @@ public class EnemyAnimator : MonoBehaviour
 		AnimTrigger("FireBow");
 	}
 
+	private bool AnimTargetAlive()
+	{
+		// Оригинал (batch120): controller.myStats != null && !enemyIsDying (все On*-методы так построены).
+		return controller != null && controller.myStats != null && !controller.myStats.enemyIsDying;
+	}
+
 	public void OnAttack()
 	{
-		hyperArmor = ATTACK_ARMOR_DEFAULT;
-		AnimTrigger("Attack");
+		// Оригинал (batch120): если не умирает — combat.isBlocking ? trigger "blockingAttack" : trigger "attack".
+		if (!AnimTargetAlive() || animator == null)
+		{
+			return;
+		}
+		animator.SetTrigger(combat != null && combat.isBlocking ? "blockingAttack" : "attack");
 	}
 
 	public void OnDrinkPotion()
@@ -566,20 +709,32 @@ public class EnemyAnimator : MonoBehaviour
 
 	public void OnAttackTwo()
 	{
-		hyperArmor = ATTACK_ARMOR_DEFAULT;
-		AnimTrigger("Attack2");
+		// Оригинал (batch120): если не умирает — trigger "attack2".
+		if (!AnimTargetAlive() || animator == null)
+		{
+			return;
+		}
+		animator.SetTrigger("attack2");
 	}
 
 	public void OnAttackStrong()
 	{
-		hyperArmor = POWER_ARMOR_DEFAULT;
-		AnimTrigger("AttackStrong");
+		// Оригинал (batch120): если не умирает — trigger "attackStrong".
+		if (!AnimTargetAlive() || animator == null)
+		{
+			return;
+		}
+		animator.SetTrigger("attackStrong");
 	}
 
 	public void OnAttackTaunt()
 	{
-		hyperArmor = TAUNT_ARMOR_DEFAULT;
-		AnimTrigger("Taunt");
+		// Оригинал (batch120): если не умирает — trigger "taunt".
+		if (!AnimTargetAlive() || animator == null)
+		{
+			return;
+		}
+		animator.SetTrigger("taunt");
 	}
 
 	public void OnDamage()
@@ -634,7 +789,12 @@ public class EnemyAnimator : MonoBehaviour
 
 	public void SetHelpless(bool v)
 	{
-		helplessnessCounter = v ? Mathf.Max(1, helplessnessCounter + 1) : 0;
+		// Оригинал (batch120): Debug.Log("{name} becomes {v} helpless"); counter = max(0, counter + (v?1:-1)).
+		if (controller != null)
+		{
+			UnityEngine.Debug.Log(string.Format("{0} becomes {1} helpless", controller.gameObject.name, v));
+		}
+		helplessnessCounter = Mathf.Max(0, helplessnessCounter + (v ? 1 : -1));
 	}
 
 	public void OnDeath()
