@@ -317,8 +317,7 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	public void RestartStates(string sceneName)
 	{
-		m_appliedBoostIds.Clear();
-		CheckAllBoostItems();
+		if (!sceneName.Contains("DelusionMenu")) ResetAllBuffs();
 	}
 
 	public bool CheckIfBuffPresent(string buffNameToCheck)
@@ -385,35 +384,19 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	private void Update()
 	{
-		var list = BuffList();
-		if (list == null || list.Count == 0)
-		{
-			return;
+		var ds = DelusionStats.Instance;
+		if (ds == null || ds.characterStats == null || ds.characterStats.allBuffs == null || ds.characterStats.allBuffs.Count == 0) return;
+		var list = ds.characterStats.allBuffs;
+		for (int i = list.Count - 1; i >= 0; i--)
+	{
+			var buff = list[i];
+			if (buff == null) continue;
+			if (buff.infiniteTimer) continue;
+			buff.buffCountdown -= Time.deltaTime;
+			var rsm = RegionSceneManager.Instance;
+			if (rsm != null && rsm.IsLoadingOrUnloading()) continue;
+			if (buff.buffCountdown <= 0f) RemoveBuff(buff);
 		}
-		float dt = Time.unscaledDeltaTime;
-		var copy = new System.Collections.Generic.List<Buff>(list);
-		foreach (var buff in copy)
-		{
-			if (buff == null)
-			{
-				continue;
-			}
-			if (!buff.infiniteTimer)
-			{
-				buff.buffCountdown -= dt;
-				if (buff.buffCountdown <= 0f)
-				{
-					RemoveBuff(buff);
-				}
-			}
-		}
-		m_periodicTimer += dt;
-		if (m_periodicTimer >= 1f)
-		{
-			m_periodicTimer = 0f;
-			PeriodicCheckBuffsTick();
-		}
-		UpdateCooldownIcons();
 	}
 
 	private IEnumerator PeriodicCheckBuffs()
