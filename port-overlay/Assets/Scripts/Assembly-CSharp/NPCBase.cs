@@ -235,6 +235,12 @@ public class NPCBase : MonoBehaviour
 
 	public bool StartTalking()
 	{
+		// Batch41: звук открытия речи (если DelusionAudio в сцене).
+		var audio = DelusionAudio.Instance;
+		if (audio != null)
+		{
+			audio.PlayAudio(audio.speechOpen);
+		}
 		isSpeaking = true;
 		if (QuestObjectRef != null)
 		{
@@ -279,6 +285,12 @@ public class NPCBase : MonoBehaviour
 
 	public void FinishTalking()
 	{
+		// Batch41: звук закрытия речи.
+		var audio = DelusionAudio.Instance;
+		if (audio != null)
+		{
+			audio.PlayAudio(audio.speechExit);
+		}
 		isSpeaking = false;
 		var pm = PlayerMove.instance;
 		if (pm != null)

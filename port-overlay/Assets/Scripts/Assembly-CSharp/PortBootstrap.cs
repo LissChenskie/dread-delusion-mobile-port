@@ -922,12 +922,22 @@ public class PortBootstrap : MonoBehaviour
 		{
 			return;
 		}
+		// Batch41: звук взмаха из DelusionAudio (если синглтон уже в сцене; null — тихо).
+		var audio = DelusionAudio.Instance;
+		if (audio != null)
+		{
+			audio.PlayAudio(audio.weaponSlash_Instant != null ? audio.weaponSlash_Instant : audio.weaponSlash);
+		}
 		if (Physics.Raycast(PlayerCam.transform.position, PlayerCam.transform.forward, out var hit, 2.8f))
 		{
 			var stats = hit.collider.GetComponentInParent<EnemyStats>();
 			if (stats != null)
 			{
 				stats.EnemyTakesDamage(25, 0f, true, true, null);
+				if (audio != null)
+				{
+					audio.PlayAudio(audio.swordFleshHits);
+				}
 				var ec = hit.collider.GetComponentInParent<EnemyController>();
 				if (ec != null)
 				{
@@ -935,6 +945,10 @@ public class PortBootstrap : MonoBehaviour
 				}
 				if (stats.currentHealth <= 0)
 				{
+					if (audio != null)
+					{
+						audio.PlayAudio(audio.boneCrunch);
+					}
 					var qo = hit.collider.GetComponentInParent<QuestObject>();
 					if (qo != null)
 					{
@@ -953,6 +967,12 @@ public class PortBootstrap : MonoBehaviour
 	{
 		weaponIndex = (weaponIndex + 1) % WeaponNames.Length;
 		ApplyWeapon();
+		// Batch41: звук смены оружия.
+		var audio = DelusionAudio.Instance;
+		if (audio != null)
+		{
+			audio.PlayAudio(audio.weaponSwitch);
+		}
 		Debug.Log($"[PortBoot] weapon cycled -> {WeaponNames[weaponIndex]}");
 	}
 
