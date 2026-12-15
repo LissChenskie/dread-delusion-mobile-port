@@ -454,34 +454,25 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void ActivateConfirmScreen(ConfirmPanelStates state, bool isAmtScreen)
 	{
-		confirmState = state;
-		confirmScreenActive = true;
-		if (confirmCanvas != null)
-		{
-			confirmCanvas.SetActive(true);
-		}
-		if (confirmScreen != null)
-		{
-			confirmScreen.SetActive(!isAmtScreen);
-		}
-		if (confirmAmtScreen != null)
-		{
-			confirmAmtScreen.SetActive(isAmtScreen);
-		}
-		if (state != null)
-		{
-			state.OnStart();
-			if (confirmScreenText != null && !string.IsNullOrEmpty(state.messageText))
-			{
-				confirmScreenText.text = state.messageText;
-			}
-			if (confirmAmtScreenText != null && !string.IsNullOrEmpty(state.messageText))
-			{
-				confirmAmtScreenText.text = state.messageText;
-			}
-		}
-		var audio = DelusionAudio.Instance;
-		if (audio != null) audio.PlayAudio(audio.menuSelect);
+	confirmState = state;
+	if (confirmCanvas != null) confirmCanvas.SetActive(true);
+	if (confirmScreen != null) confirmScreen.SetActive(!isAmtScreen);
+	if (confirmAmtScreen != null) confirmAmtScreen.SetActive(isAmtScreen);
+	OverrideAmountSlider(1);
+	confirmScreenActive = true;
+	var gui0 = DelusionGUI.Instance;
+	if (gui0 != null) gui0.ClearSelectedObject();
+	if (state != null) state.OnStart();
+	if (isAmtScreen)
+	{
+		var inv = DelusionInventory.Instance;
+		if (inv != null && confirmAmtSlider != null) confirmAmtSlider.maxValue = inv.maxStackableAmt;
+		if (confirmAmtScreenText != null && state != null) confirmAmtScreenText.text = state.messageText;
+	}
+	else if (confirmScreenText != null && state != null) confirmScreenText.text = state.messageText;
+	if (gui0 != null) gui0.GUIChangeEvent();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.menuSelect);
 	}
 
 	public void IterateAmountSlider(int value)
@@ -526,38 +517,30 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void CancelConfirmScreen()
 	{
-		if (confirmState != null)
-		{
-			confirmState.OnCancel();
-		}
-		DeactivateConfirmScreen();
+	if (confirmState != null) confirmState.OnCancel();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.menuBack);
+	// Порт: панели сами не деактивируют экран — вызываем как раньше (в оригинале это делает OnCancel панели).
+	DeactivateConfirmScreen();
 	}
 
 	public void AcceptConfirmScreen()
 	{
-		if (confirmState != null)
-		{
-			confirmState.OnAccept();
-		}
-		DeactivateConfirmScreen();
+	if (confirmState != null) confirmState.OnAccept();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.menuClick);
+	// Порт: панели сами не деактивируют экран — вызываем как раньше (в оригинале это делает OnAccept панели).
+	DeactivateConfirmScreen();
 	}
 
 	public void DeactivateConfirmScreen()
 	{
-		confirmScreenActive = false;
-		confirmState = null;
-		if (confirmScreen != null)
-		{
-			confirmScreen.SetActive(false);
-		}
-		if (confirmAmtScreen != null)
-		{
-			confirmAmtScreen.SetActive(false);
-		}
-		if (confirmCanvas != null)
-		{
-			confirmCanvas.SetActive(false);
-		}
+	confirmState = null;
+	if (confirmScreen != null) confirmScreen.SetActive(false);
+	if (confirmAmtScreen != null) confirmAmtScreen.SetActive(false);
+	confirmScreenActive = false;
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.ClearSelectedObject();
 	}
 
 	public void RefreshSaveButtons()
