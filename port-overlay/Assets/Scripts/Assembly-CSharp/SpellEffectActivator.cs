@@ -121,8 +121,8 @@ public class SpellEffectActivator : MonoBehaviour
 		var pa = PlayerAnims();
 		SetEffectBool(pa, effectName, true);
 		CancelInvoke(endMethod);
-		Invoke(endMethod, effectDuration > 0f ? effectDuration : duration);
-		UnityEngine.Debug.Log($"[SpellEffectActivator] '{effectName}' active for {(effectDuration > 0f ? effectDuration : duration):F2}s");
+		Invoke(endMethod, effectDuration > 0f ? effectDuration : 3f);
+		UnityEngine.Debug.Log($"[SpellEffectActivator] '{effectName}' active for {(effectDuration > 0f ? effectDuration : 3f):F2}s");
 	}
 
 	private void SetEffectBool(PlayerAnimations pa, string effectName, bool isActive)
@@ -158,10 +158,7 @@ public class SpellEffectActivator : MonoBehaviour
 	private void EndEffect(string effectName)
 	{
 		SetEffectBool(PlayerAnims(), effectName, false);
-		if (callback != null)
-		{
-			callback.Invoke();
-		}
+		UnityEngine.Debug.Log("[SpellEffectActivator] effect ended");
 	}
 
 	private void EndSpiral() { EndEffect("Spiral"); }

@@ -250,7 +250,7 @@ public class ItemChest : UsableBase, ISaveable
 	private void StartOpenChest()
 	{
 		isOpening = true;
-		chestOpenTime = instant ? 0f : (longOpenAnim ? CHEST_OPEN_TIME * 1.5f : CHEST_OPEN_TIME);
+		chestOpenTime = longOpenAnim ? CHEST_OPEN_TIME * 1.5f : CHEST_OPEN_TIME;
 		if (chestAnim != null && chestAnim.runtimeAnimatorController != null)
 		{
 			foreach (var p in chestAnim.parameters)

@@ -61,16 +61,11 @@ public class EndingsScene : MonoBehaviour
 	{
 		var save = DelusionSave.Instance;
 				int karma = 0;
-				float karmaFloat = 0f;
 				if (save != null && save.Facts != null)
 				{
 					if (save.Facts.GetFact("karma", out int karmaInt))
 					{
 						karma = karmaInt;
-					}
-					else if (save.Facts.GetFact("karma", out karmaFloat))
-					{
-						karma = Mathf.RoundToInt(karmaFloat);
 					}
 				}
 				var ds = DelusionStats.Instance;

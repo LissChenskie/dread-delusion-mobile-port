@@ -84,7 +84,7 @@ public class AnimSetParamsOnStart : MonoBehaviour
 							{
 								animator.SetBool(animParamName, true);
 							}
-							else if (boolOrTrigger == BoolOrTrigger.Int && prm.type == AnimatorControllerParameterType.Integer)
+							else if (boolOrTrigger == BoolOrTrigger.Int && prm.type == AnimatorControllerParameterType.Int)
 							{
 								animator.SetInteger(animParamName, intToSet);
 							}

@@ -138,11 +138,11 @@ public class UnionNPCPoseDecider : MonoBehaviour
 				int pose = poseOverride > 0 ? poseOverride : (int)unionPose;
 				foreach (var prm in charAnim.parameters)
 				{
-					if (prm.name == "Pose" && prm.type == AnimatorControllerParameterType.Integer)
+					if (prm.name == "Pose" && prm.type == AnimatorControllerParameterType.Int)
 					{
 						charAnim.SetInteger("Pose", pose);
 					}
-					else if (prm.name == "Stance" && prm.type == AnimatorControllerParameterType.Integer)
+					else if (prm.name == "Stance" && prm.type == AnimatorControllerParameterType.Int)
 					{
 						charAnim.SetInteger("Stance", (int)unionStance);
 					}

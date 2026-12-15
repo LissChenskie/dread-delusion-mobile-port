@@ -142,7 +142,7 @@ public class DelusionDiceRoll : MonoSingleton<DelusionDiceRoll>
 
 	public DiceNumber SimpleDiceRoll()
 	{
-		return (DiceNumber)Random.Range(0, 6);
+		return (DiceNumber)UnityEngine.Random.Range(0, 6);
 	}
 
 	public bool StartLockpickRoll(SkillDifficulty diff)

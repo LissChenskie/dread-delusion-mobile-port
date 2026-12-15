@@ -77,7 +77,7 @@ public class MaterialFadeAlpha : MonoBehaviour
 				{
 					children = GetComponentsInChildren<MeshRenderer>(true);
 				}
-				ApplyAlpha(aValue);
+				ApplyAlpha(m_targetAlpha);
 	}
 
 	public void FadeDownInstant()
@@ -89,7 +89,7 @@ public class MaterialFadeAlpha : MonoBehaviour
 	public void FadeUpInstant()
 	{
 		CancelFade();
-				ApplyAlpha(aValue);
+				ApplyAlpha(m_targetAlpha);
 	}
 
 	public void FadeDown()
@@ -99,7 +99,7 @@ public class MaterialFadeAlpha : MonoBehaviour
 
 	public void FadeUp()
 	{
-		StartFade(aValue, fadeTime > 0f ? fadeTime : 1f);
+		StartFade(m_targetAlpha, fadeTime > 0f ? fadeTime : 1f);
 	}
 
 	[IteratorStateMachine(typeof(_003CFadeMaterialAlpha_003Ed__7))]
@@ -107,6 +107,7 @@ public class MaterialFadeAlpha : MonoBehaviour
 	{
 		return null;
 	}
+	private float m_targetAlpha = 1f;
 	private float m_fadeFrom;
 	private float m_fadeTo;
 	private float m_fadeTime;
@@ -148,13 +149,13 @@ public class MaterialFadeAlpha : MonoBehaviour
 		{
 			return children[0].material.color.a;
 		}
-		return aValue;
+		return m_targetAlpha;
 	}
 
 	private void ApplyAlpha(float alpha)
 	{
 		alpha = Mathf.Clamp01(alpha);
-		aValue = alpha;
+		m_targetAlpha = alpha;
 		if (children == null)
 		{
 			return;

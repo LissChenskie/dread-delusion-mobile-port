@@ -96,7 +96,7 @@ public class CloudLightning : MonoBehaviour
 	{
 		float center = lightningTimer > 0f ? lightningTimer : 8f;
 				float spread = timerRandomisation > 0f ? timerRandomisation : 3f;
-				lightningTimer = Mathf.Max(1.5f, center + Random.Range(-spread, spread));
+				lightningTimer = Mathf.Max(1.5f, center + UnityEngine.Random.Range(-spread, spread));
 	}
 
 	private void LightningStrike()
@@ -109,7 +109,7 @@ public class CloudLightning : MonoBehaviour
 				LightningOn();
 				if (lightningAudio != null)
 				{
-					lightningAudio.pitch = pitchVariation ? Random.Range(0.85f, 1.15f) : 1f;
+					lightningAudio.pitch = pitchVariation ? UnityEngine.Random.Range(0.85f, 1.15f) : 1f;
 					lightningAudio.Play();
 				}
 				Invoke(nameof(LightningOffDelayed), lightningDuration > 0f ? lightningDuration : 0.4f);
