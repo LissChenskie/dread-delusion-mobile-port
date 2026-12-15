@@ -12,7 +12,7 @@ public class Listen : AITransition
 
 	public Message.Type type;
 
-	private TransitionData incomingData;
+	internal TransitionData incomingData;
 
 	private bool queued;
 
@@ -20,16 +20,12 @@ public class Listen : AITransition
 
 	public bool CanQueue(TransitionData data)
 	{
-
-				switch (queueType)
-				{
-					case QueueType.One:
-						return !queued;
-					case QueueType.OncePerTarget:
-						return !queued || incomingData.Equals(data) == false;
-					default:
-						return true;
-				}
+		// Оригинал (batch109): Unrestricted -> true; иначе !queued. data игнорируется.
+		if (queueType == QueueType.Unrestricted)
+		{
+			return true;
+		}
+		return !queued;
 	}
 
 	public void SetQueued(TransitionData data)
@@ -40,11 +36,9 @@ public class Listen : AITransition
 
 	public override AIState Evaluate(TransitionData data)
 	{
-		if (queued)
-				{
-					queued = false;
-					return Traverse("output");
-				}
-				return Traverse("elseOut");
+		// Оригинал (batch109): input = incomingData; queued = false; return Traverse("output"). data игнорируется.
+		input = incomingData;
+		queued = false;
+		return Traverse("output");
 	}
 }

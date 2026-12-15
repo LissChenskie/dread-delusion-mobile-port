@@ -158,7 +158,7 @@ public class EnemyCombat : MonoBehaviour
 	[Header("Attack Variables")]
 	public bool stopsToAttack;
 
-	private bool hasComboAttack;
+	internal bool hasComboAttack;
 
 	[HideInInspector]
 	public bool hasStrongAttack;
@@ -178,13 +178,13 @@ public class EnemyCombat : MonoBehaviour
 	[Header("Attack Data")]
 	public bool _isPerformingAction;
 
-	private bool justTaunted;
+	internal bool justTaunted;
 
 	public bool isBlocking;
 
 	public bool isAimingRanged;
 
-	private bool hasBeenInitialized;
+	internal bool hasBeenInitialized;
 
 	public RangedFireState rangedState;
 
@@ -193,11 +193,11 @@ public class EnemyCombat : MonoBehaviour
 	[Header("Potions")]
 	public GameObject potionPrefab;
 
-	private EnemyStats myStats;
+	internal EnemyStats myStats;
 
-	private EnemyController controller;
+	internal EnemyController controller;
 
-	private EnemyAnimator animScript;
+	internal EnemyAnimator animScript;
 
 	private Transform potion;
 
@@ -225,7 +225,7 @@ public class EnemyCombat : MonoBehaviour
 		Initialize();
 	}
 
-	private void Initialize()
+	internal void Initialize()
 	{
 		if (hasBeenInitialized)
 		{
@@ -340,7 +340,7 @@ public class EnemyCombat : MonoBehaviour
 		}
 	}
 
-	private void ReadyBow()
+	internal void ReadyBow()
 	{
 		isPerformingAction = true;
 		isAimingRanged = true;
@@ -353,7 +353,7 @@ public class EnemyCombat : MonoBehaviour
 		ReleaseBow();
 	}
 
-	private void ReadySpellMissile()
+	internal void ReadySpellMissile()
 	{
 		currentSpellType = SpellType.Missile;
 		TriggerSpellCast();
@@ -569,7 +569,7 @@ public class EnemyCombat : MonoBehaviour
 		AttackOneTwo();
 	}
 
-	private void SharedAttackStuff(bool isTaunt, bool forceStand, bool isMelee)
+	internal void SharedAttackStuff(bool isTaunt, bool forceStand, bool isMelee)
 	{
 		if (animScript != null)
 		{

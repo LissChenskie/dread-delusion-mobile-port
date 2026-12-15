@@ -4,24 +4,26 @@ using XNode;
 [NodeTint("#418a49")]
 public class AnyState : AITransition
 {
-	private TransitionData incomingData;
+	internal TransitionData incomingData;
 
 	[HideInInspector]
 	public bool hasBeenTriggered;
 
 	public void SetData(TransitionData data)
 	{
+		// Оригинал (batch109): только incomingData = data.
 		incomingData = data;
-				hasBeenTriggered = true;
 	}
 
 	public override AIState Evaluate(TransitionData data)
 	{
-		if (hasBeenTriggered)
-				{
-					hasBeenTriggered = false;
-					return Traverse("output");
-				}
-				return null;
+		// Оригинал (batch109): если !hasBeenTriggered — hasBeenTriggered=true, input=incomingData, Traverse("output"); иначе null.
+		if (!hasBeenTriggered)
+		{
+			input = incomingData;
+			hasBeenTriggered = true;
+			return Traverse("output");
+		}
+		return null;
 	}
 }

@@ -207,7 +207,7 @@ public class EnemyAnimator : MonoBehaviour
 
 	private Transform potion;
 
-	private int helplessnessCounter;
+	internal int helplessnessCounter;
 
 	public int hyperArmor;
 
@@ -389,7 +389,7 @@ public class EnemyAnimator : MonoBehaviour
 		ToggleSpellEffect(array, idx);
 	}
 
-	private void ToggleSpellEffect(GameObject[] array, int arrayNum)
+	internal void ToggleSpellEffect(GameObject[] array, int arrayNum)
 	{
 		if (array == null)
 		{

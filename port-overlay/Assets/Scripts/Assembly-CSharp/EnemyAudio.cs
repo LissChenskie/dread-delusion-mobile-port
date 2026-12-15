@@ -109,7 +109,7 @@ public class EnemyAudio : MonoBehaviour
 		ToggleConstantAudioLogic(effective);
 	}
 
-	private void ToggleConstantAudioLogic(bool isActive)
+	internal void ToggleConstantAudioLogic(bool isActive)
 	{
 		if (constantEnemyAudio == null)
 		{

@@ -483,9 +483,9 @@ public class EnemyController : Agent
 
 	private bool traversingDoor;
 
-	private readonly List<Agent> agentsToDelete;
+	private readonly List<Agent> agentsToDelete = new List<Agent>();
 
-	private readonly List<Agent> agentsToProcess;
+	private readonly List<Agent> agentsToProcess = new List<Agent>();
 
 	// Порт (batch33): минимальный ИИ — агрессия по дистанции, движение NavMeshAgent'ом, патруль.
 	private float lastHitTime = -10f;
@@ -495,11 +495,13 @@ public class EnemyController : Agent
 
 	public void Awake()
 	{
-		agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
-		myStats = GetComponent<EnemyStats>();
-		myAnim = GetComponent<EnemyAnimator>();
-		myCollider = GetComponent<CapsuleCollider>();
-		enemyStartPos = transform.position;
+		// Оригинал (batch109): defaultFollowType=followType; defaultHostileType=hostileType; if !hasBeenInitialized EnemyAssignments().
+		defaultFollowType = followType;
+		defaultHostileType = hostileType;
+		if (!hasBeenInitialized)
+		{
+			EnemyAssignments();
+		}
 	}
 
 	private void Start()
@@ -512,6 +514,36 @@ public class EnemyController : Agent
 
 	private void OnEnable()
 	{
+		// Оригинал (batch109): assignments если не init; combat.Initialize + сброс rangedState/isPerforming; ToggleAttackObjects(false); ResetAnimations; SlowUpdate/AIUpdate корутины если null.
+		if (!hasBeenInitialized)
+		{
+			EnemyAssignments();
+		}
+		if (combat != null)
+		{
+			if (!combat.hasBeenInitialized)
+			{
+				combat.Initialize();
+			}
+			combat.rangedState = EnemyCombat.RangedFireState.NotFiring;
+			combat._isPerformingAction = false;
+			if (combat.animScript != null)
+			{
+				combat.animScript.ToggleAttackObjects(false);
+			}
+		}
+		if (myAnim != null)
+		{
+			myAnim.ResetAnimations();
+		}
+		if (ongoingSlowUpdate == null)
+		{
+			ongoingSlowUpdate = StartCoroutine(SlowUpdate());
+		}
+		if (ongoingAIUpdate == null)
+		{
+			ongoingAIUpdate = StartCoroutine(AIUpdate());
+		}
 	}
 
 	private void OnDisable()
@@ -520,28 +552,200 @@ public class EnemyController : Agent
 
 	private void SetGraphAuto()
 	{
+		// Оригинал (batch109): CannotFight -> return; Passive -> default_passive; иначе по ranged/patrol:
+		// default[_ranged][_patrol]. Fallback на lowercase-путь (папка в проекте delusion_ai).
+		if (hostileType == HostileType.CannotFight)
+		{
+			return;
+		}
+		string path;
+		if (hostileType == HostileType.Passive)
+		{
+			path = "default_passive";
+		}
+		else if (rangedAttacks != RangedAttacks.Ranged_None)
+		{
+			path = patrolPoints != null && patrolPoints.Length > 0 ? "default_ranged_patrol" : "default_ranged";
+		}
+		else
+		{
+			path = patrolPoints != null && patrolPoints.Length > 0 ? "default_patrol" : "default";
+		}
+		var loaded = Resources.Load<AINodeGraph>("Delusion_AI/" + path);
+		if (loaded == null)
+		{
+			loaded = Resources.Load<AINodeGraph>("delusion_ai/" + path);
+		}
+		SetGraph(loaded);
 	}
 
 	private void SetFollowerGraphAuto()
 	{
+		// Оригинал (batch109): CannotFight -> return; иначе followerGraph = Load("Delusion_AI/default_follower_human").
+		if (hostileType == HostileType.CannotFight)
+		{
+			return;
+		}
+		var loaded = Resources.Load<AINodeGraph>("Delusion_AI/default_follower_human");
+		if (loaded == null)
+		{
+			loaded = Resources.Load<AINodeGraph>("delusion_ai/default_follower_human");
+		}
+		followerGraph = loaded;
 	}
 
 	private void EnemyAssignments()
 	{
+		// Оригинал (batch109): player из DelusionManager -> enemyStartPos -> компоненты -> Door-area маска ->
+		// animator.Initialize -> CombatMode(Patrolling) -> new NavMeshPath -> SetGraph(SetGraphAuto при null graph) ->
+		// followerGraph load -> старт AIUpdate если active -> baseSpeed/walk/run скорости -> LogError отсутствующих -> patrolData.viewLayerMask -> SetDialogueObject -> hasBeenInitialized=true.
+		var dm = DelusionManager.Instance;
+		if (dm != null)
+		{
+			player = dm.GetPlayer();
+		}
+		enemyStartPos = transform.position;
+		if (mySpawner == null)
+		{
+			mySpawner = GetComponentInChildren<EnemySpawner>();
+		}
+		agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+		if (agent != null)
+		{
+			int mask = agent.areaMask;
+			int doorBit = 1 << (NavMesh.GetAreaFromName("Door") & 31);
+			if (canOpenDoors)
+			{
+				mask |= doorBit;
+			}
+			else
+			{
+				mask &= ~doorBit;
+			}
+			agent.areaMask = mask;
+		}
+		combat = GetComponent<EnemyCombat>();
+		myStats = GetComponent<EnemyStats>();
+		myAnim = GetComponent<EnemyAnimator>();
+		if (myAnim != null)
+		{
+			myAnim.Initialize();
+		}
+		if (myDetector == null)
+		{
+			myDetector = GetComponentInChildren<EnemyDetector>();
+		}
+		CombatMode(CombatModes.Patrolling);
+		currentPath = new UnityEngine.AI.NavMeshPath();
+		if (knownAgents == null)
+		{
+			knownAgents = new Dictionary<Agent, KnownAgentData>();
+		}
+		if (graph == null)
+		{
+			SetGraphAuto();
+		}
+		else
+		{
+			SetGraph(graph);
+		}
+		if (followerGraph == null)
+		{
+			SetFollowerGraphAuto();
+		}
+		if (isActiveAndEnabled)
+		{
+			ongoingAIUpdate = StartCoroutine(AIUpdate());
+		}
+		if (myCollider == null)
+		{
+			myCollider = GetComponent<CapsuleCollider>();
+		}
+		isFacingTarget = false;
+		if (baseSpeed == null && agent != null)
+		{
+			baseSpeed = agent.speed;
+		}
+		if (baseSpeed != null)
+		{
+			enemyRunSpeed = baseSpeed.Value;
+			enemyRunSpeedDefault = baseSpeed.Value;
+			enemyWalkSpeed = patrolData != null && patrolData.walkMultiplier != 0f ? baseSpeed.Value / patrolData.walkMultiplier : baseSpeed.Value;
+		}
+		movementStopped = false;
+		attackedByPlayer = false;
+		if (mySpawner == null)
+		{
+			UnityEngine.Debug.LogError(gameObject.name + "Is missing an EnemySpawner.", this);
+		}
+		if (myDetector == null)
+		{
+			UnityEngine.Debug.LogError(gameObject.name + "Is missing an EnemyDetector.", this);
+		}
+		if (myAudio == null)
+		{
+			UnityEngine.Debug.LogError(gameObject.name + "Is missing an EnemyAudio.", this);
+		}
+		if (patrolData != null)
+		{
+			patrolData.viewLayerMask = LayerMask.GetMask(new string[] { "IgnoreRaycast" });
+		}
+		hasBeenProvoked = false;
+		SetDialogueObject();
+		hasBeenInitialized = true;
 	}
 
 	public void AIDebugMessage(string message)
 	{
+		// Оригинал (batch109): лог только если имя объекта содержит "ebug".
+		if (gameObject.name.Contains("ebug"))
+		{
+			UnityEngine.Debug.Log("[AI DEBUG]" + gameObject.name + ": " + message);
+		}
 	}
 
 	public void Provoke()
 	{
+		// Оригинал (batch109): hasBeenProvoked=true; SetDialogueObject().
 		hasBeenProvoked = true;
+		SetDialogueObject();
 	}
 
 	public HostileType IsHostileToPlayer()
 	{
-		return HostileType.Aggressive;
+		// Оригинал (batch109): friendlyFactions задан -> CannotFight; IsCharmed -> Passive; attackedByPlayer -> Aggressive;
+		// иначе по DelusionRegions (disguise/enemy/friend/default) и hasBeenProvoked; без regions -> hostileType.
+		if (friendlyFactions != null)
+		{
+			return HostileType.CannotFight;
+		}
+		if (IsCharmed())
+		{
+			return HostileType.Passive;
+		}
+		if (attackedByPlayer)
+		{
+			return HostileType.Aggressive;
+		}
+		var regions = DelusionRegions.Instance;
+		if (regions == null)
+		{
+			return hostileType;
+		}
+		if (regions.PlayerIsDisguisedAsFaction(myCombatantType))
+		{
+			return HostileType.Passive;
+		}
+		if (regions.CheckPlayerIsEnemy(myCombatantType))
+		{
+			return HostileType.Aggressive;
+		}
+		if (regions.CheckPlayerIsFriend(myCombatantType))
+		{
+			return HostileType.Passive;
+		}
+		bool hostile = hostileType == HostileType.Aggressive ? regions.isHostileToPlayerByDefault(myCombatantType) : hasBeenProvoked;
+		return hostile ? HostileType.Aggressive : HostileType.Passive;
 	}
 
 	private bool FactionAllianceCheck(string factionString, string buffString)
@@ -561,12 +765,36 @@ public class EnemyController : Agent
 
 	public override void Restart()
 	{
-		hasBeenProvoked = false;
-		loggedAggro = false;
-		if (agent != null && agent.enabled && agent.isOnNavMesh)
+		// Оригинал (batch109): если combatMode не Patrolling — выставить Patrolling + holster-чек + восстановление hostileType + SetDialogueObject;
+		// затем StopCoroutine AIUpdate, лог " stopped AI Update", SetGraph(graph), старт корутины AIUpdate.
+		if (combatMode != CombatModes.Patrolling)
 		{
-			agent.ResetPath();
+			combatMode = CombatModes.Patrolling;
+			if (meleeAttacks == MeleeAttacks.Melee_NeedsUnholster)
+			{
+				AIDebugMessage("Holstering called.");
+				if (rangedAttacks == RangedAttacks.Ranged_None && myAnim != null && !myAnim.weaponIsOut)
+				{
+					myAnim.ActivateHolsterAnim();
+				}
+			}
+			if (combatMode != CombatModes.InCombat)
+			{
+				if (defaultHostileType != HostileType.CannotFight)
+				{
+					hostileType = defaultHostileType;
+				}
+				isFacingTarget = false;
+			}
+			SetDialogueObject();
 		}
+		if (ongoingAIUpdate != null)
+		{
+			StopCoroutine(ongoingAIUpdate);
+		}
+		UnityEngine.Debug.Log(gameObject.name + " stopped AI Update");
+		SetGraph(graph);
+		ongoingAIUpdate = StartCoroutine(AIUpdate());
 	}
 
 	internal void FinishedTalking()
@@ -581,15 +809,45 @@ public class EnemyController : Agent
 
 	public void ChangeHostileType(HostileType newHostileType)
 	{
-		hostileType = newHostileType;
-		UnityEngine.Debug.Log($"[EnemyAI] '{name}' hostileType -> {newHostileType}");
+		// Оригинал (batch109): если defaultHostileType не CannotFight — hostileType = newHostileType.
+		if (defaultHostileType != HostileType.CannotFight)
+		{
+			hostileType = newHostileType;
+		}
 	}
 
 	public void CombatMode(CombatModes newMode)
 	{
+		// Оригинал (batch109): смена режима; holster по melee/ranged/weaponIsOut; вне боя — hostileType=default, isFacingTarget=false; SetDialogueObject.
+		if (combatMode == newMode)
+		{
+			return;
+		}
 		combatMode = newMode;
-		CalculateHolsterByWeaponType(newMode);
-		UnityEngine.Debug.Log($"[EnemyAI] '{name}' combatMode -> {newMode}");
+		if (meleeAttacks == MeleeAttacks.Melee_NeedsUnholster)
+		{
+			AIDebugMessage("Holstering called.");
+			if (rangedAttacks == RangedAttacks.Ranged_None)
+			{
+				if (myAnim != null && !myAnim.weaponIsOut && newMode == CombatModes.InCombat)
+				{
+					myAnim.ActivateHolsterAnim();
+				}
+			}
+			else if (newMode != CombatModes.InCombat && myAnim != null && myAnim.weaponIsOut)
+			{
+				myAnim.ActivateHolsterAnim();
+			}
+		}
+		if (combatMode != CombatModes.InCombat)
+		{
+			if (defaultHostileType != HostileType.CannotFight)
+			{
+				hostileType = defaultHostileType;
+			}
+			isFacingTarget = false;
+		}
+		SetDialogueObject();
 	}
 
 	private void CalculateHolsterByWeaponType(CombatModes newMode)
@@ -614,10 +872,24 @@ public class EnemyController : Agent
 
 	private void SetDialogueObject()
 	{
+		// Оригинал (batch109): активен если canSpeak и не InCombat и не provoked; тег RayTrigTalk если не hostile к игроку, иначе Untagged.
+		if (npcDialogueObj == null)
+		{
+			return;
+		}
+		bool active = canSpeakToPlayer && combatMode != CombatModes.InCombat && !hasBeenProvoked;
+		npcDialogueObj.SetActive(active);
+		npcDialogueObj.tag = IsHostileToPlayer() != 0 ? "RayTrigTalk" : "Untagged";
 	}
 
 	private void SetDialogueByFaction()
 	{
+		// Оригинал (batch109): тег по IsHostileToPlayer.
+		if (npcDialogueObj == null)
+		{
+			return;
+		}
+		npcDialogueObj.tag = IsHostileToPlayer() != 0 ? "RayTrigTalk" : "Untagged";
 	}
 
 	public CombatModes ReturnInCombat()
@@ -625,8 +897,57 @@ public class EnemyController : Agent
 		return combatMode;
 	}
 
+	private void GraphUpdate()
+	{
+		// Оригинал (batch109): wasPerformingAction-синк + onBecomesIdle; isStopped от movementStopped/dying; двери по OffMeshLink;
+		// FaceTargetLogic/EnemySpeedCalculation по isFacingTarget.
+		if (combat != null && wasPerformingAction != combat._isPerformingAction)
+		{
+			wasPerformingAction = combat._isPerformingAction;
+			if (!wasPerformingAction && myAnim != null && myAnim.helplessnessCounter <= 0 && onBecomesIdle != null)
+			{
+				onBecomesIdle.Invoke();
+			}
+		}
+		if (agent != null && agent.isOnNavMesh)
+		{
+			agent.isStopped = movementStopped || (myStats != null && myStats.enemyIsDying);
+			if (!agent.isOnOffMeshLink)
+			{
+				agent.autoTraverseOffMeshLink = false;
+			}
+			else if (canOpenDoors && !traversingDoor)
+			{
+				StartCoroutine(TraverseDoor());
+			}
+		}
+		if (myStats != null && myStats.enemyIsDying)
+		{
+			return;
+		}
+		if (isFacingTarget)
+		{
+			FaceTargetLogic();
+			EnemySpeedCalculation();
+		}
+		else
+		{
+			if (!traversingDoor && agent != null)
+			{
+				agent.updateRotation = true;
+			}
+			EnemySpeedCalculation();
+		}
+	}
+
 	private void Update()
 	{
+		// Порт (batch109): при активном графе — оригинальная логика, иначе встроенная batch33/51/76.
+		if (graphInstance != null)
+		{
+			GraphUpdate();
+			return;
+		}
 		if (myStats != null && myStats.enemyIsDying)
 		{
 			return;
@@ -739,29 +1060,44 @@ public class EnemyController : Agent
 
 	public void FollowPlayer()
 	{
+		// Оригинал (batch109): StartCoroutine(FollowPlayerWhenIdle()); флаг — порт-фолбэк для безграфового пути.
 		m_followingPlayer = true;
-		UnityEngine.Debug.Log($"[EnemyAI] '{name}' following player");
+		StartCoroutine(FollowPlayerWhenIdle());
 	}
 
 	public void FollowPlayerStop()
 	{
+		// Оригинал (batch109): StopFollowingWhenIdle восстанавливает граф; флаг — порт-фолбэк.
 		m_followingPlayer = false;
-		if (agent != null && agent.enabled && agent.isOnNavMesh)
-		{
-			agent.ResetPath();
-		}
+		StartCoroutine(StopFollowingWhenIdle());
 	}
 
-	[IteratorStateMachine(typeof(_003CStopFollowingWhenIdle_003Ed__99))]
 	private IEnumerator StopFollowingWhenIdle()
 	{
-		return null;
+		// Оригинал (batch109): WaitUntil ArrivedOrStopped -> followType=default; SetGraph(nonFollowerGraph) если есть; Restart().
+		yield return new WaitUntil(() => ArrivedOrStopped());
+		if (graph != null)
+		{
+			followType = defaultFollowType;
+			if (nonFollowerGraph != null)
+			{
+				SetGraph(nonFollowerGraph);
+			}
+		}
+		Restart();
 	}
 
-	[IteratorStateMachine(typeof(_003CFollowPlayerWhenIdle_003Ed__100))]
 	private IEnumerator FollowPlayerWhenIdle()
 	{
-		return null;
+		// Оригинал (batch109): WaitUntil ArrivedOrStopped -> nonFollowerGraph=graph, followType=PlayerOnly, SetGraph(followerGraph); Restart().
+		yield return new WaitUntil(() => ArrivedOrStopped());
+		if (followerGraph != null)
+		{
+			nonFollowerGraph = graph;
+			followType = FollowType.PlayerOnly;
+			SetGraph(followerGraph);
+		}
+		Restart();
 	}
 
 	public float CurrentSpeed()
@@ -771,27 +1107,114 @@ public class EnemyController : Agent
 
 	public override bool IsBlockedByDoor()
 	{
-		return false;
+		// Оригинал (batch109): nextOffMeshLinkData.valid || currentOffMeshLinkData.valid.
+		if (agent == null)
+		{
+			return false;
+		}
+		if (agent.nextOffMeshLinkData.valid)
+		{
+			return true;
+		}
+		return agent.currentOffMeshLinkData.valid;
 	}
 
-	[IteratorStateMachine(typeof(_003CTraverseDoor_003Ed__103))]
 	private IEnumerator TraverseDoor()
 	{
-		return null;
+		// Оригинал (batch109): ручная проводка по OffMeshLink: к startPos (Порог 0.1) -> открыть дверь -> к endPos (0.02) -> CompleteOffMeshLink.
+		if (agent == null || !agent.isOnNavMesh)
+		{
+			yield break;
+		}
+		agent.updateRotation = false;
+		var linkData = agent.currentOffMeshLinkData;
+		Vector3 startPos = linkData.startPos + Vector3.up * agent.baseOffset;
+		Vector3 endPos = linkData.endPos + Vector3.up * agent.baseOffset;
+		traversingDoor = true;
+		Vector3 currentPos = agent.nextPosition;
+		agent.updatePosition = false;
+		while (Vector3.Distance(transform.position, startPos) > 0.1f)
+		{
+			Vector3 dir = (startPos - currentPos).normalized;
+			transform.position = Vector3.MoveTowards(transform.position, startPos, agent.speed * Time.deltaTime);
+			transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+			yield return null;
+		}
+		var link = agent.currentOffMeshLinkData.offMeshLink;
+		if (link != null)
+		{
+			var doorsUltimate = link.GetComponentInChildren<DoorsUltimate>();
+			if (doorsUltimate != null && doorsUltimate.CanBeOpenedByEnemy())
+			{
+				if ((int)doorsUltimate.GetSt8() == 1)
+				{
+					doorsUltimate.UnlockDoor(true, false);
+				}
+				else
+				{
+					doorsUltimate.OpenDoor(transform, false);
+				}
+			}
+			else
+			{
+				var doorsDelusion = link.GetComponentInChildren<DoorsDelusion>();
+				if (doorsDelusion != null && doorsDelusion.IsClosed())
+				{
+					doorsDelusion.OpenDoor(transform);
+				}
+			}
+		}
+		currentPos = agent.nextPosition;
+		while (Vector3.Distance(transform.position, endPos) > 0.02f)
+		{
+			Vector3 dir = (endPos - currentPos).normalized;
+			transform.position = Vector3.MoveTowards(transform.position, endPos, agent.speed * Time.deltaTime);
+			transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
+			yield return null;
+		}
+		traversingDoor = false;
+		agent.updateRotation = true;
+		agent.nextPosition = transform.position;
+		agent.updatePosition = true;
+		agent.CompleteOffMeshLink();
 	}
 
-	[IteratorStateMachine(typeof(_003CSlowUpdate_003Ed__104))]
 	private IEnumerator SlowUpdate()
 	{
-		return null;
+		// Оригинал (batch109): цикл TrackFollowTarget + WaitForSeconds(enemyUpdateTime).
+		while (true)
+		{
+			TrackFollowTarget();
+			yield return new WaitForSeconds(enemyUpdateTime);
+		}
 	}
 
 	private void DoSlowUpdate()
 	{
+		// Оригинал (batch109): TrackFollowTarget().
+		TrackFollowTarget();
 	}
 
 	private void TrackFollowTarget()
 	{
+		// Оригинал (batch109): если followTarget есть и движение не остановлено — SamplePosition(5f), CalculatePath, needsPathAssignment=true (всегда в конце).
+		if (followTarget != null && !movementStopped)
+		{
+			UnityEngine.AI.NavMeshHit hit;
+			if (UnityEngine.AI.NavMesh.SamplePosition(followTarget.position, out hit, 5f, UnityEngine.AI.NavMesh.AllAreas))
+			{
+				movementStopped = false;
+				if (agent != null && agent.isOnNavMesh)
+				{
+					if (currentPath == null)
+					{
+						currentPath = new UnityEngine.AI.NavMeshPath();
+					}
+					agent.CalculatePath(hit.position, currentPath);
+				}
+			}
+		}
+		needsPathAssignment = true;
 	}
 
 	private void SetDestination(Vector3 pos)
@@ -800,6 +1223,16 @@ public class EnemyController : Agent
 
 	private void HandleCalculatedPath()
 	{
+		// Оригинал (batch109): onNavMesh && !pathPending && needsPathAssignment && pathStatus<=1 -> SetPath, isStopped=false, needsPathAssignment=false.
+		if (agent != null && agent.isOnNavMesh && !agent.pathPending && needsPathAssignment && agent.pathStatus <= UnityEngine.AI.PathStatus.PathPartial)
+		{
+			if (currentPath != null)
+			{
+				agent.SetPath(currentPath);
+			}
+			agent.isStopped = false;
+			needsPathAssignment = false;
+		}
 	}
 
 	public void Spell_ApplyBuff()
@@ -829,12 +1262,22 @@ public class EnemyController : Agent
 
 	public bool IsNearToTarget(GameObject targetToCheck)
 	{
-		return false;
+		// Оригинал (batch109): sphereCollider.radius * 0.25 > CalculateDistance(target).
+		if (myDetector == null || myDetector.sphereCollider == null || targetToCheck == null)
+		{
+			return false;
+		}
+		return myDetector.sphereCollider.radius * 0.25f > CalculateDistance(targetToCheck);
 	}
 
 	public float CalculateDistance(GameObject targetToCheck)
 	{
-		return 0f;
+		// Оригинал (batch109): Vector3.Distance между позициями (inlined magnitude).
+		if (targetToCheck == null)
+		{
+			return 0f;
+		}
+		return Vector3.Distance(transform.position, targetToCheck.transform.position);
 	}
 
 	public float CalculateNearDistance()
@@ -849,14 +1292,68 @@ public class EnemyController : Agent
 
 	private void FaceTarget(Transform targetPos)
 	{
+		// Оригинал (batch109): faceTargetDirection = (target.position - pos).normalized; isFacingTarget = true.
+		if (targetPos == null)
+		{
+			return;
+		}
+		faceTargetDirection = (targetPos.position - transform.position).normalized;
+		isFacingTarget = true;
 	}
 
 	private void FaceTarget(Vector3 targetPos)
 	{
+		// Оригинал (batch109): faceTargetDirection = (targetPos - pos).normalized; isFacingTarget = true.
+		faceTargetDirection = (targetPos - transform.position).normalized;
+		isFacingTarget = true;
 	}
 
 	private void FaceTargetLogic()
 	{
+		// Оригинал (batch109): updateRotation по isFacingTarget/isRunning/isPerformingAction; направление от targetEnemyObj;
+		// Slerp к LookRotation(dir XZ) со скоростью block/ranged/default 8.
+		bool performing = combat != null && combat._isPerformingAction;
+		if (agent != null)
+		{
+			agent.updateRotation = !(isFacingTarget && !isRunning) && !performing;
+		}
+		if (!isFacingTarget)
+		{
+			return;
+		}
+		bool blocking = combat != null && combat.isBlocking;
+		bool aiming = combat != null && combat.isAimingRanged;
+		if (blocking || !isRunning || aiming)
+		{
+			if (targetEnemyObj != null)
+			{
+				faceTargetDirection = (targetEnemyObj.transform.position - transform.position).normalized;
+			}
+		}
+		bool shouldRotate = (!isRunning && !performing) || aiming || (myAnim != null && myAnim.isHolstering);
+		if (!shouldRotate)
+		{
+			return;
+		}
+		Vector3 dir = new Vector3(faceTargetDirection.x, 0f, faceTargetDirection.z);
+		if (dir.sqrMagnitude < 0.0001f)
+		{
+			return;
+		}
+		float speed;
+		if (blocking)
+		{
+			speed = blockTurningSpeed;
+		}
+		else if (aiming)
+		{
+			speed = rangedAttackTurningSpeed;
+		}
+		else
+		{
+			speed = 8f;
+		}
+		transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), Time.deltaTime * speed);
 	}
 
 	public bool CombatantIsRunning()
@@ -866,10 +1363,107 @@ public class EnemyController : Agent
 
 	private void EnemySpeedCalculation()
 	{
+		// Оригинал (batch109): режимами combatMode/followTarget выбирается walk/run скорость; SetBool enemyIsHostile;
+		// isSlowed-множитель; клемп velocity для FollowingFriend; хвост — walk sounds.
+		bool walkPath;
+		if (movementSlowed || walking)
+		{
+			walkPath = true;
+		}
+		else if (combatMode == CombatModes.FollowingFriend)
+		{
+			if (followTarget == null)
+			{
+				walkPath = true;
+			}
+			else
+			{
+				isRunning = !IsNearToTarget(followTarget.gameObject);
+				walkPath = !isRunning;
+			}
+		}
+		else if (combatMode == CombatModes.InCombat)
+		{
+			if (followTarget != null && IsNearToTarget(followTarget.gameObject))
+			{
+				walkPath = true;
+			}
+			else
+			{
+				isRunning = combat == null || !combat.isBlocking;
+				walkPath = !isRunning;
+			}
+		}
+		else
+		{
+			walkPath = true;
+		}
+		if (walkPath)
+		{
+			isRunning = false;
+			if (agent != null)
+			{
+				agent.speed = enemyWalkSpeed;
+			}
+			if (myAnim != null && myAnim.animator != null)
+			{
+				myAnim.animator.SetBool("enemyIsHostile", false);
+			}
+		}
+		else
+		{
+			bool skipSpeed = false;
+			if (combatMode == CombatModes.FollowingFriend)
+			{
+				var playerGo = DelusionManager.Instance != null ? DelusionManager.Instance.GetPlayer() : null;
+				if (playerGo != null && followTarget == playerGo.transform)
+				{
+					if (agent != null && agent.remainingDistance > 8f)
+					{
+						var pm = playerGo.GetComponent<PlayerMove>();
+						if (pm != null && agent != null)
+						{
+							agent.speed = Mathf.Min(pm.speed * 1.25f, enemyRunSpeed);
+						}
+					}
+					else
+					{
+						skipSpeed = true;
+					}
+				}
+				else
+				{
+					skipSpeed = true;
+				}
+			}
+			if (!skipSpeed && agent != null)
+			{
+				agent.speed = enemyRunSpeed;
+			}
+			if (myAnim != null && myAnim.animator != null)
+			{
+				myAnim.animator.SetBool("enemyIsHostile", true);
+			}
+		}
+		if (agent != null && myStats != null && myStats.isSlowed > 0)
+		{
+			agent.speed *= myStats.speedMultiplier;
+		}
+		if (combatMode == CombatModes.FollowingFriend && agent != null && agent.velocity.magnitude > agent.speed && agent.velocity.sqrMagnitude > 0f)
+		{
+			agent.velocity = agent.velocity.normalized * agent.speed;
+		}
+		EnemyWalkSounds();
 	}
 
 	private void EnemyWalkSounds()
 	{
+		// Оригинал (batch109): speed > 0.1 -> ToggleConstantAudioLogic(true), иначе false; при constantEnemyAudio==null и constantAudio==1.
+		if (agent == null || myAudio == null || myAudio.constantEnemyAudio != null || (int)myAudio.constantAudio != 1)
+		{
+			return;
+		}
+		myAudio.ToggleConstantAudioLogic(agent.speed > 0.1f);
 	}
 
 	public void Respawn()
@@ -882,66 +1476,194 @@ public class EnemyController : Agent
 
 	public override void SetGraph(AINodeGraph graph)
 	{
+		// Оригинал (batch109): Exit старого инстанса -> graph=arg -> graphInstance=Instantiate(graph) -> agent=this -> Initialize().
+		if (graphInstance != null)
+		{
+			graphInstance.Exit();
+		}
+		this.graph = graph;
+		if (graph == null)
+		{
+			return;
+		}
+		graphInstance = Instantiate(graph);
+		if (graphInstance == null)
+		{
+			return;
+		}
+		graphInstance.agent = this;
+		graphInstance.Initialize();
 	}
 
 	public override AINodeGraph GetGraphInstance()
 	{
-		return null;
+		// Оригинал (batch109): return graphInstance.
+		return graphInstance;
 	}
 
 	public override AIState GetCurrentState()
 	{
-		return null;
+		// Оригинал (batch109): return graphInstance.currentState.
+		return graphInstance != null ? graphInstance.currentState : null;
 	}
 
 	public override Transform[] GetPatrolRoute()
 	{
-		return null;
+		// Оригинал (batch109): return patrolPoints.
+		return patrolPoints;
 	}
 
 	public override Dictionary<Agent, KnownAgentData> GetKnownAgents()
 	{
-		return null;
+		// Оригинал (batch109): return knownAgents.
+		return knownAgents;
 	}
 
 	public override float BonusAggression()
 	{
-		return 0f;
+		// Оригинал (batch109): return bonusAggression.
+		return bonusAggression;
 	}
 
 	public override void NotifyAgent(Agent other, int indirectionLevel = 0, float aggression = 0f)
 	{
+		// Оригинал (batch109): null/!IsActive -> return; PlayerAgent+aggression>0 -> attackedByPlayer;
+		// knownAgents: remainingTime=agentForgetTime, indirection=min, aggression+=aggression.
+		if (other == null)
+		{
+			return;
+		}
+		if (!other.IsActive())
+		{
+			return;
+		}
+		if (other is PlayerAgent && aggression > 0f)
+		{
+			attackedByPlayer = true;
+		}
+		if (knownAgents == null)
+		{
+			knownAgents = new Dictionary<Agent, KnownAgentData>();
+		}
+		KnownAgentData data;
+		int level = int.MaxValue;
+		float agg = 0f;
+		if (knownAgents.TryGetValue(other, out data))
+		{
+			level = data.indirectionLevel;
+			agg = data.aggression;
+		}
+		if (indirectionLevel < level)
+		{
+			level = indirectionLevel;
+		}
+		knownAgents[other] = new KnownAgentData { remainingTime = agentForgetTime, indirectionLevel = level, aggression = agg + aggression };
 	}
 
 	public override bool CheckLineOfSight(GameObject target)
 	{
-		return false;
+		// Оригинал (batch109): return myDetector.LineOfSightCheck(target).
+		return myDetector != null && myDetector.LineOfSightCheck(target);
 	}
 
 	public override bool IsFriendly(Agent other)
 	{
+		// Оригинал (batch109): EnemyController того же типа -> IsHostileToPlayer!=Aggressive; иначе !CheckControllerIsEnemy;
+		// игрок: hostile!=0 -> !hasBeenProvoked; иначе false.
+		var ec = other as EnemyController;
+		if (ec != null)
+		{
+			if (ec.myCombatantType == myCombatantType)
+			{
+				return IsHostileToPlayer() != HostileType.Aggressive;
+			}
+			return myDetector != null && !myDetector.CheckControllerIsEnemy(ec);
+		}
+		if (other is PlayerAgent && IsHostileToPlayer() != 0)
+		{
+			return !hasBeenProvoked;
+		}
 		return false;
 	}
 
 	public override int FindAgents(float radius, ref GameObject[] agents)
 	{
-		return 0;
+		// Оригинал (batch109): объединяет enemyCombatantsDetected + friendlyCombatants детектора и возвращает число.
+		if (myDetector == null)
+		{
+			return 0;
+		}
+		var found = new List<GameObject>();
+		if (myDetector.enemyCombatantsDetected != null)
+		{
+			found.AddRange(myDetector.enemyCombatantsDetected);
+		}
+		if (myDetector.friendlyCombatants != null)
+		{
+			found.AddRange(myDetector.friendlyCombatants);
+		}
+		agents = found.ToArray();
+		return found.Count;
 	}
 
 	public override void NotifyMessage(Message.Type type, TransitionData data)
 	{
+		// Оригинал (batch109): graphInstance.ReceiveMessage(type, data).
+		if (graphInstance != null)
+		{
+			graphInstance.ReceiveMessage(type, data);
+		}
 	}
 
 	public void PlayerEnteredMeleeRange()
 	{
+		// Оригинал (batch109): Debug.Log("go"); graphInstance.Resume().
+		UnityEngine.Debug.Log("go");
+		if (graphInstance != null)
+		{
+			graphInstance.Resume();
+		}
 	}
 
 	public override void Go(Vector3 point, float stoppingDistance = 0f)
 	{
+		// Оригинал (batch109): helplessnessCounter==0 -> SamplePosition(5f) -> stoppingDistance, movementStopped=false, CalculatePath(hit.position);
+		// needsPathAssignment=true всегда в конце.
+		if (myAnim == null || myAnim.helplessnessCounter <= 0)
+		{
+			UnityEngine.AI.NavMeshHit hit;
+			if (UnityEngine.AI.NavMesh.SamplePosition(point, out hit, 5f, UnityEngine.AI.NavMesh.AllAreas))
+			{
+				if (agent != null)
+				{
+					agent.stoppingDistance = stoppingDistance;
+					movementStopped = false;
+					if (agent.isOnNavMesh)
+					{
+						if (currentPath == null)
+						{
+							currentPath = new UnityEngine.AI.NavMeshPath();
+						}
+						agent.CalculatePath(hit.position, currentPath);
+					}
+				}
+			}
+		}
+		needsPathAssignment = true;
 	}
 
 	public override void Warp(Vector3 point)
 	{
+		// Оригинал (batch109): SamplePosition(5f) -> agent.Warp(hit.position); TrackFollowTarget().
+		UnityEngine.AI.NavMeshHit hit;
+		if (UnityEngine.AI.NavMesh.SamplePosition(point, out hit, 5f, UnityEngine.AI.NavMesh.AllAreas))
+		{
+			if (agent != null)
+			{
+				agent.Warp(hit.position);
+			}
+			TrackFollowTarget();
+		}
 	}
 
 	public void PlayerUse()
@@ -950,113 +1672,445 @@ public class EnemyController : Agent
 
 	public override void Follow(Transform target, float stoppingDistance = 0f, bool setAsEnemy = false)
 	{
+		// Оригинал (batch109): helplessnessCounter==0 -> setAsEnemy: targetEnemyObj; InCombat: FaceTarget; movementStopped=false;
+		// при смене цели — stoppingDistance и followTarget.
+		if (myAnim != null && myAnim.helplessnessCounter > 0)
+		{
+			return;
+		}
+		if (setAsEnemy && target != null)
+		{
+			targetEnemyObj = target.gameObject;
+		}
+		if (combatMode == CombatModes.InCombat)
+		{
+			FaceTarget(target);
+		}
+		movementStopped = false;
+		if (followTarget != target)
+		{
+			if (agent != null)
+			{
+				agent.stoppingDistance = stoppingDistance;
+			}
+			followTarget = target;
+		}
 	}
 
 	public override void StopFollowing()
 	{
+		// Оригинал (batch109): followTarget=null; movementStopped=true.
+		followTarget = null;
+		movementStopped = true;
 	}
 
 	public override void Look(Vector3 point)
 	{
+		// Оригинал (batch109): faceTargetDirection = (point - pos).normalized; isFacingTarget = true.
+		FaceTarget(point);
 	}
 
 	public override void Stop()
 	{
+		// Оригинал (batch109): StartCoroutine(StopFollowingWhenIdle()).
+		StartCoroutine(StopFollowingWhenIdle());
 	}
 
 	public override bool ArrivedOrStopped()
 	{
-		return false;
+		// Оригинал (batch109): !onNavMesh/!enabled -> false; stopping>remaining -> true; равенство в пределах epsilon -> true; иначе agent.isStopped.
+		if (agent == null || !agent.isOnNavMesh || !agent.isActiveAndEnabled)
+		{
+			return false;
+		}
+		float remaining = agent.remainingDistance;
+		float stopping = agent.stoppingDistance;
+		if (stopping > remaining)
+		{
+			return true;
+		}
+		float tolerance = Mathf.Max(Mathf.Max(remaining, stopping) * 0.000001f, Mathf.Epsilon * 8f);
+		if (Mathf.Abs(stopping - remaining) < tolerance)
+		{
+			return true;
+		}
+		return agent.isStopped;
 	}
 
 	public override void SetAnimatorTrigger(string name)
 	{
+		// Оригинал (batch109): myAnim.animator.SetTrigger(name).
+		if (myAnim != null && myAnim.animator != null)
+		{
+			myAnim.animator.SetTrigger(name);
+		}
 	}
 
-	[IteratorStateMachine(typeof(_003CAIUpdate_003Ed__147))]
 	private IEnumerator AIUpdate()
 	{
-		return null;
+		// Оригинал (batch109): Initialize графа; WaitForSeconds(Random(0, updateTime)); далее каждый кадр таймер:
+		// timer<=0 или NeedsToResume -> graph.AIUpdate(updateTime), decay knownAgents, HandleCalculatedPath; yield return null.
+		if (graphInstance != null)
+		{
+			graphInstance.Initialize();
+		}
+		float timer = 0f;
+		yield return new WaitForSeconds(UnityEngine.Random.Range(0f, updateTime));
+		while (true)
+		{
+			timer -= Time.deltaTime;
+			if (timer <= 0f || (graphInstance != null && graphInstance.NeedsToResume()))
+			{
+				if (graphInstance != null)
+				{
+					graphInstance.AIUpdate(updateTime);
+				}
+				timer = updateTime;
+				agentsToDelete.Clear();
+				if (knownAgents != null && knownAgents.Count > 0)
+				{
+					agentsToDelete.AddRange(knownAgents.Keys);
+					foreach (var other in agentsToDelete)
+					{
+						if (other == null)
+						{
+							agentsToProcess.Add(other);
+							continue;
+						}
+						KnownAgentData data;
+						if (!knownAgents.TryGetValue(other, out data))
+						{
+							continue;
+						}
+						if (other.IsActive())
+						{
+							data.remainingTime -= updateTime;
+						}
+						if (data.indirectionLevel > 0)
+						{
+							data.indirectionLevel = (int)(data.indirectionLevel * (1f - Mathf.Min(updateTime * 0.5f, 1f)));
+						}
+						if (data.remainingTime >= 0f && other.gameObject.activeInHierarchy)
+						{
+							knownAgents[other] = data;
+						}
+						else
+						{
+							agentsToProcess.Add(other);
+						}
+					}
+					foreach (var dead in agentsToProcess)
+					{
+						if (dead != null)
+						{
+							knownAgents.Remove(dead);
+						}
+					}
+					agentsToProcess.Clear();
+				}
+				HandleCalculatedPath();
+			}
+			yield return null;
+		}
 	}
 
 	public override void ReadyMeleeAttack()
 	{
+		// Оригинал (batch109): CombatMode(InCombat) inline.
+		CombatMode(CombatModes.InCombat);
 	}
 
 	public override void MeleeAttack(GameObject target, MeleeAttackType attackType)
 	{
+		// Оригинал (batch109): CombatMode(InCombat) inline; holster-чек; FaceTarget; targetEnemyObj;
+		// switch: AttackOne/AttackTwo/AttackStrong/Taunt на комбат; AttackOneTwo — stamina + hasComboAttack + OnAttack/OnAttackTwo + SharedAttackStuff + звук.
+		CombatMode(CombatModes.InCombat);
+		if (meleeAttacks == MeleeAttacks.Melee_NeedsUnholster && myAnim != null && !myAnim.weaponIsOut)
+		{
+			myAnim.ActivateHolsterAnim();
+		}
+		if (target == null)
+		{
+			return;
+		}
+		FaceTarget(target.transform);
+		targetEnemyObj = target;
+		if (combat == null)
+		{
+			return;
+		}
+		switch (attackType)
+		{
+			case MeleeAttackType.AttackOne:
+				combat.AttackOne();
+				break;
+			case MeleeAttackType.AttackTwo:
+				combat.AttackTwo();
+				break;
+			case MeleeAttackType.StrongAttack:
+				combat.AttackStrong();
+				break;
+			case MeleeAttackType.Taunt:
+				combat.Taunt();
+				break;
+			case MeleeAttackType.AttackOneTwo:
+				if (combat.myStats == null || !combat.myStats.TryReduceStamina(combat.myStats.attackStaminaCost))
+				{
+					return;
+				}
+				combat.hasComboAttack = true;
+				if (combat.animScript != null)
+				{
+					combat.animScript.OnAttack();
+					combat.animScript.OnAttackTwo();
+				}
+				combat.SharedAttackStuff(false, false, true);
+				if (myAudio != null)
+				{
+					myAudio.EnemyAudioAttack();
+				}
+				break;
+		}
 	}
 
 	public override void RangedAttack(GameObject target)
 	{
+		// Оригинал (batch109): holster при melee==1&&weaponIsOut; FaceTarget; targetEnemyObj; dying/performing/stamina гарды;
+		// лог "Enemy is starting ranged attack"; rangedAttacks: Bow->ReadyBow, Spell->ReadySpellMissile.
+		if (meleeAttacks == MeleeAttacks.Melee_NeedsUnholster && myAnim != null && myAnim.weaponIsOut)
+		{
+			myAnim.ActivateHolsterAnim();
+		}
+		if (target == null)
+		{
+			return;
+		}
+		FaceTarget(target.transform);
+		targetEnemyObj = target;
+		if (combat == null || combat.myStats == null)
+		{
+			return;
+		}
+		if (combat.myStats.enemyIsDying || combat._isPerformingAction)
+		{
+			return;
+		}
+		if (!combat.myStats.CheckEnoughStamina(combat.myStats.attackStaminaCost))
+		{
+			return;
+		}
+		UnityEngine.Debug.Log("Enemy is starting ranged attack");
+		if (rangedAttacks == RangedAttacks.Ranged_Bow)
+		{
+			combat.ReadyBow();
+		}
+		else if (rangedAttacks == RangedAttacks.Ranged_Spell)
+		{
+			combat.ReadySpellMissile();
+		}
+	}
+
+	private void UseSpellCommon(GameObject target, bool isBuff)
+	{
+		// Оригинал (batch109): FaceTarget + targetFriendObj; TryReduceStamina(attackStaminaCost) иначе выход;
+		// hyperArmor=60; если не умирает: trigger spellStart, currentSpellType Buff/Heal, isAimingRanged, ToggleSpellEffect;
+		// isPerformingAction=true; StopAllCoroutines на комбате; ToggleAttackObjects(true); justTaunted=false; burn-урон; rangedState=Readying.
+		if (target == null)
+		{
+			return;
+		}
+		FaceTarget(target.transform);
+		targetFriendObj = target;
+		if (combat == null || combat.myStats == null)
+		{
+			return;
+		}
+		if (!combat.myStats.TryReduceStamina(combat.myStats.attackStaminaCost))
+		{
+			return;
+		}
+		var anim = combat.animScript;
+		if (anim == null)
+		{
+			return;
+		}
+		anim.hyperArmor = 60;
+		if (myStats == null || !myStats.enemyIsDying)
+		{
+			if (anim.animator != null)
+			{
+				anim.animator.SetTrigger("spellStart");
+			}
+			combat.currentSpellType = isBuff ? EnemyCombat.SpellType.Buff : EnemyCombat.SpellType.Heal;
+			combat.isAimingRanged = true;
+			anim.ToggleSpellEffect(anim.spellCastFX, isBuff ? 1 : 0);
+		}
+		combat.isPerformingAction = true;
+		AIDebugMessage("isPerformingAction = true");
+		combat.StopAllCoroutines();
+		anim.ToggleAttackObjects(true);
+		combat.justTaunted = false;
+		if (combat.myStats.isBurned > 0)
+		{
+			combat.myStats.EnemyTakesBuffDamage(combat.myStats.burnPerSec);
+		}
+		combat.rangedState = EnemyCombat.RangedFireState.Readying;
 	}
 
 	public override void UseBuff(GameObject target)
 	{
+		// Оригинал (batch109): UseSpellCommon(buff).
+		UseSpellCommon(target, true);
 	}
 
 	public override void UseHeal(GameObject target)
 	{
+		// Оригинал (batch109): UseSpellCommon(heal).
+		UseSpellCommon(target, false);
 	}
 
 	public override bool IsIdle()
 	{
-		return false;
+		// Оригинал (batch109): !combat._isPerformingAction && myAnim.helplessnessCounter<=0.
+		if (combat != null && combat._isPerformingAction)
+		{
+			return false;
+		}
+		return myAnim != null && myAnim.helplessnessCounter <= 0;
 	}
 
 	public override bool IsActive()
 	{
-		return false;
+		// Оригинал (batch109): isActiveAndEnabled && !myStats.enemyIsDying.
+		return isActiveAndEnabled && myStats != null && !myStats.enemyIsDying;
 	}
 
 	public override float Radius()
 	{
-		return 0f;
+		// Оригинал (batch109): return agent.radius.
+		return agent != null ? agent.radius : 0f;
 	}
 
 	public override float GetHPFraction()
 	{
-		return 0f;
+		// Оригинал (batch109): currentHealth / maxHealth.
+		if (myStats == null || myStats.maxHealth == 0)
+		{
+			return 0f;
+		}
+		return (float)myStats.currentHealth / myStats.maxHealth;
 	}
 
 	public override float GetStaminaFraction()
 	{
-		return 0f;
+		// Оригинал (batch109): currentStamina / maxStamina.
+		if (myStats == null || myStats.maxStamina == 0)
+		{
+			return 0f;
+		}
+		return myStats.currentStamina / myStats.maxStamina;
 	}
 
 	public override void DrinkPotion()
 	{
+		// Оригинал (batch109): currentPotions>0; hyperArmor=40; trigger "drink" если не умирает; performing; StopAllCoroutines комбата; ToggleAttackObjects(true); justTaunted=false; burn-урон.
+		if (combat == null || combat.myStats == null || combat.myStats.currentPotions <= 0)
+		{
+			return;
+		}
+		var anim = combat.animScript;
+		if (anim == null)
+		{
+			return;
+		}
+		anim.hyperArmor = 40;
+		if ((myStats == null || !myStats.enemyIsDying) && anim.animator != null)
+		{
+			anim.animator.SetTrigger("drink");
+		}
+		combat.isPerformingAction = true;
+		AIDebugMessage("isPerformingAction = true");
+		combat.StopAllCoroutines();
+		anim.ToggleAttackObjects(true);
+		combat.justTaunted = false;
+		if (combat.myStats.isBurned > 0)
+		{
+			combat.myStats.EnemyTakesBuffDamage(combat.myStats.burnPerSec);
+		}
 	}
 
 	public override bool CanDrinkPotion()
 	{
-		return false;
+		// Оригинал (batch109): myStats.currentPotions > 0.
+		return myStats != null && myStats.currentPotions > 0;
 	}
 
 	public override void SetBlocking(bool blocking, GameObject target)
 	{
+		// Оригинал (batch109): при blocking — holster-чек, targetEnemyObj, FaceTarget; combat.isBlocking; animator.SetBool("blocking").
+		if (blocking)
+		{
+			if (meleeAttacks == MeleeAttacks.Melee_NeedsUnholster && myAnim != null && !myAnim.weaponIsOut)
+			{
+				myAnim.ActivateHolsterAnim();
+			}
+			targetEnemyObj = target;
+			if (target != null)
+			{
+				FaceTarget(target.transform);
+			}
+		}
+		if (combat != null)
+		{
+			combat.isBlocking = blocking;
+		}
+		if (myAnim != null && myAnim.animator != null)
+		{
+			myAnim.animator.SetBool("blocking", blocking);
+		}
 	}
 
 	public override bool IsBlocking()
 	{
-		return false;
+		// Оригинал (batch109): return combat.isBlocking.
+		return combat != null && combat.isBlocking;
 	}
 
 	public override void SetWalking(bool value)
 	{
+		// Оригинал (batch109): walking = value.
+		walking = value;
 	}
 
 	public override bool IsBuffed()
 	{
-		return false;
+		// Оригинал (batch109): myStats.isBuffed > 0.
+		return myStats != null && myStats.isBuffed > 0;
 	}
 
 	public override void Wakeup()
 	{
+		// Оригинал (batch109): animScript (доcтаётся GetComponent если null); animator.SetTrigger("wakeup"); isPerformingAction=true.
+		if (combat == null)
+		{
+			return;
+		}
+		var anim = combat.animScript;
+		if (anim == null)
+		{
+			anim = combat.GetComponent<EnemyAnimator>();
+			combat.animScript = anim;
+		}
+		if (anim != null && anim.animator != null)
+		{
+			anim.animator.SetTrigger("wakeup");
+		}
+		combat.isPerformingAction = true;
 	}
 
 	public override bool IsCharmed()
 	{
-		return false;
+		// Оригинал (batch109): myStats.isCharmed > 0.
+		return myStats != null && myStats.isCharmed > 0;
 	}
 }
