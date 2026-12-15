@@ -236,6 +236,10 @@ public class NPCBase : MonoBehaviour
 	public bool StartTalking()
 	{
 		isSpeaking = true;
+		if (QuestObjectRef != null)
+		{
+			QuestObjectRef.CallTalked();
+		}
 		UnityEngine.Debug.Log($"[NPCBase] StartTalking '{NPCTag}' dialogue='{dialogueTitle}' quest={questStage}");
 		var pm = PlayerMove.instance;
 		if (pm != null)

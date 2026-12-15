@@ -119,6 +119,11 @@ public class TriggerOnPlayerEnter : MonoBehaviour
 	private void Activate()
 	{
 		Debug.Log($"[TriggerEnter] Activate '{name}' fact='{factToSet}'");
+		var qo = GetComponent<QuestObject>();
+		if (qo != null)
+		{
+			qo.CallApproached();
+		}
 		if (objectsToTurnOn != null)
 		{
 			foreach (var go in objectsToTurnOn)

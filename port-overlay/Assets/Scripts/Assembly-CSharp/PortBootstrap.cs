@@ -870,6 +870,14 @@ public class PortBootstrap : MonoBehaviour
 			if (stats != null)
 			{
 				stats.EnemyTakesDamage(25, 0f, true, true, null);
+				if (stats.currentHealth <= 0)
+				{
+					var qo = hit.collider.GetComponentInParent<QuestObject>();
+					if (qo != null)
+					{
+						qo.CallKilled();
+					}
+				}
 			}
 			else
 			{
@@ -894,6 +902,11 @@ public class PortBootstrap : MonoBehaviour
 		if (Physics.Raycast(PlayerCam.transform.position, PlayerCam.transform.forward, out var hit, 3.5f))
 		{
 			Debug.Log($"[PortBoot] INTERACT hit '{hit.collider.gameObject.name}' path={GetPath(hit.collider.transform)} dist={hit.distance:F1}");
+			var qoHit = hit.collider.GetComponentInParent<QuestObject>();
+			if (qoHit != null)
+			{
+				qoHit.CallUsed();
+			}
 			// Пробуем вызвать методы использования, если компонент их имеет (тела пока dummy — сработает, когда портируем).
 			foreach (var comp in hit.collider.GetComponentsInParent<MonoBehaviour>(true))
 			{
