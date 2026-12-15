@@ -497,6 +497,18 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private void Update()
 	{
+    	// Оригинал (ISIL): курсор по isControllerOn/cursorEnabled; мобильный опрос ввода — порт ниже.
+    	var panels = DelusionCharPanels.Instance;
+    	if (panels != null && panels.isControllerOn)
+    {
+    		Cursor.lockState = CursorLockMode.Locked;
+    		Cursor.visible = false;
+    	}
+    	else
+    {
+    		Cursor.lockState = cursorEnabled ? CursorLockMode.Confined : CursorLockMode.Locked;
+    		Cursor.visible = cursorEnabled;
+    	}
 		// Порт (batch48): Pause/Inventory с SimpleInput (тач-кнопки появятся с CharPanels;
 		// сейчас работает клавиатура эмулятора/редактора и авторские HUD-кнопки сцены).
 		if (SimpleInput.GetButtonDown("Pause"))
@@ -548,27 +560,23 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void FlashRedScreen()
 	{
-		// Batch44: вспышка урона через HUDFlashScript (если назначена в сцене).
-		if (flashScript != null)
-		{
-			flashScript.EnableRedFlash();
-		}
+		if (flashScript == null) return;
+		flashScript.gameObject.SetActive(true);
+		flashScript.EnableRedFlash();
 	}
 
 	public void FlashWhiteScreen()
 	{
-		if (flashScript != null)
-		{
-			flashScript.EnableWhiteFlash();
-		}
+		if (flashScript == null) return;
+		flashScript.gameObject.SetActive(true);
+		flashScript.EnableWhiteFlash();
 	}
 
 	public void DisplayEnemyHealth(EnemyStats enemyStats)
 	{
-		if (enemyHealthBar != null)
-		{
-			enemyHealthBar.DisplayEnemyHealthBar(enemyStats);
-		}
+		if (enemyHealthBar == null) return;
+		enemyHealthBar.gameObject.SetActive(true);
+		enemyHealthBar.DisplayEnemyHealthBar(enemyStats);
 	}
 
 	public void DisplayEnemyHealth_BuffDamage(EnemyStats enemyStats)
