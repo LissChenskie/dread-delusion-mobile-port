@@ -362,36 +362,91 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public bool CheckItemNull(ItemInstance itemInst)
 	{
-		return itemInst == null || itemInst.item == null || itemInst.amount <= 0;
+		if (itemInst == null || itemInst.item == null) return true;
+		if (itemInst.item.itemID != null && itemInst.item.itemID.Contains("Null_Item")) return true;
+		return string.IsNullOrEmpty(itemInst.item.itemID);
 	}
 
 	public void ValidateItemFact(ItemInstance itemInstance)
 	{
-		ChangeItemFact(itemInstance, true, itemInstance != null && itemInstance.item != null && itemInstance.item.isStackable);
+		var save = DelusionSave.Instance;
+		if (save == null || save.Facts == null || itemInstance == null || itemInstance.item == null) return;
+		save.Facts.SetFact(itemInstance.itemInstanceID, 0);
+		ChangeItemFact(itemInstance, true, itemInstance.item.isStackable);
 	}
 
 	private void ChangeItemFact(ItemInstance itemInstance, bool isAdding, bool isStackable)
 	{
-		// Порт: int/bool факт по itemID = текущее количество в инвентаре (кондиции диалогов/квестов).
 		var save = DelusionSave.Instance;
-		if (save == null || itemInstance == null || itemInstance.item == null)
-		{
-			return;
+		if (save == null || save.Facts == null || itemInstance == null) return;
+		string id = itemInstance.itemInstanceID;
+		int amountToSet;
+		if (isStackable)
+	{
+			UnityEngine.Debug.Log("[INVENTORY] setting item fact ~ ID: " + id + " amount: " + itemInstance.amount + " and isStackable");
+			amountToSet = itemInstance.amount;
 		}
-		string key = !string.IsNullOrEmpty(itemInstance.itemInstanceID) ? itemInstance.itemInstanceID : itemInstance.item.itemID;
-		if (string.IsNullOrEmpty(key))
-		{
-			return;
+		else if (!isAdding)
+	{
+			int factAmt;
+			bool has = save.Facts.GetFact(id, out factAmt);
+			if (!has)
+	{
+				UnityEngine.Debug.Log("[INVENTORY] setting item fact ~ ID: " + id + " amount: 0 (hard-coded) and NOT Stackable / removing / doesn't have fact");
+				amountToSet = 0;
+			}
+			else
+	{
+				int v = factAmt - 1;
+				if (v < 0) v = 0;
+				else if (v > 999999) v = 999999;
+				UnityEngine.Debug.Log("[INVENTORY] setting item fact ~ ID: " + id + " amount: " + v + " and NOT Stackable / removing / already has fact");
+				amountToSet = v;
+			}
 		}
-		var owned = GetItemFromInv(key, itemInstance.rarity, itemInstance.item.hasRarity);
-		int amt = owned != null ? owned.amount : 0;
-		save.Facts.SetFact(key, amt);
-		save.Facts.SetFact(key, amt > 0);
+		else
+	{
+			int factAmt;
+			bool has = save.Facts.GetFact(id, out factAmt);
+			if (!has)
+	{
+				UnityEngine.Debug.Log("[INVENTORY] setting item fact ~ ID: " + id + " amount: 1 (hard-coded) and NOT Stackable / adding / doesn't have fact");
+				amountToSet = 1;
+			}
+			else
+	{
+				factAmt++;
+				UnityEngine.Debug.Log("[INVENTORY] setting item fact ~ ID: " + id + " amount: " + factAmt + " and NOT Stackable / adding / already has fact");
+				amountToSet = factAmt;
+			}
+		}
+		save.Facts.SetFact(id, amountToSet);
+		int factAmt2;
+		save.Facts.GetFact(id, out factAmt2);
+		var note = DelusionNote.Instance;
+		if (note != null) note.DebugAndConsole("[ITEM] " + id + " [INV AMT]: " + itemInstance.amount + " [FACT AMT]: " + factAmt2);
 	}
 
 	public bool StoreItemFromShop(ItemInstance itemInstance, ItemPopupMode itemPopupMode, int itemAmountOverride)
 	{
-		return StoreItem(itemInstance, itemPopupMode, itemAmountOverride, false);
+		if (itemInstance == null || itemInstance.item == null) return false;
+		UnityEngine.Debug.Log("[INVENTORY] Storing item from shop. ID: " + itemInstance.item.itemID + " amount: " + itemInstance.amount);
+		if (itemInstance.item.itemID.Contains("lockpick"))
+	{
+			var lcd = LockpickCounterDisplay.instance;
+			if (lcd != null) lcd.RevealPickDisplay(2.5f);
+			var ds = DelusionStats.Instance;
+			if (ds != null)
+	{
+				if (ds.CheckIfPicksAreFull(true)) return false;
+				ds.IncreaseLockpics(itemAmountOverride > 0 ? itemAmountOverride : 1, true);
+			}
+			return true;
+		}
+		var clone = itemInstance.CloneItem();
+		if (clone == null) return false;
+		clone.amount = itemAmountOverride;
+		return StoreItem(clone, itemPopupMode, itemAmountOverride, false);
 	}
 
 	public bool StoreItem(ItemInstance itemInstance, ItemPopupMode itemPopupMode, int itemAmountOverride, bool saveAfter = true)
@@ -467,15 +522,9 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public bool CheckItemMatchesIDAndRarity(ItemInstance itemFromList, ItemInstance newItemToStore)
 	{
-		if (itemFromList == null || newItemToStore == null || itemFromList.item == null || newItemToStore.item == null)
-		{
-			return false;
-		}
-		if (itemFromList.itemInstanceID != newItemToStore.itemInstanceID)
-		{
-			return false;
-		}
-		return !newItemToStore.item.hasRarity || itemFromList.rarity == newItemToStore.rarity;
+		if (itemFromList == null || newItemToStore == null || itemFromList.item == null || newItemToStore.item == null) return false;
+		if (!itemFromList.item.itemID.Contains(newItemToStore.item.itemID)) return false;
+		return !itemFromList.item.hasRarity || itemFromList.rarity == newItemToStore.rarity;
 	}
 
 	public bool CheckItemInInventory(string itemID, ItemRarity rarity, bool rarityMatters)
@@ -506,23 +555,11 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 	public void RefreshAllItemsFromDatabase()
 	{
 		var list = InvList();
-		var db = DelusionItemDatabase.Instance;
-		if (list == null || db == null)
-		{
-			return;
-		}
+		if (list == null) return;
 		foreach (var it in list)
-		{
-			if (it == null || it.item == null)
-			{
-				continue;
-			}
-			var fresh = db.GetItem(it.item.itemID);
-			if (fresh != null)
-			{
-				it.item = fresh.CloneItemIdentical(fresh);
-				it.CalculateItemInstance();
-			}
+	{
+			if (it == null) continue;
+			it.CalculateItemInstance();
 		}
 	}
 
@@ -623,42 +660,49 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void StoreItemInShop(ItemInstance itemInstance, int amountToAdd)
 	{
-		if (actualShopList == null)
-		{
-			actualShopList = new List<ItemInstance>();
+		if (itemInstance == null) return;
+		itemInstance.CalculateItemInstance();
+		if (actualShopList == null) actualShopList = new List<ItemInstance>();
+		if (itemInstance.item != null && itemInstance.item.isStackable)
+	{
+			for (int i = 0; i < actualShopList.Count; i++)
+	{
+				var existing = actualShopList[i];
+				if (existing == null || existing.item == null) continue;
+				if (!existing.item.itemID.Contains(itemInstance.item.itemID)) continue;
+				if (existing.item.hasRarity && existing.rarity != itemInstance.rarity) continue;
+				existing.amount += amountToAdd;
+				return;
+			}
 		}
-		if (itemInstance == null)
-		{
-			return;
-		}
-		if (amountToAdd > 0)
-		{
-			itemInstance.amount = amountToAdd;
-		}
-		actualShopList.Add(itemInstance);
+		var clone = itemInstance.CloneItem();
+		if (clone == null) return;
+		clone.soldToShop = true;
+		clone.amount = amountToAdd;
+		actualShopList.Add(clone);
 	}
 
 	public bool RemoveItemFromShop(ItemInstance itemInstance, int amountToRemove)
 	{
-		if (actualShopList == null || itemInstance == null)
-		{
-			return false;
+		if (actualShopList == null || itemInstance == null || itemInstance.item == null) return false;
+		bool removed = false;
+		for (int i = actualShopList.Count - 1; i >= 0; i--)
+	{
+			if (actualShopList[i] != itemInstance) continue;
+			removed = true;
+			if (!itemInstance.item.isStackable) actualShopList.Remove(itemInstance);
+			else DepleteShopStackable(itemInstance, amountToRemove);
 		}
-		if (!actualShopList.Contains(itemInstance))
-		{
-			return false;
-		}
-		bool depleted = itemInstance.ReduceAmount_TrueIfDepleted(amountToRemove > 0 ? amountToRemove : 1, false);
-		if (depleted)
-		{
-			actualShopList.Remove(itemInstance);
-		}
-		return depleted;
+		return removed;
 	}
 
 	public void DepleteShopStackable(ItemInstance stackable, int amount)
 	{
-		RemoveItemFromShop(stackable, amount);
+		if (stackable == null || stackable.item == null || !stackable.item.isStackable) return;
+		if (!stackable.ReduceAmount_TrueIfDepleted(amount)) return;
+		if (actualShopList == null) return;
+		actualShopList.Remove(stackable);
+		actualShopList.TrimExcess();
 	}
 
 	// Порт (batch55): публичный доступ к живому списку для оружейной системы.
