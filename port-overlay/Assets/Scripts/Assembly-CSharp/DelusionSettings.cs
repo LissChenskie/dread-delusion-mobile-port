@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using UnityEngine;
@@ -391,17 +392,21 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void CheckFullscreen()
 	{
-		// Android: fullscreen всегда (immersive), переключать нечего.
-		if (settings != null)
-		{
-			settings.isFullscreen = true;
-		}
+	settings.isFullscreen = Screen.fullScreen;
+	fullScreenToggle.isOn = Screen.fullScreen;
 	}
 
 	public void FillResolutionPanel()
 	{
-		// Android: фиксированное разрешение устройства — панель разрешений пуста.
-		UnityEngine.Debug.Log("[DelusionSettings] FillResolutionPanel (port): skipped on Android");
+	if (resolutions == null) return;
+	for (int i = 0; i < resolutions.Length; i++)
+	{
+		var instance = Instantiate<GameObject>(resolutionButtonPrefab, transform.position, transform.rotation);
+		instance.transform.SetParent(resButtonParent.transform, false);
+		var btn = instance.GetComponent<ButtonResolution>();
+		btn.resolution = resolutions[i];
+		btn.GenerateText();
+	}
 	}
 
 	private bool CheckResolutionIsValid()
@@ -411,11 +416,27 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void ResolutionStartup()
 	{
-		// Нет смены разрешения на Android.
+	var current = Screen.currentResolution;
+	if (current.width < 10 || current.height < 10)
+	{
+		var main = Display.main;
+		Screen.SetResolution(main.systemWidth, main.systemHeight, Screen.fullScreen);
+	}
+	resolutions = Screen.resolutions.Select(r => new Resolution { width = r.width, height = r.height }).Distinct().ToArray();
+	foreach (var res in resolutions)
+	{
+		if (res.width == Screen.width && res.height == Screen.height)
+		{
+			UnityEngine.Debug.Log("Resolution Match Found" + res.ToString());
+			settings.currentResWidth = res.width;
+			settings.currentResHeight = res.height;
+		}
+	}
 	}
 
 	private void ResolutionStartupConsole()
 	{
+	Screen.SetResolution(1920, 1080, true);
 	}
 
 	private Resolution FindResolution(int width, int height)
@@ -432,44 +453,66 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetResolution(Resolution newRes)
 	{
-		newResolution = newRes;
-		UnityEngine.Debug.Log("[DelusionSettings] SetResolution (port): skipped on Android");
+	StopAllCoroutines();
+	oldResolution = Screen.currentResolution;
+	newResolution = newRes;
+	UnityEngine.Debug.Log("setting new resolution: " + newResolution.ToString());
+	Screen.SetResolution(newResolution.width, newResolution.height, Screen.fullScreen);
+	DelusionMenu.Instance.ActivateConfirm_ChangeResolution();
+	StartCoroutine(WaitForFiveSeconds());
 	}
 
 	private void SetResolutionInstant(Resolution newRes)
 	{
+	newResolution = newRes;
+	UnityEngine.Debug.Log("setting new resolution: " + newResolution.ToString());
+	Screen.SetResolution(newResolution.width, newResolution.height, Screen.fullScreen);
 	}
 
 	[IteratorStateMachine(typeof(_003CWaitForFiveSeconds_003Ed__69))]
 	private IEnumerator WaitForFiveSeconds()
 	{
-		return null;
+	yield return new WaitForSecondsRealtime(5f);
+	TimerFinished();
 	}
 
 	private void TimerFinished()
 	{
-		UnityEngine.Debug.Log("[DelusionSettings] TimerFinished (port): resolution revert timer pending");
+	var menu = DelusionMenu.Instance;
+	if (menu != null && menu.confirmScreenActive) menu.DeactivateConfirmScreen();
+	Screen.SetResolution(oldResolution.width, oldResolution.height, Screen.fullScreen);
+	StopAllCoroutines();
 	}
 
 	public void RevertResolution()
 	{
-		UnityEngine.Debug.Log("[DelusionSettings] RevertResolution (port): skipped on Android");
+	Screen.SetResolution(oldResolution.width, oldResolution.height, Screen.fullScreen);
+	StopAllCoroutines();
 	}
 
 	public void KeepResolution()
 	{
-		UnityEngine.Debug.Log("[DelusionSettings] KeepResolution (port): skipped on Android");
+	settings.currentResWidth = newResolution.width;
+	settings.currentResHeight = newResolution.height;
+	StopAllCoroutines();
 	}
 
 	public void ToggleFullscreen()
 	{
-		CheckFullscreen();
-		SaveSettings();
+	settings.isFullscreen = !settings.isFullscreen;
+	PlayerPrefs.SetString("DelusionSettings", JsonUtility.ToJson(settings));
+	PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyFullscreen()
 	{
-		CheckFullscreen();
+	Screen.fullScreen = settings.isFullscreen;
+	if (fullScreenToggle != null)
+	{
+		UnityEngine.Debug.Log("fullScreenToggle.isOn:" + fullScreenToggle.isOn.ToString());
+		fullScreenToggle.SetIsOnWithoutNotify(settings.isFullscreen);
+	}
 	}
 
 	public void ToggleVSynch()
