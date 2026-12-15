@@ -176,32 +176,37 @@ public class DelusionDiceRoll : MonoSingleton<DelusionDiceRoll>
 
 	private void RollComplete()
 	{
-		bool success = currentResult != null && currentResult.isSuccess;
-				bool nearMiss = currentResult != null && currentResult.isNearMiss;
-				if (diceSprite_Result != null)
-				{
-					diceSprite_Result.color = success ? diceGreen : diceRed;
-				}
-				if (diceSprite_Required != null)
-				{
-					diceSprite_Required.color = success ? diceGreen : diceRed;
-				}
-				if (!success)
-				{
-					RollFailed(nearMiss);
-				}
-				UnityEngine.Debug.Log($"[DelusionDiceRoll] result required={(currentResult != null ? currentResult.requiredNumber.ToString() : "?")} rolled={(currentResult != null ? currentResult.resultNumber.ToString() : "?")} success={success} nearMiss={nearMiss}");
-				if (OnDiceRollComplete != null)
-				{
-					OnDiceRollComplete.Invoke(success);
-				}
-				Invoke(nameof(HideResult), endDelay > 0f ? endDelay : 1f);
+	if (result_object != null) result_object.SetActive(true);
+	bool success = currentResult != null && currentResult.isSuccess;
+	var audio = DelusionAudio.Instance;
+	if (diceSprite_Result != null)
+	{
+		diceSprite_Result.color = success ? diceGreen : diceRed;
+		if (audio != null) audio.PlayAudio(success ? audio.lockpickSucceed : audio.lockpickFail);
+	}
+	if (slidingDoor != null) slidingDoor.SetBool("open", true);
+	StartCoroutine(EndRollScreen());
 	}
 
 	[IteratorStateMachine(typeof(_003CEndRollScreen_003Ed__26))]
 	private IEnumerator EndRollScreen()
 	{
-		return null;
+	yield return new WaitForSeconds(endDelay);
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.DeactivateGUI();
+	diceRollActive = false;
+	if (OnDiceRollComplete != null) OnDiceRollComplete.Invoke(currentResult != null && currentResult.isSuccess);
+	if (currentResult == null || currentResult.isSuccess) yield break;
+	var buffs = DelusionBuffs.Instance;
+	var note = DelusionNote.Instance;
+	if (currentResult.isNearMiss && buffs != null && buffs.CheckItemBuffs("superPick"))
+	{
+		if (note != null) note.StartSimpleNote("IconLuck", "NOTE_PICK_NEAR_MISS", true);
+		yield break;
+	}
+	if (note != null) note.StartSimpleNote("IconLargeLock", "NOTE_PICK_FAIL", true);
+	var ds = DelusionStats.Instance;
+	if (ds != null) ds.ChangePicks(-1);
 	}
 
 	private void RollFailed(bool isNearMiss)
