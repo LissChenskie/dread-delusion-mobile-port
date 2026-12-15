@@ -35,89 +35,109 @@ public class SimpleTaskTrigger : UsableBase
 
 	private void OnEnable()
 	{
+	var actions = DelusionPlayerActions.Instance;
+	if (actions != null) actions.OnQuestTransition += CheckTaskUpdate;
 	}
 
 	private void OnDisable()
 	{
+	if (!Application.isPlaying) return;
+	var actions = DelusionPlayerActions.Instance;
+	if (actions != null) actions.OnQuestTransition -= CheckTaskUpdate;
 	}
 
 	public override void PlayerUse()
 	{
-		ActivateTask();
+	base.PlayerUse();
+	ActivateTask();
 	}
 
 	public override void ActivateObject()
 	{
-		ActivateTask();
+	base.ActivateObject();
 	}
 
 	private void CheckTaskUpdate()
 	{
+	var tasks = DelusionTasks.Instance;
+	if (tasks == null) return;
+	var task = tasks.GetPlayerTask(taskID);
+	if (requiresExactStage)
+	{
+		if (task != null && task.activeStage != null && task.activeStage.stageID != taskStage) return;
+	}
+	else if (requiresStage)
+	{
+		if (task != null && task.activeStage != null && task.activeStage.stageID < taskStage) return;
+	}
+	CheckTransitionForUpdate();
 	}
 
 	private void CheckTransitionForUpdate()
 	{
+	if (!hasTransition)
+	{
+		var tasks = DelusionTasks.Instance;
+		if (tasks != null) tasks.TriggerTaskUpdate_NoQuest();
+		if (willDisableSelf) gameObject.SetActive(false);
+		return;
+	}
+	ActivateTransitionUpdate();
 	}
 
 	public void ActivateTask()
 	{
-		var save = DelusionSave.Instance;
-		if (save == null || string.IsNullOrEmpty(taskID))
-		{
-			Debug.Log($"[SimpleTask] ActivateTask '{taskID}' (no save instance)");
-			return;
-		}
-		if (requiresStage)
-		{
-			int current;
-			bool exists = save.Facts.GetFact(taskID, out current);
-			if (requiresExactStage && (!exists || current != taskStage))
-			{
-				Debug.Log($"[SimpleTask] '{taskID}' requires exact stage {taskStage}, current {(exists ? current.ToString() : "none")} — skipped");
-				return;
-			}
-			if (!requiresExactStage && exists && current >= taskStage)
-			{
-				Debug.Log($"[SimpleTask] '{taskID}' already at stage {current} >= {taskStage} — skipped");
-				return;
-			}
-		}
-		save.Facts.SetFact(taskID, taskStage);
-		save.TriggerFactEvent();
-		// Batch45: движок задач (стадия целиком: награды/предметы/факты таблицы).
+	if (triggersTaskUpdate)
+	{
+		CheckTaskUpdate();
+		return;
+	}
+	if (string.IsNullOrWhiteSpace(taskID)) return;
+	if (taskStage == 0) return;
+	if (!hasTransition)
+	{
 		var tasks = DelusionTasks.Instance;
-		if (tasks != null)
-		{
-			tasks.TaskStageTrigger(taskID, taskStage, hasPopup);
-		}
-		Debug.Log($"[SimpleTask] task '{taskID}' -> stage {taskStage} popup={hasPopup} transition={hasTransition}");
-		if (hasTransition)
-		{
-			ActivateTransition();
-		}
-		if (willDisableSelf)
-		{
-			DisableSelf();
-		}
+		if (tasks != null && tasks.TaskStageTrigger(taskID, taskStage, hasPopup)) DisableSelf();
+		return;
+	}
+	ActivateTransition();
 	}
 
 	private void ActivateTransition()
 	{
-		isWaitingForTransition = true;
-		Debug.Log($"[SimpleTask] '{taskID}' transition requested (cinematic port pending)");
+	var tasks = DelusionTasks.Instance;
+	if (tasks == null) return;
+	var task = tasks.GetPlayerTask(taskID);
+	if (task == null || task.activeStage == null) return;
+	if (task.activeStage.stageID >= taskStage) return;
+	isWaitingForTransition = true;
+	var actions = DelusionPlayerActions.Instance;
+	if (actions != null) actions.StartQuestTransition();
 	}
 
 	private void ActivateTransitionUpdate()
 	{
+	isWaitingForTransition = true;
+	var actions = DelusionPlayerActions.Instance;
+	if (actions != null) actions.StartQuestTransition();
 	}
 
 	private void TransitionComplete()
 	{
-		isWaitingForTransition = false;
+	if (!isWaitingForTransition) return;
+	var tasks = DelusionTasks.Instance;
+	if (triggersTaskUpdate)
+	{
+		if (tasks != null) tasks.TriggerTaskUpdate_NoQuest();
+		if (willDisableSelf) gameObject.SetActive(false);
+		return;
+	}
+	isWaitingForTransition = false;
+	if (tasks != null && tasks.TaskStageTrigger(taskID, taskStage, hasPopup)) DisableSelf();
 	}
 
 	private void DisableSelf()
 	{
-		gameObject.SetActive(false);
+	if (willDisableSelf) gameObject.SetActive(false);
 	}
 }
