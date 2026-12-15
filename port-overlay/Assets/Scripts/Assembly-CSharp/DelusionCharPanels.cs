@@ -583,7 +583,8 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 	[IteratorStateMachine(typeof(_003CDelayedItemOpen_003Ed__87))]
 	private IEnumerator DelayedItemOpen()
 	{
-		return null;
+	yield return null;
+	if (itemPanel != null) itemPanel.SetActive(false);
 	}
 
 	public void ActivateCharacterButton()
@@ -683,7 +684,9 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 	[IteratorStateMachine(typeof(_003CDelayedRefreshMap_003Ed__99))]
 	private IEnumerator DelayedRefreshMap()
 	{
-		return null;
+	yield return null;
+	var books = DelusionBooks.Instance;
+	if (books != null) books.RefreshMap();
 	}
 
 	private void SetSelectedMainTab(ActiveCharacterPanel tab)
