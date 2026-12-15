@@ -342,21 +342,76 @@ public class EnemyCombat : MonoBehaviour
 
 	internal void ReadyBow()
 	{
-		isPerformingAction = true;
-		isAimingRanged = true;
-		rangedState = RangedFireState.Readying;
-		if (animScript != null)
+		// Оригинал (batch115): если не умирает — trigger "rangedStart", combat.isAimingRanged=true; rangedState=Readying;
+		// performing-блок (AIDebug, StopAllCoroutines, ToggleAttackObjects, justTaunted=false, burn); bowStart-клип.
+		if (animScript == null)
 		{
-			animScript.AttackWeaponOutCheck();
-			animScript.OnReadyBow();
+			return;
 		}
-		ReleaseBow();
+		if (myStats == null || !myStats.enemyIsDying)
+		{
+			if (animScript.animator != null)
+			{
+				animScript.animator.SetTrigger("rangedStart");
+			}
+			isAimingRanged = true;
+		}
+		rangedState = RangedFireState.Readying;
+		isPerformingAction = true;
+		if (controller != null)
+		{
+			controller.AIDebugMessage("isPerformingAction = true");
+		}
+		StopAllCoroutines();
+		animScript.ToggleAttackObjects(true);
+		justTaunted = false;
+		if (myStats != null && myStats.isBurned > 0)
+		{
+			myStats.EnemyTakesBuffDamage(myStats.burnPerSec);
+		}
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio != null)
+		{
+			PlayRandomClip(audio.audioBowStart);
+		}
 	}
 
 	internal void ReadySpellMissile()
 	{
-		currentSpellType = SpellType.Missile;
-		TriggerSpellCast();
+		// Оригинал (batch115): если не умирает — trigger "spellStart", currentSpellType=Missile, isAimingRanged=true, ToggleSpellEffect(spellCastFX, 2);
+		// performing-блок; spellStart-клип; rangedState=Readying в конце.
+		if (animScript == null)
+		{
+			return;
+		}
+		if (myStats == null || !myStats.enemyIsDying)
+		{
+			if (animScript.animator != null)
+			{
+				animScript.animator.SetTrigger("spellStart");
+			}
+			currentSpellType = SpellType.Missile;
+			isAimingRanged = true;
+			animScript.ToggleSpellEffect(animScript.spellCastFX, 2);
+		}
+		isPerformingAction = true;
+		if (controller != null)
+		{
+			controller.AIDebugMessage("isPerformingAction = true");
+		}
+		StopAllCoroutines();
+		animScript.ToggleAttackObjects(true);
+		justTaunted = false;
+		if (myStats != null && myStats.isBurned > 0)
+		{
+			myStats.EnemyTakesBuffDamage(myStats.burnPerSec);
+		}
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio != null)
+		{
+			PlayRandomClip(audio.audioSpellStart);
+		}
+		rangedState = RangedFireState.Readying;
 	}
 
 	private void CancelRanged()
@@ -571,24 +626,31 @@ public class EnemyCombat : MonoBehaviour
 
 	internal void SharedAttackStuff(bool isTaunt, bool forceStand, bool isMelee)
 	{
+		// Оригинал (batch115): isPerformingAction=true; AIDebugMessage; StopAllCoroutines; ToggleAttackObjects(true);
+		// melee: weaponOut bool аниматора если meleeAttacks==Melee_NeedsUnholster и weaponIsOut; justTaunted=isTaunt; burn-урон.
+		isPerformingAction = true;
+		if (controller != null)
+		{
+			controller.AIDebugMessage("isPerformingAction = true");
+		}
+		StopAllCoroutines();
 		if (animScript != null)
 		{
-			animScript.AttackWeaponOutCheck();
 			animScript.ToggleAttackObjects(true);
 		}
-		if (stopsToAttack)
+		if (isMelee && controller != null && controller.meleeAttacks == EnemyController.MeleeAttacks.Melee_NeedsUnholster && controller.myAnim != null && controller.myAnim.weaponIsOut)
 		{
-			var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
-			if (agent != null && agent.enabled && agent.isOnNavMesh)
+			var anim = controller.myAnim.animator;
+			if (anim != null && !anim.GetBool("weaponOut"))
 			{
-				agent.ResetPath();
+				anim.SetBool("weaponOut", true);
 			}
 		}
-		if (myStats != null)
+		justTaunted = isTaunt;
+		if (myStats != null && myStats.isBurned > 0)
 		{
-			myStats.TryReduceStamina(myStats.attackStaminaCost);
+			myStats.EnemyTakesBuffDamage(myStats.burnPerSec);
 		}
-		UnityEngine.Debug.Log($"[EnemyCombat] '{name}' attack taunt={isTaunt} melee={isMelee}");
 	}
 
 	public void DrinkHealthPotion()
@@ -620,24 +682,52 @@ public class EnemyCombat : MonoBehaviour
 		UnityEngine.Debug.Log($"[EnemyCombat] '{name}' drank potion +{heal} (left {myStats.currentPotions})");
 	}
 
+	private void PlayRandomClip(AudioClip[] clips)
+	{
+		// Порт (batch115): PlayOneShot случайного клипа через EnemyAudio (оригинал выбирает Random.Range по массиву).
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio == null || audio.enemyAudio == null || clips == null || clips.Length == 0)
+		{
+			return;
+		}
+		audio.enemyAudio.PlayOneShot(clips[UnityEngine.Random.Range(0, clips.Length)]);
+	}
+
 	public void AttackOne()
 	{
+		// Оригинал (batch115): TryReduceStamina(attackStaminaCost) иначе выход; hasComboAttack=false; OnAttack; SharedAttackStuff(false,false,true); EnemyAudioAttack.
+		if (myStats == null || !myStats.TryReduceStamina(myStats.attackStaminaCost))
+		{
+			return;
+		}
+		hasComboAttack = false;
 		if (animScript != null)
 		{
 			animScript.OnAttack();
 		}
-		TriggerWeaponDamage();
-		AttackOneEnded();
+		SharedAttackStuff(false, false, true);
+		if (controller != null && controller.myAudio != null)
+		{
+			controller.myAudio.EnemyAudioAttack();
+		}
 	}
 
 	public void AttackTwo()
 	{
+		// Оригинал (batch115): TryReduceStamina иначе выход; OnAttackTwo; SharedAttackStuff(false,false,true); EnemyAudioAttack.
+		if (myStats == null || !myStats.TryReduceStamina(myStats.attackStaminaCost))
+		{
+			return;
+		}
 		if (animScript != null)
 		{
 			animScript.OnAttackTwo();
 		}
-		TriggerWeaponDamageAltAttack();
-		AttackTwoEnded();
+		SharedAttackStuff(false, false, true);
+		if (controller != null && controller.myAudio != null)
+		{
+			controller.myAudio.EnemyAudioAttack();
+		}
 	}
 
 	public void AttackOneTwo()
@@ -648,12 +738,32 @@ public class EnemyCombat : MonoBehaviour
 
 	public void AttackStrong()
 	{
-		if (animScript != null)
+		// Оригинал (batch115): hasStrongAttack гард; TryReduceStamina(cost*1.5); SharedAttackStuff(false,false,true);
+		// strong-клип по meleeWeaponMaterial (Metal/Flesh) PlayOneShot; trigger "attackStrong" если не умирает.
+		if (!hasStrongAttack)
 		{
-			animScript.OnAttackStrong();
+			return;
 		}
-		TriggerWeaponDamage();
-		AttackStrongEnded();
+		if (myStats == null || !myStats.TryReduceStamina(myStats.attackStaminaCost * 1.5f))
+		{
+			return;
+		}
+		SharedAttackStuff(false, false, true);
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio != null)
+		{
+			bool flesh = audio.meleeWeaponMaterial != EnemyAudio.AudioAttackType.Metal;
+			var clips = flesh ? audio.audioStrongAttack_Flesh : audio.audioStrongAttack_Blade;
+			if (clips == null || clips.Length == 0)
+			{
+				clips = flesh ? audio.audioStrongAttack_Blade : audio.audioStrongAttack_Flesh;
+			}
+			PlayRandomClip(clips);
+		}
+		if ((myStats == null || !myStats.enemyIsDying) && animScript != null && animScript.animator != null)
+		{
+			animScript.animator.SetTrigger("attackStrong");
+		}
 	}
 
 	public void Wakeup()
@@ -672,18 +782,22 @@ public class EnemyCombat : MonoBehaviour
 
 	public void Taunt()
 	{
-		if (isPerformingAction)
-		{
-			return;
-		}
-		isPerformingAction = true;
-		justTaunted = true;
+		// Оригинал (batch115): лог "Enemy is taunting"; SharedAttackStuff(true,false,false) inline; taunt-клип PlayOneShot; trigger "taunt" если не умирает; IncreaseStamina(50).
+		UnityEngine.Debug.Log("Enemy is taunting");
 		SharedAttackStuff(true, false, false);
-		if (animScript != null)
+		var audio = controller != null ? controller.myAudio : null;
+		if (audio != null)
 		{
-			animScript.OnAttackTaunt();
+			PlayRandomClip(audio.audioTaunt);
 		}
-		TauntEnded();
+		if ((myStats == null || !myStats.enemyIsDying) && animScript != null && animScript.animator != null)
+		{
+			animScript.animator.SetTrigger("taunt");
+		}
+		if (myStats != null)
+		{
+			myStats.IncreaseStamina(50f);
+		}
 	}
 
 	public void AttackOneStarted()

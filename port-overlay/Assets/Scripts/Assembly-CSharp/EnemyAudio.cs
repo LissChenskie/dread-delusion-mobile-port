@@ -16,7 +16,7 @@ public class EnemyAudio : MonoBehaviour
 	}
 
 	[Header("Audio")]
-	private AudioSource enemyAudio;
+	internal AudioSource enemyAudio;
 
 	public AudioSource constantEnemyAudio;
 
