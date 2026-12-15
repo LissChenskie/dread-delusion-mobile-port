@@ -722,20 +722,27 @@ public class DoorsUltimate : MonoBehaviour, ISaveable
 
 	object ISaveable.CaptureState()
 	{
-		return saveData;
+	if (saveData == null) return null;
+	if (doorDebugging)
+	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.DebugAndConsole(string.Format("Saving Door: changed={0}, unlocked={1}, smashed={2}", saveData.CheckDefaultChanged(), saveData.IsActive(), saveData.ReturnBool()));
+	}
+	if (saveData.CheckDefaultChanged()) return saveData;
+	return null;
 	}
 
 	void ISaveable.RestoreState(object state)
 	{
-		if (state is SaveData restored)
-		{
-			saveData = restored;
-			if (restored.IsActive())
-			{
-				st8 = DoorState.unlocked;
-			}
-			UpdateLockObject();
-			RefreshNavLink();
-		}
+	if (!hasBeenInitialized) Initialize();
+	if (state is SaveData restored) saveData = restored;
+	if (doorDebugging && saveData != null)
+	{
+		var note = DelusionNote.Instance;
+		if (note != null) note.DebugAndConsole(string.Format("Loading Door: changed={0}, unlocked={1}, smashed={2}", saveData.CheckDefaultChanged(), saveData.IsActive(), saveData.ReturnBool()));
+	}
+	if (saveData == null) return;
+	if (saveData.ReturnBool()) SmashDoor(false);
+	else if (saveData.IsActive()) UnlockDoor(false, true);
 	}
 }
