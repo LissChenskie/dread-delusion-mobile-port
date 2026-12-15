@@ -1,0 +1,980 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.UI;
+
+public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
+{
+	public enum ActiveCharacterPanel
+	{
+		inventory = 0,
+		character = 1,
+		equipment = 2,
+		quest = 3,
+		speech = 4,
+		choice = 5,
+		item = 6,
+		roll = 7,
+		rest = 8,
+		shop = 9,
+		craft = 10,
+		alchemy = 11,
+		book = 12,
+		charCreate = 13,
+		playerHouse = 14,
+		airship = 15
+	}
+
+	public enum SubCatType
+	{
+		tab1 = 0,
+		tab2 = 1,
+		tab3 = 2,
+		tab4 = 3,
+		tab5 = 4
+	}
+
+	[CompilerGenerated]
+	private sealed class _003CDelayedItemOpen_003Ed__87 : IEnumerator<object>, IEnumerator, IDisposable
+	{
+		private int _003C_003E1__state;
+
+		private object _003C_003E2__current;
+
+		public DelusionCharPanels _003C_003E4__this;
+
+		object IEnumerator<object>.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		object IEnumerator.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		[DebuggerHidden]
+		public _003CDelayedItemOpen_003Ed__87(int _003C_003E1__state)
+		{
+		}
+
+		[DebuggerHidden]
+		void IDisposable.Dispose()
+		{
+		}
+
+		private bool MoveNext()
+		{
+			return false;
+		}
+
+		bool IEnumerator.MoveNext()
+		{
+			//ILSpy generated this explicit interface implementation from .override directive in MoveNext
+			return this.MoveNext();
+		}
+
+		[DebuggerHidden]
+		void IEnumerator.Reset()
+		{
+		}
+	}
+
+	[CompilerGenerated]
+	private sealed class _003CDelayedRefreshMap_003Ed__99 : IEnumerator<object>, IEnumerator, IDisposable
+	{
+		private int _003C_003E1__state;
+
+		private object _003C_003E2__current;
+
+		object IEnumerator<object>.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		object IEnumerator.Current
+		{
+			[DebuggerHidden]
+			get
+			{
+				return null;
+			}
+		}
+
+		[DebuggerHidden]
+		public _003CDelayedRefreshMap_003Ed__99(int _003C_003E1__state)
+		{
+		}
+
+		[DebuggerHidden]
+		void IDisposable.Dispose()
+		{
+		}
+
+		private bool MoveNext()
+		{
+			return false;
+		}
+
+		bool IEnumerator.MoveNext()
+		{
+			//ILSpy generated this explicit interface implementation from .override directive in MoveNext
+			return this.MoveNext();
+		}
+
+		[DebuggerHidden]
+		void IEnumerator.Reset()
+		{
+		}
+	}
+
+	public ActiveCharacterPanel activeCharPanel;
+
+	public ActiveCharacterPanel lastActiveCharPanel;
+
+	public SubCatType inventorySubCat;
+
+	public SubCatType equipmentSubCat;
+
+	public SubCatType characterSubCat;
+
+	public SubCatType questSubCat;
+
+	[Header("Playables Animation")]
+	public PlayableDirector charPanelsDirector;
+
+	[Header("GUI Panels")]
+	public GameObject[] requiredParents;
+
+	public GameObject subcatBotParent;
+
+	public GameObject journalContainer;
+
+	public GameObject mainTabs;
+
+	public GameObject closePanelsTab;
+
+	public GameObject mainPanel;
+
+	public GameObject sidePanel;
+
+	public GameObject inventoryPanel;
+
+	public GameObject itemPanel;
+
+	public GameObject itemAcceptButton;
+
+	public GameObject statsNotesPanel;
+
+	public GameObject characterPanel;
+
+	public GameObject equipmentPanel;
+
+	public GameObject rollPanel;
+
+	public GameObject speechPanel;
+
+	public GameObject choicePanel;
+
+	public GameObject itemPanelSeperate;
+
+	public GameObject restPanel;
+
+	public GameObject alchemyPanel;
+
+	public GameObject airshipPanel;
+
+	public GameObject booksPanel;
+
+	public GameObject questNotePanel;
+
+	public GameObject charCreatePanel;
+
+	public GameObject mapPanel;
+
+	public DebugSpawnPanel debugSpawnPanel;
+
+	public CoinDisplaySeperate coinDisplay;
+
+	public PlayerHousePanel playerHousePanel;
+
+	public LibraryBookPanel libraryBookPanel;
+
+	[Header("Speech Panels")]
+	public GameObject dialogueText;
+
+	public GameObject dialogueChoices;
+
+	public GameObject choiceArrows;
+
+	public GameObject dialogueOptions;
+
+	[Header("SubCat Panels")]
+	public GameObject[] equipmentTabs;
+
+	public GameObject[] characterTabs;
+
+	[Header("Main Tabs")]
+	public Button[] mainTabButtons;
+
+	[Header("SubCat Tabs")]
+	public GameObject[] subCat_Bot;
+
+	public Image[] subCat_BotImage;
+
+	public GameObject[] subCat_Top;
+
+	public Image[] subCat_TopImage;
+
+	private Sprite[] newTabSprites;
+
+	private bool[] activeTabs;
+
+	[Header("GUI Elements")]
+	[SerializeField]
+	private GameObject libraryPanelExitButton;
+
+	[SerializeField]
+	private GameObject bookPanelExitButton;
+
+	[SerializeField]
+	private GameObject questNotePanelExitButton;
+
+	private DelusionInputAsset controls;
+
+	// Порт (batch53): панели журнала — активация авторских GO из сцены, подписка на факты для рефреша.
+	private bool m_subscribedToFacts;
+
+	private void OnEnable()
+	{
+		var save = DelusionSave.Instance;
+		if (save != null && !m_subscribedToFacts)
+		{
+			save.OnFactChange += RefreshStats;
+			m_subscribedToFacts = true;
+		}
+	}
+
+	private void OnDisable()
+	{
+		var save = DelusionSave.Instance;
+		if (save != null && m_subscribedToFacts)
+		{
+			save.OnFactChange -= RefreshStats;
+			m_subscribedToFacts = false;
+		}
+	}
+
+	public override void Init()
+	{
+		activeTabs = new bool[mainTabButtons != null ? mainTabButtons.Length : 4];
+		UnityEngine.Debug.Log("[DelusionCharPanels] Init (port)");
+	}
+
+	public override void OnDestroy()
+	{
+		var save = DelusionSave.Instance;
+		if (save != null && m_subscribedToFacts)
+		{
+			save.OnFactChange -= RefreshStats;
+			m_subscribedToFacts = false;
+		}
+	}
+
+	private void ScrollPanelLeft()
+	{
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.ScrollUpList();
+		}
+	}
+
+	private void ScrollPanelRight()
+	{
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.ScrollDownList();
+		}
+	}
+
+	public void ActivateCharPanels()
+	{
+		ActivatePanel(lastActiveCharPanel);
+	}
+
+	private void RefreshStats()
+	{
+		var ds = DelusionStats.Instance;
+		if (ds != null)
+		{
+			ds.RefreshStats();
+		}
+		UpdateCoinDisplay();
+	}
+
+	public void ActivatePanel(ActiveCharacterPanel newPanel)
+	{
+		lastActiveCharPanel = activeCharPanel;
+		activeCharPanel = newPanel;
+		DisableAllPanels();
+		if (mainPanel != null)
+		{
+			mainPanel.SetActive(true);
+		}
+		if (journalContainer != null)
+		{
+			journalContainer.SetActive(true);
+		}
+		GameObject target = null;
+		switch (newPanel)
+		{
+			case ActiveCharacterPanel.inventory: target = inventoryPanel; break;
+			case ActiveCharacterPanel.character: target = characterPanel; break;
+			case ActiveCharacterPanel.equipment: target = equipmentPanel; break;
+			case ActiveCharacterPanel.quest: target = questNotePanel; break;
+			case ActiveCharacterPanel.speech: target = speechPanel; break;
+			case ActiveCharacterPanel.choice: target = choicePanel; break;
+			case ActiveCharacterPanel.item: target = itemPanel; break;
+			case ActiveCharacterPanel.roll: target = rollPanel; break;
+			case ActiveCharacterPanel.rest: target = restPanel; break;
+			case ActiveCharacterPanel.shop: target = inventoryPanel; break;
+			case ActiveCharacterPanel.craft: target = equipmentPanel; break;
+			case ActiveCharacterPanel.alchemy: target = alchemyPanel; break;
+			case ActiveCharacterPanel.book: target = booksPanel; break;
+			case ActiveCharacterPanel.charCreate: target = charCreatePanel; break;
+			case ActiveCharacterPanel.playerHouse: target = playerHousePanel != null ? playerHousePanel.gameObject : null; break;
+			case ActiveCharacterPanel.airship: target = airshipPanel; break;
+		}
+		if (target != null)
+		{
+			target.SetActive(true);
+		}
+		if (statsNotesPanel != null && (newPanel == ActiveCharacterPanel.character || newPanel == ActiveCharacterPanel.equipment))
+		{
+			statsNotesPanel.SetActive(true);
+		}
+		SetSelectedMainTab(newPanel);
+		AnimatePanels();
+		UnityEngine.Debug.Log($"[DelusionCharPanels] ActivatePanel -> {newPanel} target={(target != null ? target.name : "none")}");
+	}
+
+	public void UpdateCoinDisplay()
+	{
+		if (coinDisplay != null)
+		{
+			coinDisplay.RefreshText();
+		}
+	}
+
+	public void ActivateCoinDisplay(bool isActive)
+	{
+		if (coinDisplay != null)
+		{
+			coinDisplay.gameObject.SetActive(isActive);
+		}
+	}
+
+	internal void ActivateBook()
+	{
+	}
+
+	internal void ActivateQuestNote()
+	{
+	}
+
+	internal void ActivateCharCreation()
+	{
+	}
+
+	public void ActivateRoll()
+	{
+		ActivatePanel(ActiveCharacterPanel.roll);
+	}
+
+	public void ActivateRest()
+	{
+		ActivatePanel(ActiveCharacterPanel.rest);
+	}
+
+	public void ActivateDebugSpawn()
+	{
+		ActivatePanel(ActiveCharacterPanel.roll);
+		if (debugSpawnPanel != null)
+		{
+			debugSpawnPanel.gameObject.SetActive(true);
+		}
+	}
+
+	private void PlayAudioSpeechOpen()
+	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.speechOpen);
+	}
+
+	private void PlayAudioJournalOpen()
+	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.journalOpen);
+	}
+
+	private void PlayAudioJournalClose()
+	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.journalClose);
+	}
+
+	private void PlayAudioStainGlassButtons()
+	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.stainGlassButtons);
+	}
+
+	private void PlayAudioPageTurn()
+	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.pageTurn);
+	}
+
+	public void ActivateInventoryButton()
+	{
+		PlayAudioJournalOpen();
+		ActivateInventory();
+	}
+
+	public void ActivateInventory()
+	{
+		ActivatePanel(ActiveCharacterPanel.inventory);
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.StartInventoryDisplay();
+		}
+	}
+
+	public void ActivateShop(List<ItemInstance> buyList, SellCategory[] sellCats)
+	{
+		ActivatePanel(ActiveCharacterPanel.shop);
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.StartShop(buyList, sellCats);
+		}
+	}
+
+	public void ActivateAirship()
+	{
+		ActivatePanel(ActiveCharacterPanel.airship);
+	}
+
+	public void ActivateAlchemy(bool animates)
+	{
+		ActivatePanel(ActiveCharacterPanel.alchemy);
+	}
+
+	public void ActivatePlayerHouse(PlayerHouse playerHouseScript)
+	{
+		ActivatePanel(ActiveCharacterPanel.playerHouse);
+	}
+
+	public void ActivateLibraryPanel()
+	{
+		ActivatePanel(ActiveCharacterPanel.book);
+		if (libraryBookPanel != null)
+		{
+			libraryBookPanel.gameObject.SetActive(true);
+		}
+	}
+
+	public PlayerHousePanel GetPlayerHousePanelScript()
+	{
+		return null;
+	}
+
+	public void ActivateEquipCraft(bool animates)
+	{
+		ActivatePanel(ActiveCharacterPanel.craft);
+	}
+
+	public void ActivateCraft(ActiveCharacterPanel craftType, bool animates)
+	{
+		ActivatePanel(ActiveCharacterPanel.craft);
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.PopulateCraftingList(CraftType.Craft);
+		}
+	}
+
+	public void ActivateItem()
+	{
+		ActivatePanel(ActiveCharacterPanel.item);
+		if (itemAcceptButton != null)
+		{
+			itemAcceptButton.SetActive(true);
+		}
+	}
+
+	[IteratorStateMachine(typeof(_003CDelayedItemOpen_003Ed__87))]
+	private IEnumerator DelayedItemOpen()
+	{
+		return null;
+	}
+
+	public void ActivateCharacterButton()
+	{
+		PlayAudioStainGlassButtons();
+		ActivateCharacter();
+	}
+
+	public void ActivateCharacter()
+	{
+		ActivatePanel(ActiveCharacterPanel.character);
+		SetCharacterTab(characterSubCat);
+		RefreshStats();
+	}
+
+	public void ActivateEquipmentButton()
+	{
+		PlayAudioStainGlassButtons();
+		ActivateEquipment();
+	}
+
+	public void ActivateEquipment()
+	{
+		ActivatePanel(ActiveCharacterPanel.equipment);
+		SetEquipmentTab(equipmentSubCat);
+	}
+
+	public void ActivateEquipmentSubCat()
+	{
+		ChangeSubCategory(equipmentSubCat, true);
+	}
+
+	public void ActivateUsablesSubCat()
+	{
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.SwitchToUseables();
+		}
+		ChangeSubCategory(SubCatType.tab3, true);
+	}
+
+	private void SetEquipmentTab(SubCatType tab)
+	{
+		equipmentSubCat = tab;
+		if (equipmentTabs != null)
+		{
+			for (int i = 0; i < equipmentTabs.Length; i++)
+			{
+				if (equipmentTabs[i] != null)
+				{
+					equipmentTabs[i].SetActive(i == (int)tab);
+				}
+			}
+		}
+	}
+
+	private void SetCharacterTab(SubCatType tab)
+	{
+		characterSubCat = tab;
+		if (characterTabs != null)
+		{
+			for (int i = 0; i < characterTabs.Length; i++)
+			{
+				if (characterTabs[i] != null)
+				{
+					characterTabs[i].SetActive(i == (int)tab);
+				}
+			}
+		}
+	}
+
+	public void ActivateQuestButton()
+	{
+		PlayAudioStainGlassButtons();
+		ActivateQuest();
+	}
+
+	public void ActivateQuest()
+	{
+		ActivatePanel(ActiveCharacterPanel.quest);
+		var inv = DelusionInventory.Instance;
+		if (inv != null)
+		{
+			inv.StartActiveQuests();
+		}
+	}
+
+	public void QuestMapToggle(bool isActive)
+	{
+		if (mapPanel != null)
+		{
+			mapPanel.SetActive(isActive);
+		}
+	}
+
+	[IteratorStateMachine(typeof(_003CDelayedRefreshMap_003Ed__99))]
+	private IEnumerator DelayedRefreshMap()
+	{
+		return null;
+	}
+
+	private void SetSelectedMainTab(ActiveCharacterPanel tab)
+	{
+		if (activeTabs == null || activeTabs.Length == 0)
+		{
+			activeTabs = new bool[mainTabButtons != null ? mainTabButtons.Length : 4];
+		}
+		for (int i = 0; i < activeTabs.Length; i++)
+		{
+			activeTabs[i] = false;
+		}
+		int selectedIndex = -1;
+		switch (tab)
+		{
+			case ActiveCharacterPanel.inventory: selectedIndex = 0; break;
+			case ActiveCharacterPanel.character: selectedIndex = 1; break;
+			case ActiveCharacterPanel.equipment: selectedIndex = 2; break;
+			case ActiveCharacterPanel.quest: selectedIndex = 3; break;
+		}
+		if (selectedIndex >= 0 && selectedIndex < activeTabs.Length)
+		{
+			activeTabs[selectedIndex] = true;
+		}
+		if (mainTabButtons != null)
+		{
+			for (int i = 0; i < mainTabButtons.Length; i++)
+			{
+				var btn = mainTabButtons[i];
+				if (btn == null || btn.targetGraphic == null)
+				{
+					continue;
+				}
+				var img = btn.targetGraphic as Image;
+				if (img != null)
+				{
+					img.color = i == selectedIndex ? Color.white : new Color(0.7f, 0.7f, 0.7f, 1f);
+				}
+			}
+		}
+	}
+
+	public void ActivateSpeech()
+	{
+		PlayAudioSpeechOpen();
+		ActivatePanel(ActiveCharacterPanel.speech);
+	}
+
+	public void ActivateChoice()
+	{
+		ActivatePanel(ActiveCharacterPanel.choice);
+	}
+
+	public void ActivateEquipmentSelect()
+	{
+		ActivatePanel(ActiveCharacterPanel.equipment);
+		UnityEngine.Debug.Log("[DelusionCharPanels] ActivateEquipmentSelect (port): equip-select flow pending");
+	}
+
+	public void DisableAllPanels()
+	{
+		GameObject[] panels = new[]
+		{
+			inventoryPanel, itemPanel, statsNotesPanel, characterPanel, equipmentPanel,
+			rollPanel, speechPanel, choicePanel, itemPanelSeperate, restPanel,
+			alchemyPanel, airshipPanel, booksPanel, questNotePanel, charCreatePanel, mapPanel
+		};
+		foreach (var p in panels)
+		{
+			if (p != null)
+			{
+				p.SetActive(false);
+			}
+		}
+		if (playerHousePanel != null)
+		{
+			playerHousePanel.gameObject.SetActive(false);
+		}
+		if (libraryBookPanel != null)
+		{
+			libraryBookPanel.gameObject.SetActive(false);
+		}
+		if (debugSpawnPanel != null)
+		{
+			debugSpawnPanel.gameObject.SetActive(false);
+		}
+	}
+
+	private bool CheckCanScrollPage()
+	{
+		var inv = DelusionInventory.Instance;
+		return inv != null && (inv.scrollDownPossible || inv.scrollUpPossible);
+	}
+
+	private void ScrollPageLeft()
+	{
+		ScrollPanelLeft();
+	}
+
+	private void ScrollPageRight()
+	{
+		ScrollPanelRight();
+	}
+
+	private void AnimatePanels()
+	{
+		if (charPanelsDirector != null)
+		{
+			charPanelsDirector.Play();
+		}
+	}
+
+	public void EnableSubCategories(bool isSwitching)
+	{
+		if (subcatBotParent != null)
+		{
+			subcatBotParent.SetActive(true);
+		}
+		EnableSubcatSelected(activeCharPanel == ActiveCharacterPanel.equipment ? equipmentSubCat
+			: activeCharPanel == ActiveCharacterPanel.character ? characterSubCat
+			: activeCharPanel == ActiveCharacterPanel.quest ? questSubCat
+			: inventorySubCat);
+	}
+
+	public void ChangeSubCategory(SubCatType tab, bool isSwitching)
+	{
+		PlayAudioPageTurn();
+		switch (activeCharPanel)
+		{
+			case ActiveCharacterPanel.equipment:
+				equipmentSubCat = tab;
+				SetEquipmentTab(tab);
+				break;
+			case ActiveCharacterPanel.character:
+				characterSubCat = tab;
+				SetCharacterTab(tab);
+				break;
+			case ActiveCharacterPanel.quest:
+				questSubCat = tab;
+				break;
+			default:
+				inventorySubCat = tab;
+				break;
+		}
+		DisableAllSubcats();
+		EnableSubcatSelected(tab);
+	}
+
+	public void SetSubCategories(Sprite spr0, Sprite spr1, Sprite spr2, Sprite spr3, Sprite spr4)
+	{
+		newTabSprites = new[] { spr0, spr1, spr2, spr3, spr4 };
+		if (subCat_BotImage != null)
+		{
+			for (int i = 0; i < subCat_BotImage.Length && i < newTabSprites.Length; i++)
+			{
+				if (subCat_BotImage[i] != null && newTabSprites[i] != null)
+				{
+					subCat_BotImage[i].sprite = newTabSprites[i];
+				}
+			}
+		}
+		if (subCat_TopImage != null)
+		{
+			for (int i = 0; i < subCat_TopImage.Length && i < newTabSprites.Length; i++)
+			{
+				if (subCat_TopImage[i] != null && newTabSprites[i] != null)
+				{
+					subCat_TopImage[i].sprite = newTabSprites[i];
+				}
+			}
+		}
+	}
+
+	private void DisableAllSubcats()
+	{
+		if (subCat_Bot != null)
+		{
+			foreach (var go in subCat_Bot)
+			{
+				if (go != null) go.SetActive(false);
+			}
+		}
+		if (subCat_Top != null)
+		{
+			foreach (var go in subCat_Top)
+			{
+				if (go != null) go.SetActive(false);
+			}
+		}
+		if (subCat_BotImage != null)
+		{
+			foreach (var img in subCat_BotImage)
+			{
+				if (img != null) img.color = new Color(0.65f, 0.65f, 0.65f, 1f);
+			}
+		}
+		if (subCat_TopImage != null)
+		{
+			foreach (var img in subCat_TopImage)
+			{
+				if (img != null) img.color = new Color(0.65f, 0.65f, 0.65f, 1f);
+			}
+		}
+	}
+
+	private void EnableSubcatSelected(SubCatType tab)
+	{
+		int idx = (int)tab;
+		if (subCat_Bot != null && idx >= 0 && idx < subCat_Bot.Length && subCat_Bot[idx] != null)
+		{
+			subCat_Bot[idx].SetActive(true);
+		}
+		if (subCat_Top != null && idx >= 0 && idx < subCat_Top.Length && subCat_Top[idx] != null)
+		{
+			subCat_Top[idx].SetActive(true);
+		}
+		if (subCat_BotImage != null && idx >= 0 && idx < subCat_BotImage.Length && subCat_BotImage[idx] != null)
+		{
+			subCat_BotImage[idx].color = Color.white;
+		}
+		if (subCat_TopImage != null && idx >= 0 && idx < subCat_TopImage.Length && subCat_TopImage[idx] != null)
+		{
+			subCat_TopImage[idx].color = Color.white;
+		}
+	}
+
+	public void SelectSubcatOneButton()
+	{
+		SelectSubCatOne(true);
+	}
+
+	public void SelectSubCatOne(bool isSwitching)
+	{
+		ChangeSubCategory(SubCatType.tab1, isSwitching);
+	}
+
+	public void SelectSubcatTwoButton()
+	{
+		SelectSubCatTwo(true);
+	}
+
+	public void SelectSubCatTwo(bool isSwitching)
+	{
+		ChangeSubCategory(SubCatType.tab2, isSwitching);
+	}
+
+	public void SelectSubcatThreeButton()
+	{
+		SelectSubCatThree(true);
+	}
+
+	public void SelectSubCatThree(bool isSwitching)
+	{
+		ChangeSubCategory(SubCatType.tab3, isSwitching);
+	}
+
+	public void SelectSubCatFourButton()
+	{
+		SelectSubCatFour(true);
+	}
+
+	public void SelectSubCatFour(bool isSwitching)
+	{
+		ChangeSubCategory(SubCatType.tab4, isSwitching);
+	}
+
+	public void SelectSubCatFiveButton()
+	{
+		SelectSubCatFive(true);
+	}
+
+	public void SelectSubCatFive(bool isSwitching)
+	{
+		ChangeSubCategory(SubCatType.tab5, isSwitching);
+	}
+
+	public void ActivateDialogueChoice()
+	{
+		ActivateChoice();
+		if (dialogueChoices != null)
+		{
+			dialogueChoices.SetActive(true);
+		}
+	}
+
+	public void HideDialogueChoice()
+	{
+		if (dialogueChoices != null)
+		{
+			dialogueChoices.SetActive(false);
+		}
+	}
+
+	public void ActivateDialogueChoiceArrows()
+	{
+		if (choiceArrows != null)
+		{
+			choiceArrows.SetActive(true);
+		}
+	}
+
+	public void HideDialogueChoiceArrows()
+	{
+		if (choiceArrows != null)
+		{
+			choiceArrows.SetActive(false);
+		}
+	}
+
+	public void ActivateDialogueSpeech()
+	{
+		ActivateSpeech();
+		if (dialogueText != null)
+		{
+			dialogueText.SetActive(true);
+		}
+	}
+
+	public void HideDialogueSpeech()
+	{
+		if (dialogueText != null)
+		{
+			dialogueText.SetActive(false);
+		}
+	}
+
+	public void ActivateDialogueOptions()
+	{
+		if (dialogueOptions != null)
+		{
+			dialogueOptions.SetActive(true);
+		}
+	}
+
+	public void HideDialogueOptions()
+	{
+		if (dialogueOptions != null)
+		{
+			dialogueOptions.SetActive(false);
+		}
+	}
+}
