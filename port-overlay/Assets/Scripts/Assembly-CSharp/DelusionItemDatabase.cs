@@ -676,6 +676,94 @@ public class DelusionItemDatabase : MonoSingleton<DelusionItemDatabase>
 		return result;
 	}
 
+	// Порт (batch62): материалы апгрейда по тиру редкости. Исходная таблица ItemUpgradeData
+	// в ассетах не найдена (вероятно хардкод в оригинальном Init) — дефолты ниже приблизительные
+	// (ore/thread по растущим количествам); поля структуры сохранены 1:1.
+	public ItemUpgradeMats GetUpgradeMatsFor(ItemInstance fromItem, ItemRarity toRarity)
+	{
+		if (itemUpgradeData == null)
+		{
+			BuildDefaultUpgradeData();
+		}
+		var result = new ItemUpgradeMats(true);
+		if (itemUpgradeData == null || fromItem == null || fromItem.item == null || toRarity <= fromItem.rarity)
+		{
+			return result;
+		}
+		var d = itemUpgradeData;
+		ItemUpgradeMats chosen = null;
+		switch (fromItem.item.subItemCategory)
+		{
+			case SubItemCategory.Weapon:
+				if (fromItem.barterValue == ItemInstance.BarterValue.Cheap)
+				{
+					chosen = toRarity == ItemRarity.Common ? d.weaponCommonCheap : toRarity == ItemRarity.Fine ? d.weaponFineCheap : toRarity == ItemRarity.Emberian ? d.weaponEmberianCheap : d.weaponFineCheap;
+				}
+				else if (fromItem.barterValue == ItemInstance.BarterValue.Expensive)
+				{
+					chosen = toRarity == ItemRarity.Common ? d.weaponCommonExpensive : toRarity == ItemRarity.Fine ? d.weaponFineExpensive : toRarity == ItemRarity.Emberian ? d.weaponEmberianExpensive : d.weaponFineExpensive;
+				}
+				else
+				{
+					switch (toRarity)
+					{
+						case ItemRarity.Common: chosen = d.weaponCommon; break;
+						case ItemRarity.Fine: chosen = d.weaponFine; break;
+						case ItemRarity.Shroomweave: chosen = d.weaponShroom; break;
+						case ItemRarity.Clockwork: chosen = d.weaponClockwork; break;
+						case ItemRarity.Void: chosen = d.weaponVoid; break;
+						case ItemRarity.Emberian: chosen = d.weaponEmberian; break;
+					}
+				}
+				break;
+			case SubItemCategory.Head:
+				chosen = toRarity <= ItemRarity.Common ? d.hatsCommon : d.hatsFine;
+				break;
+			case SubItemCategory.Body:
+				chosen = toRarity <= ItemRarity.Common ? d.clothingCommon : toRarity == ItemRarity.Fine ? d.clothingFine : toRarity == ItemRarity.Emberian ? d.armourEmberian : d.armourFine;
+				break;
+			default:
+				chosen = toRarity <= ItemRarity.Common ? d.armourCommon : toRarity <= ItemRarity.Void ? d.armourFine : d.armourEmberian;
+				break;
+		}
+		if (chosen == null)
+		{
+			return result;
+		}
+		result.noItem = chosen.noItem;
+		result.itemID = chosen.itemID;
+		result.rarity = chosen.rarity;
+		result.amount = chosen.amount;
+		return result;
+	}
+
+	private void BuildDefaultUpgradeData()
+	{
+		var d = new ItemUpgradeData();
+		d.itemNull = new ItemUpgradeMats(true);
+		d.weaponCommon = new ItemUpgradeMats("ore", ItemRarity.Common, 2);
+		d.weaponFine = new ItemUpgradeMats("ore", ItemRarity.Fine, 3);
+		d.weaponShroom = new ItemUpgradeMats("ore", ItemRarity.Shroomweave, 2);
+		d.weaponClockwork = new ItemUpgradeMats("ore", ItemRarity.Clockwork, 2);
+		d.weaponVoid = new ItemUpgradeMats("ore", ItemRarity.Void, 2);
+		d.weaponEmberian = new ItemUpgradeMats("ore", ItemRarity.Emberian, 3);
+		d.weaponCommonCheap = new ItemUpgradeMats("ore", ItemRarity.Common, 1);
+		d.weaponFineCheap = new ItemUpgradeMats("ore", ItemRarity.Fine, 2);
+		d.weaponEmberianCheap = new ItemUpgradeMats("ore", ItemRarity.Emberian, 2);
+		d.weaponCommonExpensive = new ItemUpgradeMats("ore", ItemRarity.Common, 3);
+		d.weaponFineExpensive = new ItemUpgradeMats("ore", ItemRarity.Fine, 5);
+		d.weaponEmberianExpensive = new ItemUpgradeMats("ore", ItemRarity.Emberian, 5);
+		d.armourCommon = new ItemUpgradeMats("thread", ItemRarity.Common, 2);
+		d.armourFine = new ItemUpgradeMats("thread", ItemRarity.Common, 4);
+		d.armourEmberian = new ItemUpgradeMats("ore", ItemRarity.Emberian, 2);
+		d.clothingCommon = new ItemUpgradeMats("thread", ItemRarity.Common, 2);
+		d.clothingFine = new ItemUpgradeMats("thread", ItemRarity.Common, 4);
+		d.hatsCommon = new ItemUpgradeMats("thread", ItemRarity.Common, 1);
+		d.hatsFine = new ItemUpgradeMats("thread", ItemRarity.Common, 3);
+		itemUpgradeData = d;
+		UnityEngine.Debug.Log("[DelusionItemDatabase] default upgrade mats table built (approximation, original table not in assets)");
+	}
+
 	private void RefreshItemFromDatabase(Item newItem, Item databaseItem)
 	{
 		if (newItem == null || databaseItem == null)

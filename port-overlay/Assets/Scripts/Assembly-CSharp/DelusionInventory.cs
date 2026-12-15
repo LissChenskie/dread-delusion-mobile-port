@@ -734,71 +734,217 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		RefreshScrollButtons();
 	}
 
+	// Порт (batch62): выбор апгрейда (дубликаты следующего тира редкости), алхимии и экипировки.
+	private bool HasUpgradeMats(ItemUpgradeMats mats)
+	{
+		if (mats == null || mats.noItem || string.IsNullOrEmpty(mats.itemID))
+		{
+			return false;
+		}
+		var owned = GetItemFromInventory(mats.itemID, mats.rarity);
+		return owned != null && owned.amount >= mats.amount;
+	}
+
+	private void ConsumeUpgradeMats(ItemUpgradeMats mats)
+	{
+		if (mats == null || mats.noItem)
+		{
+			return;
+		}
+		RemoveItemByID(mats.itemID, mats.rarity, true, mats.amount, false);
+	}
+
 	public void StartUpgradeSelection(ItemInstance itemInst)
 	{
+		itemToUpgrade = itemInst;
+		activeSelectionMode = SelectionMode.UpgradeSelect;
+		currentlyShownItemsList = PossibleUpgradeList(itemInst);
+		currentTopRow = 0;
+		RefreshInventory();
+		UnityEngine.Debug.Log($"[DelusionInventory] StartUpgradeSelection '{(itemInst != null ? itemInst.ReturnItemName() : "null")}' options={currentlyShownItemsList.Count}");
 	}
 
 	internal void UpgradeSelect(ItemInstance itemInst)
 	{
+		if (itemToUpgrade == null || itemInst == null)
+		{
+			return;
+		}
+		var db = DelusionItemDatabase.Instance;
+		var mats = db != null ? db.GetUpgradeMatsFor(itemToUpgrade, itemInst.rarity) : null;
+		if (!HasUpgradeMats(mats))
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionInventory] UpgradeSelect: not enough mats for '{itemToUpgrade.ReturnItemName()}' -> {itemInst.rarity}");
+			return;
+		}
+		ConsumeUpgradeMats(mats);
+		itemToUpgrade.rarity = itemInst.rarity;
+		itemToUpgrade.CalculateItemInstance();
+		SaveInventoryToPrefs();
+		UnityEngine.Debug.Log($"[DelusionInventory] upgraded '{itemToUpgrade.ReturnItemName()}' to {itemInst.rarity}");
+		FinishUpgradeSelection();
 	}
 
 	public void FinishUpgradeSelection()
 	{
+		itemToUpgrade = null;
+		tempUpgradedItem = null;
+		activeSelectionMode = SelectionMode.defaultInventory;
+		RefreshInventory();
 	}
 
 	public List<ItemInstance> PossibleUpgradeList(ItemInstance upgradeItem)
 	{
-		return null;
+		var result = new List<ItemInstance>();
+		if (upgradeItem == null)
+		{
+			return result;
+		}
+		for (int r = (int)upgradeItem.rarity + 1; r <= (int)ItemRarity.Emberian; r++)
+		{
+			var dummy = CloneAndUpgradeDummy(upgradeItem, (ItemRarity)r);
+			if (dummy != null)
+			{
+				result.Add(dummy);
+			}
+		}
+		return result;
 	}
 
 	private ItemInstance CloneAndUpgradeDummy(ItemInstance oldItem, ItemRarity newRarity)
 	{
-		return null;
+		return CloneAndUpgradeDummy(oldItem, newRarity, false);
 	}
 
 	private ItemInstance CloneAndUpgradeDummy(ItemInstance oldItem, ItemRarity newRarity, bool notEnoughMats)
 	{
-		return null;
+		if (oldItem == null)
+		{
+			return null;
+		}
+		var clone = oldItem.CloneItem();
+		clone.rarity = newRarity;
+		clone.isEquipped = false;
+		var db = DelusionItemDatabase.Instance;
+		var mats = db != null ? db.GetUpgradeMatsFor(oldItem, newRarity) : null;
+		clone.notEnoughUpgradeMats = notEnoughMats || !HasUpgradeMats(mats);
+		clone.CalculateItemInstance();
+		return clone;
 	}
 
 	internal void StartAirshipPartSelection(AirshipUpgradeSystem.AirshipPartSlot slot)
 	{
+		airshipSlotToFill = slot;
+		activeSelectionMode = SelectionMode.AirshipEquipSelect;
+		SwitchInventoryCategory(ActiveInventoryCategory.airshipParts, false);
+		UnityEngine.Debug.Log($"[DelusionInventory] StartAirshipPartSelection slot={slot} (airship upgrade station pending)");
 	}
 
 	internal void FinishAirshipPartSelection(ItemInstance itemInst)
 	{
+		if (itemInst != null)
+		{
+			itemInst.OnEquip();
+			SaveInventoryToPrefs();
+		}
+		ReturnToAirshipScreen();
 	}
 
 	internal void ReturnToAirshipScreen()
 	{
+		activeSelectionMode = SelectionMode.AirshipRoot;
+		RefreshInventory();
 	}
 
 	internal void StartAlchemySelection(AlchemySlot alchemySlot)
 	{
+		alchemySlotToFill = alchemySlot;
+		activeSelectionMode = SelectionMode.AlchemySelect;
+		var ingredients = new List<ItemInstance>();
+		var list = InvList();
+		if (list != null)
+		{
+			foreach (var it in list)
+			{
+				if (it != null && it.item != null && it.item.isAlchemyIngredient)
+				{
+					ingredients.Add(it);
+				}
+			}
+		}
+		PopulateInventoryListGeneric(ingredients);
+		RefreshInventory();
+		UnityEngine.Debug.Log($"[DelusionInventory] StartAlchemySelection slot={alchemySlot} ingredients={ingredients.Count}");
 	}
 
 	internal void FinishAlchemySelection(ItemInstance itemInst)
 	{
+		var alchemy = DelusionAlchemy.Instance;
+		if (alchemy != null)
+		{
+			alchemy.SelectAlchemyItem(itemInst, alchemySlotToFill);
+		}
+		activeSelectionMode = SelectionMode.AlchemyRoot;
+		RefreshInventory();
 	}
 
 	public void StartEquipmentSelection(EquippedSlot equipSlot, ActiveInventoryCategory newCategory, SubItemCategory subItemCategory)
 	{
+		equipmentSlotToFill = equipSlot;
+		activeSelectionMode = SelectionMode.EquipmentSelect;
+		SwitchInventoryCategory(newCategory, false);
+		UnityEngine.Debug.Log($"[DelusionInventory] StartEquipmentSelection slot={equipSlot} cat={newCategory}/{subItemCategory} (subcat filter pending)");
 	}
 
 	public void FinishEquipmentSelection(ItemInstance itemInst)
 	{
+		if (itemInst == null)
+		{
+			return;
+		}
+		var list = InvList();
+		if (list != null)
+		{
+			foreach (var other in list)
+			{
+				if (other != null && other.isEquipped && other.equippedSlot == equipmentSlotToFill && !ReferenceEquals(other, itemInst))
+				{
+					other.OnUnequip();
+				}
+			}
+		}
+		itemInst.equippedSlot = equipmentSlotToFill;
+		itemInst.OnEquip();
+		SaveInventoryToPrefs();
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null)
+		{
+			weapons.RestartStates("equip");
+		}
+		ReturnToEquipmentScreen();
 	}
 
 	public void ReturnToEquipmentScreen()
 	{
+		activeSelectionMode = SelectionMode.defaultInventory;
+		RefreshInventory();
 	}
 
 	public void ReturnToAlchemyScreen()
 	{
+		activeSelectionMode = SelectionMode.AlchemyRoot;
+		var alchemy = DelusionAlchemy.Instance;
+		if (alchemy != null)
+		{
+			alchemy.StartAlchemy();
+		}
+		RefreshInventory();
 	}
 
 	public void ReturnToCraftingScreen()
 	{
+		activeSelectionMode = SelectionMode.CraftingRoot;
+		RefreshInventory();
 	}
 
 	private void DisplayEssentials()
@@ -815,10 +961,14 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	internal void StartCraft()
 	{
+		activeSelectionMode = SelectionMode.CraftingRoot;
+		PopulateCraftingList(CraftType.Craft);
 	}
 
 	internal void StartWeave()
 	{
+		activeSelectionMode = SelectionMode.CraftingRoot;
+		PopulateCraftingList(CraftType.Weave);
 	}
 
 	public void StartShop(List<ItemInstance> itemList, SellCategory[] sellCategories)
@@ -918,6 +1068,22 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void PopulateCraftingList(CraftType craftType)
 	{
+		lastUsedCraftMode = craftType;
+		var result = new List<ItemInstance>();
+		var list = InvList();
+		if (list != null)
+		{
+			foreach (var it in list)
+			{
+				if (it != null && it.item != null && it.CalculateCraftType() == craftType && it.CheckIfAnyUpgradesPossible())
+				{
+					result.Add(it);
+				}
+			}
+		}
+		PopulateInventoryListGeneric(result);
+		RefreshInventory();
+		UnityEngine.Debug.Log($"[DelusionInventory] PopulateCraftingList {craftType}: {result.Count} upgradeable");
 	}
 
 	private void PopulateInventoryListGeneric(List<ItemInstance> listToUse)

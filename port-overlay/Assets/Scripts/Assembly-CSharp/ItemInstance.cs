@@ -212,32 +212,77 @@ public class ItemInstance : IComparable<ItemInstance>
 
 	private bool CheckIfArmourClothing(string nameToCheck)
 	{
-		return false;
+		if (item == null)
+		{
+			return false;
+		}
+		string n = (nameToCheck ?? itemInstanceID ?? "").ToLowerInvariant();
+		return item.subItemCategory == SubItemCategory.Head || item.subItemCategory == SubItemCategory.Body
+			|| n.Contains("armour") || n.Contains("armor") || n.Contains("clothing") || n.Contains("robe") || n.Contains("hat");
 	}
 
 	private bool CheckIfUpgradeableClothing(string nameToCheck)
 	{
-		return false;
+		if (item == null)
+		{
+			return false;
+		}
+		return CheckIfArmourClothing(nameToCheck) || CalculateCraftType() != CraftType.None;
 	}
 
+	// Порт (batch62): тип крафта по подкатегории и материалы следующего тира редкости.
 	public CraftType CalculateCraftType()
 	{
-		return CraftType.None;
+		if (item == null)
+		{
+			return CraftType.None;
+		}
+		switch (item.subItemCategory)
+		{
+			case SubItemCategory.Weapon:
+				return CraftType.Craft;
+			case SubItemCategory.Head:
+			case SubItemCategory.Body:
+				return CraftType.Weave;
+			case SubItemCategory.Ring:
+			case SubItemCategory.Accessory:
+				return CraftType.CraftArmour;
+			default:
+				return item.itemCategory == ItemCategory.EQUIPMENT ? CraftType.Craft : CraftType.None;
+		}
 	}
 
 	public CraftingUpgrades CalculatePossibleUpgrades()
 	{
-		return null;
+		var upgrades = new CraftingUpgrades(rarity, CalculateCraftType(), itemInstanceID);
+		upgrades.CalculatePossibleUpgrades();
+		return upgrades;
 	}
 
 	public bool CheckIfAnyUpgradesPossible()
 	{
-		return false;
+		var mats = ReturnUpgradeMatsNeeded();
+		if (mats == null || mats.noItem || string.IsNullOrEmpty(mats.itemID))
+		{
+			return false;
+		}
+		var inv = DelusionInventory.Instance;
+		if (inv == null)
+		{
+			return false;
+		}
+		var owned = inv.GetItemFromInventory(mats.itemID, mats.rarity);
+		return owned != null && owned.amount >= mats.amount;
 	}
 
 	public ItemUpgradeMats ReturnUpgradeMatsNeeded()
 	{
-		return null;
+		var db = DelusionItemDatabase.Instance;
+		if (db == null)
+		{
+			return null;
+		}
+		return db.GetUpgradeMatsFor(this, rarity);
 	}
 
 	public void OnEquip()
