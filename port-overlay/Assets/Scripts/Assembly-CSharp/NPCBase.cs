@@ -274,7 +274,7 @@ public class NPCBase : MonoBehaviour
 		var gui = DelusionGUI.instance;
 		if (gui != null)
 		{
-			gui.ToggleCharPanelCanvas(GamePanelState.inactive);
+			gui.ToggleCharPanelCanvas(DelusionGUI.GamePanelState.inactive);
 		}
 		UnityEngine.Debug.Log($"[NPCBase] FinishTalking '{NPCTag}'");
 	}
