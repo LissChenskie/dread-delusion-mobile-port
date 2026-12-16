@@ -724,9 +724,20 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void CalculateBookButtons()
 	{
-		if (btn_Left != null) btn_Left.gameObject.SetActive(currentBookPage > 0);
-		if (btn_Right != null) btn_Right.gameObject.SetActive(currentBookPage < currentPagesTotal - 1);
-		if (btn_Exit != null) btn_Exit.gameObject.SetActive(true);
+	UnityEngine.Debug.Log("CHECKING BUTTONS");
+	if (currentBookState == BookState.SingleImage)
+	{
+		btn_Left.gameObject.SetActive(false);
+		btn_Right.gameObject.SetActive(false);
+	}
+	else
+	{
+		btn_Left.gameObject.SetActive(true);
+		btn_Right.gameObject.SetActive(true);
+	}
+	btn_Left.interactable = currentBookPage >= 2;
+	int limit = doublePages ? currentPagesTotal : currentPagesTotal - 1;
+	btn_Right.interactable = currentBookPage < limit;
 	}
 
 	public void BookButtonLeft()
