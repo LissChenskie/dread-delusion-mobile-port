@@ -2913,49 +2913,52 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	public void PlayerMagicRespawn(bool atAirship = false)
 	{
-		if (atAirship)
-		{
-			var ship = FindObjectOfType<AirshipController>();
-			if (ship != null)
-			{
-				PortPositionStore.Teleport(PlayerMove.instance, ship.transform.position + Vector3.up * 2f);
-				playerState = PlayerState.Idle;
-				playerIsDying = false;
-				return;
-			}
-		}
-		PlayerDeathRespawn();
+	if (player == null) player = DelusionManager.Instance.GetPlayer(false);
+	DelusionNote.Instance.ConsoleLine("Home Spell [2]");
+	if (player != null && spawnPointManager != null)
+	{
+		StartCoroutine(DelayedReturn(1f, atAirship));
+		DelusionGUI.Instance.FlashWhiteScreen();
+		DelusionGUI.Instance.GeneralScreenFadeWhile(1f, () => RegionSceneManager.Instance.IsLoadingOrUnloading(), false, false);
+	}
 	}
 
 	public void PlayerTransitTeleport(Transform postion, bool useFadeTransition = false, bool lockPlayerDuringLoad = false)
 	{
-		if (useFadeTransition)
-		{
-			StartQuestTransition();
-		}
-		var dm = DelusionManager.Instance;
-		if (dm != null && postion != null)
-		{
-			dm.RepositionPlayer(postion, lockPlayerDuringLoad);
-		}
-		try
-		{
-			OnTeleport?.Invoke(useFadeTransition);
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionPlayerActions] OnTeleport failed: {ex.Message}");
-		}
+	if (player == null) player = DelusionManager.Instance.GetPlayer(false);
+	if (player == null || postion == null) return;
+	if (useFadeTransition)
+	{
+		StartCoroutine(DelayedTransit(1f, postion));
+		DelusionGUI.Instance.GeneralScreenFadeWhile(1f, () => RegionSceneManager.Instance.IsLoadingOrUnloading(), false, false);
+	}
+	else
+	{
+		RepositionPlayerTeleport(postion, lockPlayerDuringLoad);
+	}
+	DelusionGUI.Instance.FlashWhiteScreen();
 	}
 
 	private IEnumerator DelayedReturn(float delay, bool atAirship = false)
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(delay);
+	if (OnTeleport != null) OnTeleport.Invoke(atAirship);
+	DelusionNote.Instance.ConsoleLine("Home Spell [3]");
+	var dest = atAirship ? spawnPointManager.GetAirshipCrystal() : spawnPointManager.GetCrystalSpawnPos();
+	DelusionManager.Instance.RepositionPlayer(dest, false);
+	playerState = PlayerState.Idle;
 	}
 
 	private IEnumerator DelayedTransit(float delay, Transform position)
 	{
-		return null;
+	var pm = DelusionManager.Instance.GetPlayer(false).GetComponentInParent<PlayerMove>();
+	pm.SetFreezeAllMovement(true);
+	yield return new UnityEngine.WaitForSeconds(delay);
+	RepositionPlayerTeleport(position, false);
+	yield return null;
+	yield return new UnityEngine.WaitUntil(() => !RegionSceneManager.Instance.IsLoadingOrUnloading());
+	var pm2 = DelusionManager.Instance.GetPlayer(false).GetComponentInParent<PlayerMove>();
+	pm2.SetFreezeAllMovement(false);
 	}
 
 	public void AcademyPortalTeleport(AcademyPortalType portal)
