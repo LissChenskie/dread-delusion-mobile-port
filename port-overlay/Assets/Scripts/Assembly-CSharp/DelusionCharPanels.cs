@@ -890,14 +890,75 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void EnableSubCategories(bool isSwitching)
 	{
-		if (subcatBotParent != null)
-		{
-			subcatBotParent.SetActive(true);
-		}
-		EnableSubcatSelected(activeCharPanel == ActiveCharacterPanel.equipment ? equipmentSubCat
-			: activeCharPanel == ActiveCharacterPanel.character ? characterSubCat
-			: activeCharPanel == ActiveCharacterPanel.quest ? questSubCat
-			: inventorySubCat);
+	switch (activeCharPanel)
+	{
+		case ActiveCharacterPanel.inventory:
+			SetSubCategories(
+				DelusionItemDatabase.Instance.ReturnSprite("IconWeapons"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconRing"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconUsable"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconSpells"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconKeys"));
+			break;
+		case ActiveCharacterPanel.character:
+			SetSubCategories(
+				DelusionItemDatabase.Instance.ReturnSprite("IconChar"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconSkills"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconStatus"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconStats"),
+				null);
+			break;
+		case ActiveCharacterPanel.equipment:
+			SetSubCategories(
+				DelusionItemDatabase.Instance.ReturnSprite("IconEquip"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconSpells"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconUsable"),
+				null, null);
+			break;
+		case ActiveCharacterPanel.quest:
+			SetSubCategories(
+				DelusionItemDatabase.Instance.ReturnSprite("IconQuest"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconQuestComplete"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconMap"),
+				null, null);
+			break;
+		case ActiveCharacterPanel.shop:
+			SetSubCategories(
+				DelusionItemDatabase.Instance.ReturnSprite("IconBuy"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconCoin"),
+				null, null, null);
+			break;
+		case ActiveCharacterPanel.craft:
+			SetSubCategories(
+				DelusionItemDatabase.Instance.ReturnSprite("IconCraft"),
+				DelusionItemDatabase.Instance.ReturnSprite("IconWeave"),
+				null, null, null);
+			break;
+		case ActiveCharacterPanel.alchemy:
+			SetSubCategories(DelusionItemDatabase.Instance.ReturnSprite("IconAlchemy"), null, null, null, null);
+			break;
+		case ActiveCharacterPanel.airship:
+			SetSubCategories(DelusionItemDatabase.Instance.ReturnSprite("IconAirship"), null, null, null, null);
+			break;
+	}
+	switch (activeCharPanel)
+	{
+		case ActiveCharacterPanel.inventory:
+			ChangeSubCategory(inventorySubCat, isSwitching);
+			break;
+		case ActiveCharacterPanel.character:
+			ChangeSubCategory(characterSubCat, isSwitching);
+			break;
+		case ActiveCharacterPanel.equipment:
+			ChangeSubCategory(equipmentSubCat, isSwitching);
+			break;
+		case ActiveCharacterPanel.quest:
+			ChangeSubCategory(questSubCat, isSwitching);
+			break;
+		default:
+			SelectSubCatOne(isSwitching);
+			break;
+	}
 	}
 
 	public void ChangeSubCategory(SubCatType tab, bool isSwitching)
