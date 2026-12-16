@@ -731,22 +731,20 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void BookButtonLeft()
 	{
-		if (currentBookPage > 0)
-		{
-			currentBookPage -= doublePages ? 2 : 1;
-			if (currentBookPage < 0) currentBookPage = 0;
-			RefreshBook();
-		}
+	if (DelusionCharPanels.Instance.activeCharPanel == DelusionCharPanels.ActiveCharacterPanel.book && btn_Left.interactable)
+	{
+		currentBookPage = Mathf.Clamp(currentBookPage - (doublePages ? 2 : 1), 0, 99);
+		RefreshBook();
+	}
 	}
 
 	public void BookButtonRight()
 	{
-		int step = doublePages ? 2 : 1;
-		if (currentBookPage + step < currentPagesTotal)
-		{
-			currentBookPage += step;
-			RefreshBook();
-		}
+	if (DelusionCharPanels.Instance.activeCharPanel == DelusionCharPanels.ActiveCharacterPanel.book && btn_Right.interactable)
+	{
+		currentBookPage = Mathf.Clamp(currentBookPage + (doublePages ? 2 : 1), 0, 99);
+		RefreshBook();
+	}
 	}
 
 	public void BookButtonExit()
