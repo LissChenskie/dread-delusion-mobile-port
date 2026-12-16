@@ -766,10 +766,8 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void CharCreateNoteClosed()
 	{
-		if (currentCharStoryStage == CharStoryStage.Prelude)
-		{
-			EndCharacterCreation();
-		}
+	if (currentCharStoryStage == CharStoryStage.Prelude) CharacterCreateYouth();
+	else currentCharStoryStage = CharStoryStage.Inactive;
 	}
 
 	private bool CheckIfStoryComplete()
@@ -842,31 +840,100 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void SetCharacterFacts()
 	{
-		var ds = DelusionStats.Instance;
-		var stats = ds != null ? ds.characterStats : null;
-		if (stats != null)
-		{
-			stats.charStoryYouth = m_chosenYouth;
-			stats.charStoryCareer = m_chosenCareer;
-			stats.charStoryDownfall = m_chosenDownfall;
-			ApplyBackstoryStat(stats.might, m_chosenYouth == CharBackstoryStat.Might || m_chosenCareer == CharBackstoryStat.Might || m_chosenDownfall == CharBackstoryStat.Might);
-			ApplyBackstoryStat(stats.guile, m_chosenYouth == CharBackstoryStat.Guile || m_chosenCareer == CharBackstoryStat.Guile || m_chosenDownfall == CharBackstoryStat.Guile);
-			ApplyBackstoryStat(stats.wisdom, m_chosenYouth == CharBackstoryStat.Wisdom || m_chosenCareer == CharBackstoryStat.Wisdom || m_chosenDownfall == CharBackstoryStat.Wisdom);
-			ApplyBackstoryStat(stats.persona, m_chosenYouth == CharBackstoryStat.Persona || m_chosenCareer == CharBackstoryStat.Persona || m_chosenDownfall == CharBackstoryStat.Persona);
-		}
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("charYouth", (int)m_chosenYouth);
-			save.Facts.SetFact("charCareer", (int)m_chosenCareer);
-			save.Facts.SetFact("charDownfall", (int)m_chosenDownfall);
-			save.Facts.SetFact("charCreated", true);
-			save.TriggerFactEvent();
-		}
-		if (ds != null)
-		{
-			ds.RefreshStats();
-		}
+	var stats = DelusionStats.Instance.characterStats;
+	switch (stats.charStoryYouth)
+	{
+		case CharBackstoryStat.Might:
+			DelusionSave.Instance.Facts.SetFact("charBrawler", true);
+			break;
+		case CharBackstoryStat.Guile:
+			DelusionSave.Instance.Facts.SetFact("charUrchin", true);
+			break;
+		case CharBackstoryStat.Wisdom:
+			DelusionSave.Instance.Facts.SetFact("charApprentice", true);
+			break;
+		case CharBackstoryStat.Persona:
+			DelusionSave.Instance.Facts.SetFact("charNoble", true);
+			break;
+	}
+	switch (stats.charStoryCareer)
+	{
+		case CharBackstoryStat.Might:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charSoldier", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charMerc", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charInquisitor", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charAssassin", true); break;
+			}
+			break;
+		case CharBackstoryStat.Guile:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charMuscle", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charThief", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charLoreBroker", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charFixer", true); break;
+			}
+			break;
+		case CharBackstoryStat.Wisdom:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charAdventurer", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charAetherist", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charScholar", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charPolitician", true); break;
+			}
+			break;
+		case CharBackstoryStat.Persona:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charBattleCo", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charNobleThief", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charOccultist", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charSocialite", true); break;
+			}
+			break;
+	}
+	switch (stats.charStoryDownfall)
+	{
+		case CharBackstoryStat.Might:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charTraumatised", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charDeserter", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charMiscast", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charDealer", true); break;
+			}
+			break;
+		case CharBackstoryStat.Guile:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charBetrayed", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charParanoid", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charOutlawCaster", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charCrimeLord", true); break;
+			}
+			break;
+		case CharBackstoryStat.Wisdom:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charRaider", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charHunted", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charAmbitious", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charBookseller", true); break;
+			}
+			break;
+		case CharBackstoryStat.Persona:
+			switch (stats.charStoryYouth)
+			{
+				case CharBackstoryStat.Might: DelusionSave.Instance.Facts.SetFact("charRigger", true); break;
+				case CharBackstoryStat.Guile: DelusionSave.Instance.Facts.SetFact("charDisgraced", true); break;
+				case CharBackstoryStat.Wisdom: DelusionSave.Instance.Facts.SetFact("charSkilledCaster", true); break;
+				case CharBackstoryStat.Persona: DelusionSave.Instance.Facts.SetFact("charMerchant", true); break;
+			}
+			break;
+	}
 	}
 
 	private static void ApplyBackstoryStat(StatCore core, bool chosen)
@@ -1220,28 +1287,30 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void ProgressCharacterStoryLogic(CharBackstoryStat statToChoose)
 	{
-		switch (currentCharStoryStage)
-		{
-			case CharStoryStage.Youth:
-				m_chosenYouth = statToChoose;
-				CharacterCreateCareer();
-				break;
-			case CharStoryStage.Career:
-				m_chosenCareer = statToChoose;
-				CharacterCreateDownfall();
-				break;
-			case CharStoryStage.Downfall:
-				m_chosenDownfall = statToChoose;
-				currentCharStoryStage = CharStoryStage.Prelude;
-				if (headerText != null)
-				{
-					headerText.text = GetStatTitle(CharStoryStage.Prelude, CharBackstoryStat.None);
-				}
-				UnityEngine.Debug.Log("[DelusionBooks] story choices complete -> Prelude (close note to finish)");
-				break;
-			default:
-				EndCharacterCreation();
-				break;
-		}
+	DelusionAudio.Instance.pageTurn.Play(DelusionAudio.Instance.GetFirstAvailableAudioSource());
+	switch (currentCharStoryStage)
+	{
+		case CharStoryStage.Youth:
+			DelusionStats.Instance.characterStats.charStoryYouth = statToChoose;
+			CharacterCreateCareer();
+			break;
+		case CharStoryStage.Career:
+			DelusionStats.Instance.characterStats.charStoryCareer = statToChoose;
+			headerText.text = DelusionTextFiles.Instance.GetText("CHAR_DOWNFALL");
+			currentCharStoryStage = CharStoryStage.Downfall;
+			GeneratePassiveButtons();
+			charCreateBackBtn.SetActive(true);
+			DelusionAudio.Instance.voiceOverAudio.Stop();
+			DelusionAudio.Instance.vo_Downfall.Play(DelusionAudio.Instance.voiceOverAudio);
+			break;
+		case CharStoryStage.Downfall:
+			DelusionStats.Instance.characterStats.charStoryDownfall = statToChoose;
+			DelusionStats.Instance.ApplyCharCreationDelusions();
+			DelusionStats.Instance.RefreshStoryModifiers();
+			currentCharStoryStage = CharStoryStage.Inactive;
+			DelusionGUI.Instance.DeactivateGUI();
+			SetCharacterFacts();
+			break;
+	}
 	}
 }
