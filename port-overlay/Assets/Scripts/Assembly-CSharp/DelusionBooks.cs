@@ -785,23 +785,19 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void StartCharCreation()
 	{
-		currentCharStoryStage = CharStoryStage.Youth;
-		var panels = DelusionCharPanels.Instance;
-		if (panels != null)
-		{
-			panels.ActivatePanel(DelusionCharPanels.ActiveCharacterPanel.charCreate);
-		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ActivateCharCreation();
-		}
-		GenerateCoreButtons();
-		if (headerText != null)
-		{
-			headerText.text = GetStatTitle(currentCharStoryStage, CharBackstoryStat.None);
-		}
-		UnityEngine.Debug.Log("[DelusionBooks] StartCharCreation (port)");
+	var stats = DelusionStats.Instance.characterStats;
+	if (stats.charStoryYouth != CharBackstoryStat.None && stats.charStoryCareer != CharBackstoryStat.None && stats.charStoryDownfall != CharBackstoryStat.None)
+	{
+		UnityEngine.Debug.Log("Character creation already completed; skipping character creation.");
+		currentCharStoryStage = CharStoryStage.Inactive;
+		return;
+	}
+	currentCharStoryStage = CharStoryStage.Prelude;
+	var title = DelusionTextFiles.Instance.GetText("CHAR_PRELUDE_TITLE");
+	var body = DelusionTextFiles.Instance.GetText("CHAR_PRELUDE");
+	StartQuestNote(title, body, false, null);
+	DelusionAudio.Instance.voiceOverAudio.Stop();
+	DelusionAudio.Instance.vo_GameStart.Play(DelusionAudio.Instance.voiceOverAudio);
 	}
 
 	public void CharacterCreateYouth()
