@@ -1463,8 +1463,24 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private void ChangeItemCategorySpecific(ActiveInventoryCategory newCategory, SubItemCategory subItemCategory)
 	{
-		SwitchInventoryCategory(newCategory, false);
-		UnityEngine.Debug.Log($"[DelusionInventory] ChangeItemCategorySpecific {newCategory}/{subItemCategory} (subcat filter pending)");
+	SwitchInventoryCategory(newCategory, false);
+	foreach (var itemInst in categoryItemList)
+	{
+		bool include = true;
+		if (activeSelectionMode == SelectionMode.EquipmentSelect)
+		{
+			if (itemInst.item.itemCategory == ItemCategory.USEABLE && !itemInst.item.usableEquip) include = false;
+		}
+		if (activeSelectionMode == SelectionMode.AlchemySelect)
+		{
+			if (!itemInst.item.isAlchemyIngredient) include = false;
+		}
+		if (include && itemInst.item.subItemCategory == subItemCategory)
+		{
+			subCategoryItemList.Add(itemInst);
+		}
+	}
+	currentlyUsedList = subCategoryItemList;
 	}
 
 	private void RemoveNullItemsFromLists()
