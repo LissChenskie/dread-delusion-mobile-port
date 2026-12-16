@@ -647,7 +647,13 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 	[IteratorStateMachine(typeof(_003CDelayedRestoreSaveable_003Ed__44))]
 	private IEnumerator DelayedRestoreSaveable(Dictionary<string, object> state, Dictionary<string, object> restoreState)
 	{
-		return null;
+	var saveables = UnityEngine.Object.FindObjectsOfType<SaveableObject>(true);
+	foreach (var saveable in saveables)
+	{
+		string id = saveable.GetUniqueIdentifier();
+		if (state.ContainsKey(id)) saveable.RestoreState(restoreState[id]);
+	}
+	yield break;
 	}
 
 	private PlayerData SaveActions(PlayerData data)

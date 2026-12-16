@@ -149,6 +149,11 @@ public class DemoManager : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedEndDemo_003Ed__11))]
 	private IEnumerator DelayedEndDemo()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(0.5f);
+	DelusionGUI.Instance.DeactivateGUI();
+	DelusionBooks.Instance.demoFinalNoteActive = true;
+	var title = DelusionTextFiles.Instance.GetText("DEMO_END_TITLE");
+	var body = DelusionTextFiles.Instance.GetText("DEMO_END");
+	DelusionBooks.Instance.StartQuestNote(title, body, false, null);
 	}
 }

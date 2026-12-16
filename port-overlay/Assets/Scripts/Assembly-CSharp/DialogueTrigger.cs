@@ -152,7 +152,9 @@ public class DialogueTrigger : MonoBehaviour
 
 	private IEnumerator IsReturning()
 	{
-		return null;
+	isReturning = true;
+	yield return new UnityEngine.WaitForSecondsRealtime(4f);
+	isReturning = false;
 	}
 
 	private void StartCharacterDialogue()
