@@ -584,20 +584,9 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public void ChangeCWKSnowLevel(int level)
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("CWKSnowLevel", level);
-			save.TriggerFactEvent();
-		}
-		try
-		{
-			m_CWKSnowChanged?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionDayNight] CWKSnowChanged failed: {ex.Message}");
-		}
-		UnityEngine.Debug.Log($"[DelusionDayNight] CWK snow level -> {level} (snow objects pending)");
+	DelusionSave.Instance.Facts.SetFact("CWK_SnowLevel", level);
+	// Порт: оригинал стреляет OnFactChange внутри FactDB.SetFact; в порту SetFact молчит, поэтому явный TriggerFactEvent (наблюдаемое поведение то же).
+	DelusionSave.Instance.TriggerFactEvent();
+	m_CWKSnowChanged?.Invoke();
 	}
 }
