@@ -246,6 +246,8 @@ public class PlayerAnimations : MonoBehaviour
 	private float weaponLayerTimer;
 
 	private Animator currentActiveAnimator;
+	// Оригинал: хранимый кватернион для Slerp в WeaponMovement (поле @592).
+	private UnityEngine.Quaternion m_weaponRotSlerp;
 
 	private Quaternion OLD_ROT;
 
@@ -345,25 +347,36 @@ public class PlayerAnimations : MonoBehaviour
 
 	private void WeaponAttackCharge()
 	{
+	var actions = DelusionPlayerActions.Instance;
+	if (actions == null || !actions.CheckIfPlayerActive()) return;
+	var weaponAnimator = ResolveWeaponAnimator();
+	if (weaponAnimator == null) return;
+	bool charge = false;
+	var input = DelusionInput.Instance;
+	if (input != null && input.isPressingAttack)
+	{
 		var weapons = DelusionPlayerWeapons.Instance;
-		float charge = weapons != null && weapons.bowReadyToFire ? 1f : 0f;
-		SetWeaponFloat("BowCharge", charge);
+		if (weapons != null && weapons.currentAttack != DelusionPlayerWeapons.AttackType.None) charge = true;
+	}
+	weaponAnimator.SetBool("attackCharge", charge);
 	}
 
 	private void WeaponMovement()
 	{
-		var animator = ResolveWeaponAnimator();
-		if (animator == null || !HasParam(animator, m_weaponParams, "Speed"))
-		{
-			return;
-		}
-		float speed = 0f;
-		var pm = PlayerMove.instance;
-		if (pm != null)
-		{
-			speed = pm.SpeedCalculation();
-		}
-		animator.SetFloat("Speed", speed, 0.1f, Time.unscaledDeltaTime);
+	var actions = DelusionPlayerActions.Instance;
+	if (actions == null || !actions.CheckIfPlayerActive()) return;
+	var weaponAnimator = ResolveWeaponAnimator();
+	if (weaponAnimator == null) return;
+	if (actions.playerState == DelusionPlayerActions.PlayerState.CastingSpell || actions.playerState == DelusionPlayerActions.PlayerState.UsingItem)
+	{
+		weaponAnimator.SetBool("inactive", true);
+	}
+	else if (weaponAnimator.runtimeAnimatorController != null)
+	{
+		weaponAnimator.SetBool("inactive", false);
+	}
+	m_weaponRotSlerp = UnityEngine.Quaternion.Slerp(m_weaponRotSlerp, itemCamera.transform.rotation, UnityEngine.Time.smoothDeltaTime * 10f);
+	weaponAnimator.transform.rotation = m_weaponRotSlerp;
 	}
 
 	public void TriggerPotionAnimation(GameObject[] potionArray)
