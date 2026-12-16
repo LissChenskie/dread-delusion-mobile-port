@@ -443,10 +443,13 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void OpenMap()
 	{
-		// Порт (batch48): панель карты — авторский MapUserInterface в панели; сама карта — отдельный батч.
+	if (DelusionPlayerActions.Instance.CheckIfPlayerIdle())
+	{
 		ToggleCharPanelCanvas(GamePanelState.activePanel);
-		UpdateMainGameState();
-		UnityEngine.Debug.Log("[DelusionGUI] OpenMap (port): map UI port pending");
+		DelusionCharPanels.Instance.ActivateQuest();
+		DelusionCharPanels.Instance.SelectSubCatThree(true);
+		DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.journalOpen);
+	}
 	}
 
 	public void ActivateDialogueSpeech()
