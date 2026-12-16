@@ -651,32 +651,48 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void StartSingleText()
 	{
-		hasImage = false;
-		SetSingleLayout();
-		if (titleAndImagePage != null) titleAndImagePage.SetActive(false);
-		RefreshBook();
+	currentBookState = BookState.SingleText;
+	doublePageBackImgs.SetActive(false);
+	page2.SetActive(false);
+	titleAndImagePage.SetActive(false);
+	page1_Text.gameObject.SetActive(true);
 	}
 
 	private void StartSingleImage()
 	{
-		hasImage = true;
-		SetSingleLayout();
-		RefreshBook();
+	if (currentBookData != null && currentBookData.bookSpriteID == null)
+	{
+		UnityEngine.Debug.LogWarning(currentBookData.bookTitle + " does not have a book sprite!");
+	}
+	currentBookState = BookState.SingleImage;
+	doublePageBackImgs.SetActive(false);
+	page2.SetActive(false);
+	titleAndImagePage.SetActive(true);
+	page1_Text.gameObject.SetActive(false);
 	}
 
 	private void StartDoubleText()
 	{
-		hasImage = false;
-		SetDoubleLayout();
-		if (titleAndImagePage != null) titleAndImagePage.SetActive(false);
-		RefreshBook();
+	currentBookState = BookState.DoubleText;
+	doublePageBackImgs.SetActive(true);
+	doublePages = true;
+	page2.SetActive(true);
+	titleAndImagePage.SetActive(false);
+	page1_Text.gameObject.SetActive(true);
 	}
 
 	private void StartDoubleImage()
 	{
-		hasImage = true;
-		SetDoubleLayout();
-		RefreshBook();
+	if (currentBookData != null && currentBookData.bookSpriteID == null)
+	{
+		UnityEngine.Debug.LogWarning(currentBookData.bookTitle + " does not have a book sprite!");
+	}
+	currentBookState = BookState.DoubleImage;
+	doublePageBackImgs.SetActive(true);
+	doublePages = true;
+	page2.SetActive(true);
+	titleAndImagePage.SetActive(true);
+	page1_Text.gameObject.SetActive(false);
 	}
 
 	private void RefreshBook()
