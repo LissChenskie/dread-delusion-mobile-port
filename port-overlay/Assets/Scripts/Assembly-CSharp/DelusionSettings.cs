@@ -668,10 +668,10 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetWobblyGraphics()
 	{
-		if (settings == null) settings = new GameSettings();
-		settings.wobblyGraphics = wobblyGraphics != null ? wobblyGraphics.isOn : !settings.wobblyGraphics;
-		ApplyWobblyGraphics();
-		SaveSettings();
+	settings.wobblyGraphics = !settings.wobblyGraphics;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyWobblyGraphics()
@@ -681,10 +681,10 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetWobblyTextures()
 	{
-		if (settings == null) settings = new GameSettings();
-		settings.wobblyTextures = wobblyTextures != null ? wobblyTextures.isOn : !settings.wobblyTextures;
-		ApplyWobblyTextures();
-		SaveSettings();
+	settings.wobblyTextures = !settings.wobblyTextures;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyWobblyTextures()
@@ -694,10 +694,10 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetRetroResolution()
 	{
-		if (settings == null) settings = new GameSettings();
-		settings.retroResolution = retroResolution != null ? retroResolution.isOn : !settings.retroResolution;
-		ApplyRetroResolution();
-		SaveSettings();
+	settings.retroResolution = !settings.retroResolution;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyRetroResolution()
