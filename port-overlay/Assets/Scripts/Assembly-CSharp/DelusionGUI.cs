@@ -439,12 +439,79 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ToggleCharPanelCanvas(GamePanelState newGamePanelState)
 	{
-		gamePanelState = newGamePanelState;
-		if (gamePanelCanvas != null)
-		{
-			gamePanelCanvas.SetActive(newGamePanelState != GamePanelState.inactive);
-		}
-		UnityEngine.Debug.Log($"[DelusionGUI] ToggleCharPanelCanvas -> {newGamePanelState}");
+	UnityEngine.Debug.Log(string.Format("DelusionGUI.ToggleCharPanelCanvas called -- GUI Mode set to : {0}", newGamePanelState));
+	switch (newGamePanelState)
+	{
+		case GamePanelState.inactive:
+			gamePanelState = GamePanelState.inactive;
+			gamePanelCanvas.SetActive(false);
+			DelusionCharPanels.Instance.DisableAllPanels();
+			hudToggle.SetActive(true);
+			DelusionCharPanels.Instance.CancelInvoke();
+			break;
+		case GamePanelState.activePanel:
+			gamePanelState = GamePanelState.activePanel;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivateCharPanels();
+			hudToggle.SetActive(false);
+			break;
+		case GamePanelState.activeSpeech:
+			gamePanelState = GamePanelState.activeSpeech;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivatePanel(DelusionCharPanels.ActiveCharacterPanel.speech);
+			hudToggle.SetActive(false);
+			break;
+		case GamePanelState.activeChoice:
+			gamePanelState = GamePanelState.activeChoice;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivatePanel(DelusionCharPanels.ActiveCharacterPanel.choice);
+			hudToggle.SetActive(false);
+			break;
+		case GamePanelState.activeRoll:
+			gamePanelState = GamePanelState.activeRoll;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivateRoll();
+			hudToggle.SetActive(true);
+			break;
+		case GamePanelState.activeRest:
+			gamePanelState = GamePanelState.activeRest;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivateRest();
+			hudToggle.SetActive(true);
+			break;
+		case GamePanelState.activeBook:
+			gamePanelState = GamePanelState.activeBook;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivateBook();
+			hudToggle.SetActive(false);
+			break;
+		case GamePanelState.activeQuestNote:
+			gamePanelState = GamePanelState.activeQuestNote;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivateQuestNote();
+			hudToggle.SetActive(false);
+			break;
+		case GamePanelState.activeCharCreation:
+			gamePanelState = GamePanelState.activeCharCreation;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivateCharCreation();
+			hudToggle.SetActive(false);
+			break;
+		case GamePanelState.cinematic:
+			gamePanelState = GamePanelState.cinematic;
+			gamePanelCanvas.SetActive(false);
+			DelusionCharPanels.Instance.DisableAllPanels();
+			hudToggle.SetActive(false);
+			DelusionCharPanels.Instance.CancelInvoke();
+			break;
+		case GamePanelState.debugSpawn:
+			gamePanelState = GamePanelState.debugSpawn;
+			gamePanelCanvas.SetActive(true);
+			DelusionCharPanels.Instance.ActivateDebugSpawn();
+			hudToggle.SetActive(false);
+			break;
+	}
+	UpdateMainGameState();
 	}
 
 	public void GUIChangeEvent()
