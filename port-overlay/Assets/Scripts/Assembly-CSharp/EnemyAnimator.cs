@@ -741,11 +741,12 @@ public class EnemyAnimator : MonoBehaviour
 
 	public void OnDamage()
 	{
-		AnimTrigger("Damage");
-		if (DAMAGE_FLASH_ENABLED)
-		{
-			damageFlashStrength = damageFlashIntensity > 0f ? damageFlashIntensity : 1f;
-		}
+	if (controller.myStats.enemyIsDying) return;
+	animator.SetTrigger("takeDamage");
+	animator.SetLayerWeight(1, 1f);
+	if (controller.IsBlocking()) blockEffect.Play();
+	StartCoroutine(DamageTimer());
+	damageFlashStrength = 1f;
 	}
 
 	internal void ActivateParry()
@@ -859,7 +860,9 @@ public class EnemyAnimator : MonoBehaviour
 
 	public void OnIdleEnter(float lookTimer)
 	{
-		// IdleAnimationTimer — заглушка-итератор базы; смена idle-анимации по таймеру позже.
+	StopAllCoroutines();
+	if (lookTimer > 0f) StartCoroutine(IdleAnimationTimer(lookTimer));
+	animator.SetLayerWeight(1, 0f);
 	}
 
 	[IteratorStateMachine(typeof(_003CIdleAnimationTimer_003Ed__95))]
