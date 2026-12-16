@@ -398,7 +398,7 @@ public class AirshipController : MonoBehaviour, ISaveable
 	public void Start()
 	{
 		// Оригинал (batch291, ISIL Start): подписки на смерть/телепорт игрока и выход с корабля (отписки — в OnDestroy).
-		DelusionPlayerActions.Instance.OnPlayerDeath += StopUsing;
+		DelusionPlayerActions.Instance.OnPlayerDeath += StopUsingWithAnchor;
 		DelusionPlayerActions.Instance.OnTeleport += OnTeleport;
 		DelusionInput.Instance.Ship_Exit += StopUsingWithAnchor;
 		if (!string.IsNullOrEmpty(preLoadedDock))
@@ -422,7 +422,7 @@ public class AirshipController : MonoBehaviour, ISaveable
 	{
 	if (UnityEngine.Application.isPlaying && DelusionPlayerActions.Instance != null)
 	{
-		DelusionPlayerActions.Instance.OnPlayerDeath -= StopUsing;
+		DelusionPlayerActions.Instance.OnPlayerDeath -= StopUsingWithAnchor;
 		DelusionPlayerActions.Instance.OnTeleport -= OnTeleport;
 		DelusionInput.Instance.Ship_Exit -= StopUsingWithAnchor;
 	}
