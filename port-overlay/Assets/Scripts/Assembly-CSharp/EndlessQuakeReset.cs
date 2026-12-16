@@ -13,7 +13,7 @@ public class EndlessQuakeReset : MonoBehaviour
 
 	private void OnDisable()
 	{
-		
+	CancelInvoke("ResetEarthquake");
 	}
 
 	private void ResetEarthquake()

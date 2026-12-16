@@ -165,6 +165,12 @@ public class DoorsDelusion : UsableBase, ISaveable
 			}
 			UnityEngine.Debug.Log($"[Doors] '{name}' animator params: {names}");
 		}
+		// Оригинал (batch292, ISIL Awake): подписка на idle-стейт аниматора двери.
+		if (animIdleStateListener != null)
+		{
+			animIdleStateListener.IdleStateEntered += AnimIdleStateListener_IdleStateEntered;
+			animEventsSubscribed = true;
+		}
 	}
 
 	public override void OnStart()
@@ -175,10 +181,19 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	private void OnEnable()
 	{
+	StopAllCoroutines();
+	isAnimating = false;
+	animDisablePending = false;
+	doorAnim.enabled = true;
+	doorAnim.Play("Closed");
 	}
 
 	private void OnDestroy()
 	{
+	if (animEventsSubscribed)
+	{
+		animIdleStateListener.IdleStateEntered -= AnimIdleStateListener_IdleStateEntered;
+	}
 	}
 
 	public override void PlayerUse()

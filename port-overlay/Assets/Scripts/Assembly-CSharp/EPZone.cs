@@ -110,6 +110,15 @@ public class EPZone : MonoBehaviour
 
 	private void OnDisable()
 	{
+	ActivateItems(false);
+	playerInside = false;
+	if (loopGoing)
+	{
+		transProg = 1f;
+		transition.CompleteFadeOut();
+		loopGoing = false;
+		ActivateItems(false);
+	}
 	}
 
 	private void Update()

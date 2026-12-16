@@ -8,6 +8,7 @@ public class ConfirmPanel_ResetControls : ConfirmPanelStates
 
 	public override void OnCancel()
 	{
+	DelusionMenu.Instance.DeactivateConfirmScreen();
 	}
 
 	public override void OnAccept()

@@ -28,7 +28,7 @@ public class CreditTextAnimHelper : MonoBehaviour
 
 	private void OnDisable()
 	{
-		
+	c.gameObject.SetActive(false);
 	}
 
 	private void Update()
