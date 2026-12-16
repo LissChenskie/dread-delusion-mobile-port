@@ -350,7 +350,15 @@ public class ThrowableItem : WeaponColliderBase
 
 	private void CombatDummy(Collider other)
 	{
-		UnityEngine.Debug.Log($"[ThrowableItem] combat dummy hit '{other.gameObject.name}' dmg={Damage():F0}");
+	var dummy = other.gameObject.GetComponent<CombatDummy>();
+	if (dummy != null)
+	{
+		dummy.ApplyDamage(damage);
+		if (weaponOwner == WeaponOwner.Player)
+		{
+			DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.weaponClash);
+		}
+	}
 	}
 
 	private void Explode()
@@ -443,7 +451,8 @@ public class ThrowableItem : WeaponColliderBase
 
 	private void SmashableHit(Collider other)
 	{
-		UnityEngine.Debug.Log($"[ThrowableItem] smash hit '{other.gameObject.name}'");
+	other.transform.SendMessage("Smash");
+	Destroy(gameObject);
 	}
 
 	private void PlayerDamage(Collider other)

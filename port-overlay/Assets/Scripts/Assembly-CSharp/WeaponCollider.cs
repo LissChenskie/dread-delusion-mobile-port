@@ -99,12 +99,26 @@ public class WeaponCollider : WeaponColliderBase
 
 	private void SmashHit(Collider other)
 	{
-		UnityEngine.Debug.Log($"[WeaponCollider] smash hit '{other.gameObject.name}' dmg={damage}");
+	if (weaponOwner == WeaponOwner.Player)
+	{
+		UnityEngine.Debug.Log("SmashHit");
+		objectsHit.Add(other.gameObject);
+		other.transform.SendMessage("Smash");
+		DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.weaponClash);
+	}
 	}
 
 	private void CombatDummy(Collider other)
 	{
-		UnityEngine.Debug.Log($"[WeaponCollider] combat dummy hit '{other.gameObject.name}' dmg={damage}");
+	var dummy = other.gameObject.GetComponent<CombatDummy>();
+	if (dummy != null)
+	{
+		dummy.ApplyDamage(damage);
+		if (weaponOwner == WeaponOwner.Player)
+		{
+			DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.weaponClash);
+		}
+	}
 	}
 
 	private void PlayerHit(Collider other)

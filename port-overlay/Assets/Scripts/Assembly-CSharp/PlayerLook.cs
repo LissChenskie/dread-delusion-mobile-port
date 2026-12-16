@@ -257,7 +257,7 @@ public class PlayerLook : MonoBehaviour
 
 	public void LookReenable()
 	{
-		Debug.Log("[PlayerLook] LookReenable");
+	enabled = true;
 	}
 
 	private float ReadLookX()
