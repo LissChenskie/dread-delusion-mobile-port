@@ -669,55 +669,28 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void WorldCinematicEnded()
 	{
-		if (cinemaState != CinemaState.WorldCinematic)
-		{
-			return;
-		}
-		cinemaState = CinemaState.Inactive;
-		endCinematicInProgress = null;
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.EnableWorldCinematics(false, false, false);
-		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ToggleCinematics(false, DelusionGUI.MenuState.inactive);
-		}
-		try
-		{
-			OnCinematicComplete?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionCinematics] OnCinematicComplete failed: {ex.Message}");
-		}
-		UnityEngine.Debug.Log("[DelusionCinematics] WorldCinematicEnded");
+	if (cinemaState == CinemaState.Inactive) return;
+	if (endCinematicInProgress != null) StopCoroutine(endCinematicInProgress);
+	endCinematicInProgress = StartCoroutine(EndWorldCinematic());
 	}
 
 	private IEnumerator EndWorldCinematic()
 	{
-	var rsm = RegionSceneManager.Instance;
-	System.Func<bool> ready = () => rsm == null || !rsm.IsLoadingOrUnloading();
-	yield return new WaitUntil(ready);
-	var dm = DelusionManager.Instance;
-	if (dm != null) dm.UpdateState((DelusionManager.GameState)9);
-	var actions = DelusionPlayerActions.Instance;
-	if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.ScreenFade;
-	var gui = DelusionGUI.Instance;
-	if (gui != null && gui.fadeCanvasScript != null)
-	{
-		gui.fadeCanvasScript.gameObject.SetActive(true);
-		gui.fadeCanvasScript.StartScreenFadeWhile(1f, ready, false, false);
-	}
-	yield return new WaitForSecondsRealtime(1f);
-	if (dm != null) dm.EnableWorldCinematics(false, true, false);
+	DelusionManager.Instance.UpdateState(DelusionManager.GameState.PLAYER_DISABLED);
+	DelusionPlayerActions.Instance.playerState = DelusionPlayerActions.PlayerState.ScreenFade;
+	DelusionGUI.Instance.fadeCanvasScript.gameObject.SetActive(true);
+	DelusionGUI.Instance.fadeCanvasScript.StartScreenFadeWhile(1f, RegionSceneManager.Instance.IsLoadingOrUnloading, false, false);
+	yield return new UnityEngine.WaitForSecondsRealtime(1f);
+	DelusionManager.Instance.EnableWorldCinematics(false, true, false);
 	cinemaState = CinemaState.Inactive;
-	CheckCinemaManager();
+	if (CheckCinemaManager())
+	{
+		worldCinemaManager.DisableAllScenes();
+	}
 	StopCoroutine("DelayedEndCall");
 	StartCoroutine("DelayedEndCall");
-	if (gui != null) gui.ToggleCinematics(false, nextState);
+	DelusionGUI.Instance.ToggleCinematics(false, DelusionGUI.MenuState.inactive);
+	endCinematicInProgress = null;
 	}
 
 	private IEnumerator DelayedEndCall()
