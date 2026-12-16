@@ -366,19 +366,11 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private List<string> ReturnHallowMapList()
 	{
-		var result = new List<string>();
-		var ds = DelusionStats.Instance;
-		if (ds != null && ds.characterStats != null && ds.characterStats.mapMarkersList != null)
-		{
-			foreach (var id in ds.characterStats.mapMarkersList)
-			{
-				if (id != null && id.IndexOf("Hallow", StringComparison.OrdinalIgnoreCase) >= 0)
-				{
-					result.Add(id);
-				}
-			}
-		}
-		return result;
+	var result = new List<string>();
+	result.Add("hallowMid");
+	result.Add("hallowWest");
+	result.Add("hallowEast");
+	return result;
 	}
 
 	private int ChartRewardCalculate(int amount, int goldPerChart)
