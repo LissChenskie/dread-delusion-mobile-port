@@ -614,12 +614,40 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ClearSelectedObject()
 	{
-		UnityEngine.Debug.Log("[DelusionGUI] ClearSelectedObject (port)");
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
 	}
 
 	public void ChangeControlInput()
 	{
-		UnityEngine.Debug.Log("[DelusionGUI] ChangeControlInput (port): touch controls are SimpleInput-backed");
+	if (menuState == MenuState.inactive)
+	{
+		if (gamePanelState == GamePanelState.inactive)
+		{
+			if (DelusionInput.Instance != null)
+			{
+				DelusionInput.ActionMapState map = DelusionPlayerActions.Instance.CheckAirshipActive() ? DelusionInput.ActionMapState.Airship : DelusionInput.ActionMapState.Player;
+				DelusionInput.Instance.SwitchActionMap(map);
+			}
+			cursorEnabled = DelusionCharPanels.Instance.playerHousePanel.gameObject.activeInHierarchy;
+		}
+		else if (gamePanelState == GamePanelState.activeSpeech)
+		{
+			DelusionInput.Instance.SwitchActionMap(DelusionInput.ActionMapState.UI);
+			cursorEnabled = false;
+			return;
+		}
+		else
+		{
+			DelusionInput.Instance.SwitchActionMap(DelusionInput.ActionMapState.UI);
+			cursorEnabled = true;
+			return;
+		}
+	}
+	else
+	{
+		DelusionInput.Instance.SwitchActionMap(DelusionInput.ActionMapState.UI);
+		cursorEnabled = true;
+	}
 	}
 
 	private void MouseDeactivate()
