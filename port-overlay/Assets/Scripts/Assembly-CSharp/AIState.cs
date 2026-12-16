@@ -98,7 +98,7 @@ public abstract class AIState : Node
 
 	public override object GetValue(NodePort port)
 	{
-		return null;
+		return output;
 	}
 
 	public virtual void ClearState()

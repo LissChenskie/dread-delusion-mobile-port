@@ -20,7 +20,7 @@ public abstract class AITransition : Node
 
 	public override object GetValue(NodePort port)
 	{
-		return null;
+		return output;
 	}
 
 	protected AIState Traverse(string portName)
