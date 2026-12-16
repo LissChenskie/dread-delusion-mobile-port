@@ -380,8 +380,8 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void UpdateLanguageLabel(int langIndex)
 	{
-		// LocalisedMenuText тянет текст по ключу из DelusionTextFiles — пока только лог выбора.
-		UnityEngine.Debug.Log($"[DelusionSettings] UpdateLanguageLabel index={langIndex}");
+	if (langIndex == -1) settingLanguageName.key = "AUTOMATIC_LANGUAGE";
+	else settingLanguageName.key = "THIS_LANGUAGE";
 	}
 
 	private DelusionLanguage SystemLanguageToDelusionLanguage()

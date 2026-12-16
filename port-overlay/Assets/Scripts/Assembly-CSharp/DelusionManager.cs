@@ -1254,7 +1254,9 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void DemoComplete()
 	{
-		UnityEngine.Debug.Log("[DelusionManager] DemoComplete (port): demo end screen pending");
+	screenshotCanvas.alpha = 0f;
+	DelusionCinematics.Instance.StartDemoCTA();
+	StartCoroutine(DemoCompleteTimer());
 	}
 
 	[IteratorStateMachine(typeof(_003CDemoCompleteTimer_003Ed__112))]

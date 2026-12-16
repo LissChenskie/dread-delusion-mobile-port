@@ -317,7 +317,7 @@ public class PlayerHousePanel : MonoBehaviour
 
 	public void FurnitureBtn_Info()
 	{
-		UnityEngine.Debug.Log("[PlayerHousePanel] FurnitureBtn_Info (port): info panel pending");
+	DelusionNote.Instance.StartSimpleNote("FactionQuill", "HOUSE_NOTE_FURNISH", false);
 	}
 
 	public void FurnitureBtn_Construction()

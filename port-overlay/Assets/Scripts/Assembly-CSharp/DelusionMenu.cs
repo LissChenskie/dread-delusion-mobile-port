@@ -290,8 +290,9 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void AfterRefreshSaveButtons()
 	{
-		// Кнопки слотов уже переключены в ToggleSaveButtons; здесь — только лог.
-		UnityEngine.Debug.Log("[DelusionMenu] AfterRefreshSaveButtons (port)");
+	if (DelusionManager.Instance.demoMode) demoLoadScreen.SetActive(true);
+	else loadScreen.SetActive(true);
+	DelusionGUI.Instance.GUIChangeEvent();
 	}
 
 	public void ActivateOptionsScreen()

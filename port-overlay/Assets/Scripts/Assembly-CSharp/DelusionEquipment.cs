@@ -462,7 +462,7 @@ public class DelusionEquipment : MonoSingleton<DelusionEquipment>
 
 	public void UnequipSpellMessage()
 	{
-		UnityEngine.Debug.Log("[DelusionEquipment] UnequipSpellMessage (port)");
+	DelusionNote.Instance.StartSimpleNote("IconSpells", "NOTE_SPELL_UNEQUIPPED", false);
 	}
 
 	private ItemInstance NextEquippedInArray(ItemInstance[] array)
