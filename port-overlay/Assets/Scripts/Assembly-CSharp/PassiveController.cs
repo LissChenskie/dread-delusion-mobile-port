@@ -340,7 +340,13 @@ public class PassiveController : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CGoToNextPoint_003Ed__38))]
 	private IEnumerator GoToNextPoint()
 	{
-		return null;
+	patrolPaused = true;
+	yield return new UnityEngine.WaitForSeconds(patrolPauseTime);
+	patrolPaused = false;
+	if (followingPlayer) yield break;
+	if (patrolPoints == null || patrolPoints.Length == 0) yield break;
+	agent.destination = patrolPoints[destPoint].position;
+	destPoint = (destPoint + 1) % patrolPoints.Length;
 	}
 
 	public void Respawn()
