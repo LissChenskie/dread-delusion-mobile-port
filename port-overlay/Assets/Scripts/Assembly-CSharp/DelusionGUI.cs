@@ -384,17 +384,30 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ToggleMenuCanvas(MenuState newMenuState, bool hasSound)
 	{
-		menuState = newMenuState;
-		bool menuOn = newMenuState != MenuState.inactive;
-		if (menuCanvas != null)
-		{
-			menuCanvas.SetActive(menuOn);
-		}
-		if (hudCanvas != null)
-		{
-			hudCanvas.SetActive(!menuOn);
-		}
-		UnityEngine.Debug.Log($"[DelusionGUI] ToggleMenuCanvas -> {newMenuState}");
+	UnityEngine.Debug.Log(string.Format("ToggleMenuCanvas called : {0}", newMenuState));
+	if (newMenuState == MenuState.inactive)
+	{
+		menuState = MenuState.inactive;
+		menuCanvas.SetActive(false);
+		hudCanvas.SetActive(true);
+	}
+	else if (newMenuState == MenuState.pause)
+	{
+		menuState = MenuState.pause;
+		menuCanvas.SetActive(true);
+		DelusionMenu.Instance.ActivateMenu(hasSound);
+		if (DelusionPlayerActions.Instance.equipmentItemUsed != (DelusionPlayerActions.EquipmentItemUsed)2) hudCanvas.SetActive(false);
+	}
+	else if (newMenuState == MenuState.title)
+	{
+		menuState = MenuState.title;
+		menuCanvas.SetActive(true);
+		DelusionMenu.Instance.ActivateMenu(hasSound);
+		hudCanvas.SetActive(false);
+	}
+	UpdateMainGameState();
+	ChangeControlInput();
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
 	}
 
 	public void ShowHUDWhileOnAirship(bool show)
