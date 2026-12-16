@@ -545,33 +545,44 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateInventoryButton()
 	{
-		PlayAudioJournalOpen();
-		ActivateInventory();
+	ActivateInventory();
+	PlayAudioStainGlassButtons();
 	}
 
 	public void ActivateInventory()
 	{
-		ActivatePanel(ActiveCharacterPanel.inventory);
-		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.StartInventoryDisplay();
-		}
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.inventory;
+	journalContainer.SetActive(true);
+	inventoryPanel.SetActive(true);
+	itemPanel.SetActive(true);
+	mainPanel.SetActive(true);
+	itemAcceptButton.SetActive(false);
+	DelusionInventory.Instance.StartInventoryDisplay();
+	EnableSubCategories(true);
+	SetSelectedMainTab(ActiveCharacterPanel.inventory);
 	}
 
 	public void ActivateShop(List<ItemInstance> buyList, SellCategory[] sellCats)
 	{
-		ActivatePanel(ActiveCharacterPanel.shop);
-		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.StartShop(buyList, sellCats);
-		}
+	foreach (var go in requiredParents) go.SetActive(true);
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.shop;
+	journalContainer.SetActive(true);
+	inventoryPanel.SetActive(true);
+	itemPanel.SetActive(true);
+	mainPanel.SetActive(true);
+	itemAcceptButton.SetActive(false);
+	DelusionInventory.Instance.StartShop(buyList, sellCats);
+	EnableSubCategories(false);
+	closePanelsTab.SetActive(true);
+	charPanelsDirector.Play();
+	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.stainGlassButtons);
 	}
 
 	public void ActivateAirship()
 	{
-		ActivatePanel(ActiveCharacterPanel.airship);
+	ActivateCraft(ActiveCharacterPanel.airship, true);
 	}
 
 	public void ActivateAlchemy(bool animates)
