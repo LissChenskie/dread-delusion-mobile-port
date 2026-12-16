@@ -2704,20 +2704,17 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		{
 			ds.ResetHealthOnDeath();
 		}
+		int totalDeaths;
+		DelusionSave.Instance.Facts.GetFact("totalPlayerDeaths", out totalDeaths);
+		totalDeaths++;
+		DelusionSave.Instance.Facts.SetFact("totalPlayerDeaths", totalDeaths);
 		var spawn = CalculateNearestDeathRespawn();
 		if (spawn != null)
 		{
 			PortPositionStore.Teleport(PlayerMove.instance, spawn.position);
 		}
-		try
-		{
-			OnPlayerDeathRespawn?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionPlayerActions] OnPlayerDeathRespawn failed: {ex.Message}");
-		}
-		UnityEngine.Debug.Log("[DelusionPlayerActions] respawned (port)");
+		OnPlayerDeathRespawn?.Invoke();
+		DelusionManager.Instance.UpdateState(DelusionManager.GameState.RUNNING);
 	}
 
 	public void QuestTransitionComplete()
