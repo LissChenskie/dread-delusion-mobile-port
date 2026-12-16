@@ -725,14 +725,6 @@ public class EnemyStats : MonoBehaviour
 		if (killedByPlayer)
 	{
 			wasKilledByPlayer = true;
-			// Порт (batch68): счётчик убийств игрока; в декодированном Die отсутствует, сохранён для DelusionBooks.
-			var killSave = DelusionSave.Instance;
-			if (killSave != null && killSave.Facts != null)
-	{
-				int kills;
-				killSave.Facts.GetFact("playerKills", out kills);
-				killSave.Facts.SetFact("playerKills", kills + 1);
-			}
 			if (controller != null && controller.deathGivesReputation)
 	{
 				var regions = DelusionRegions.Instance;

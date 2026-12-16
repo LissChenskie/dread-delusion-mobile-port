@@ -235,24 +235,36 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	public void EnemyKilled(bool killedByPlayer)
 	{
-		m_killed = true;
-		StoreKillData();
-		StoreKillEnemyID();
-		var save = DelusionSave.Instance;
-		if (save != null && !string.IsNullOrEmpty(setNormalFact))
+	UnityEngine.Debug.Log("[EnemyKilled]: By player?: " + killedByPlayer.ToString());
+	if (enemyLoot != null && !enemyLoot.dropsNothing)
+	{
+		UnityEngine.Debug.Log("time 2 spawn");
+		bool hard = DelusionManager.Instance.CheckHardMode();
+		GameObject[] commonArray = hard ? enemyLoot.lootDropItems_Common_Hard : enemyLoot.lootDropItems_Common;
+		GameObject[] rareArray = hard ? enemyLoot.lootDropItems_Rare_Hard : enemyLoot.lootDropItems_Rare;
+		if (enemyLoot.rareDropChance > 0f && rareArray != null && enemyLoot.rareDropChance > UnityEngine.Random.Range(0f, 1f))
 		{
-			save.Facts.SetFact(setNormalFact, setFactBool);
-			save.TriggerFactEvent();
+			enemyLoot.SpawnFromArray(rareArray);
 		}
-		if (simpleTaskTrig != null)
+		else
 		{
-			simpleTaskTrig.ActivateTask();
+			enemyLoot.SpawnFromArray(commonArray);
 		}
-		if (killedByPlayer)
-		{
-			SetupLoot();
-		}
-		DisableEnemy();
+	}
+	respawn.ToggleActivate(false);
+	DisableEnemy();
+	if (canRespawn) respawn.OverrideDaysUntilSpawn(maxDaysUntilRespawn);
+	if (QuestObjectRef != null) QuestObjectRef.CallKilled();
+	if (simpleTaskTrig != null) simpleTaskTrig.ActivateTask();
+	if (killedByPlayer) StoreKillData();
+	if (savesKillData && !string.IsNullOrEmpty(optionalEnemyID))
+	{
+		DelusionSave.Instance.Facts.SetFact(optionalEnemyID + "Killed", true);
+	}
+	if (!string.IsNullOrEmpty(setNormalFact))
+	{
+		DelusionSave.Instance.Facts.SetFact(setNormalFact, setFactBool);
+	}
 	}
 
 	private void SetupLoot()
@@ -277,29 +289,29 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	public void StoreKillData()
 	{
-		if (!savesKillData)
-		{
-			return;
-		}
-		if (respawn != null)
-		{
-			respawn.ToggleActivate(true);
-			respawn.OverrideDaysUntilSpawn(maxDaysUntilRespawn);
-		}
+	if (!savesKillData) return;
+	if (DelusionSave.Instance == null) return;
+	string enemyType = enemyController.myCombatantType.ToString();
+	string faction = enemyController.myFaction.ToString();
+	int total;
+	DelusionSave.Instance.Facts.GetFact("totalPlayerKills", out total);
+	int byType;
+	DelusionSave.Instance.Facts.GetFact(enemyType + "Killed", out byType);
+	int byFaction;
+	DelusionSave.Instance.Facts.GetFact(faction + "Killed", out byFaction);
+	total++;
+	byType++;
+	byFaction++;
+	DelusionSave.Instance.Facts.SetFact("totalPlayerKills", total);
+	DelusionSave.Instance.Facts.SetFact(enemyType + "Killed", byType);
+	DelusionSave.Instance.Facts.SetFact(faction + "Killed", byFaction);
 	}
 
 	public void StoreKillEnemyID()
 	{
-		if (string.IsNullOrEmpty(optionalEnemyID))
-		{
-			return;
-		}
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact(optionalEnemyID + "Killed", true);
-			save.TriggerFactEvent();
-		}
+	if (!savesKillData) return;
+	if (string.IsNullOrEmpty(optionalEnemyID)) return;
+	DelusionSave.Instance.Facts.SetFact(optionalEnemyID + "Killed", true);
 	}
 
 	public void RespawnEnemy(bool overrideCanRespawn, Action onRespawn = null)

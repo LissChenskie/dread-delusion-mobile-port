@@ -36,7 +36,7 @@ public class EnemyLootDrop : MonoBehaviour
 		SpawnFromArray(array);
 	}
 
-	private void SpawnFromArray(GameObject[] objArray)
+	internal void SpawnFromArray(GameObject[] objArray)
 	{
 		if (objArray == null || objArray.Length == 0)
 		{
