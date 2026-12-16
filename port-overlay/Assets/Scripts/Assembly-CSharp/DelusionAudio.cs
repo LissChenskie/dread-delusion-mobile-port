@@ -225,7 +225,7 @@ public class DelusionAudio : MonoSingleton<DelusionAudio>
 		}
 	}
 
-	private AudioSource GetFirstAvailableAudioSource()
+	internal AudioSource GetFirstAvailableAudioSource()
 	{
 		if (srcs == null)
 		{
