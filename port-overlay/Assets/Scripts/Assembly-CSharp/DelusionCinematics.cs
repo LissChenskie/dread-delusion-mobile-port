@@ -579,19 +579,19 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	private void DisableAllBootCinematicObjs()
 	{
-		if (startupLogosAnim != null)
-		{
-			startupLogosAnim.gameObject.SetActive(false);
-		}
-		if (demoCTA != null)
-		{
-			demoCTA.alpha = 0f;
-			demoCTA.gameObject.SetActive(false);
-		}
-		if (videoPlayerImage != null)
-		{
-			videoPlayerImage.gameObject.SetActive(false);
-		}
+	cinemaState = CinemaState.Inactive;
+	UnityEngine.Debug.Log("[CINEMATICS] (2) DisableAllCinematicObjs.");
+	startupLogosAnim.gameObject.SetActive(false);
+	if (demoCTA != null)
+	{
+		demoCTA.gameObject.SetActive(false);
+		demoCTA.alpha = 0f;
+	}
+	CinematicsCanvas.gameObject.SetActive(false);
+	dialogueCutscenesCanvas.transform.parent.gameObject.SetActive(false);
+	videoPlayer.Stop();
+	videoPlayer.transform.parent.gameObject.SetActive(false);
+	videoPlayer.gameObject.SetActive(false);
 	}
 
 	public void TrySkipCinematic()
