@@ -102,6 +102,23 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 
 	private void LoadTextDBAsset(TagToTextSet txtAsset)
 	{
+	string[] lines = txtAsset.TxtAsset.text.Split('\n');
+	if (lines.Length < 3)
+	{
+		UnityEngine.Debug.LogError("Improper text file structure in: " + txtAsset.TxtAsset.name);
+		return;
+	}
+	for (int i = 2; i < lines.Length; i++)
+	{
+		string[] cells = lines[i].Split('|');
+		string prefix = string.Concat("<", txtAsset.Tag, ">") + string.Concat("<", cells[0], ">");
+		for (int j = 1; j < cells.Length; j++)
+		{
+			string key = prefix + "<" + ((DelusionLanguage)(j - 1)).ToString() + ">";
+			string value = GenerateTMPTags(cells[j]);
+			ParsedTagToText.Add(key, value);
+		}
+	}
 	}
 
 	public string GenerateTMPTags(string textString)
@@ -228,6 +245,13 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 
 	private void PullDataFromLanguageRow(string[] data, int rowNumber)
 	{
+	for (int i = 1; i < data.Length - 1; i++)
+	{
+		string[] cells = data[i].Split('|');
+		string id = cells[0];
+		string value = cells[rowNumber].Trim();
+		menuTextData.Add(id, value);
+	}
 	}
 
 	public void RefreshText()
