@@ -363,7 +363,10 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		ToggleMenuCanvas(MenuState.inactive, false);
 		DeactivateGUI();
 	}
-	if (gamePanelState != GamePanelState.inactive) ToggleCharPanelCanvas(GamePanelState.inactive);
+	if (gamePanelState != GamePanelState.inactive)
+	{
+		ToggleCharPanelCanvas(GamePanelState.inactive);
+	}
 	if (!isActive)
 	{
 		ToggleMenuCanvas(nextMenuState, false);
@@ -375,33 +378,8 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		menuState = MenuState.cinematic;
 	}
 	UpdateMainGameState();
-	if (menuState == MenuState.inactive)
-	{
-		var input = DelusionInput.Instance;
-		if (gamePanelState == GamePanelState.inactive)
-		{
-			if (input != null)
-			{
-				var actions = DelusionPlayerActions.Instance;
-				int map = actions != null && actions.CheckAirshipActive() ? 2 : 0;
-				input.SwitchActionMap((DelusionInput.ActionMapState)map);
-			}
-			var panels = DelusionCharPanels.Instance;
-			cursorEnabled = panels != null && panels.playerHousePanel != null && panels.playerHousePanel.gameObject.activeInHierarchy;
-		}
-		else if (gamePanelState == GamePanelState.activeSpeech)
-		{
-			if (input != null) input.SwitchActionMap(DelusionInput.ActionMapState.UI);
-			cursorEnabled = false;
-		}
-		else
-		{
-			if (input != null) input.SwitchActionMap(DelusionInput.ActionMapState.UI);
-			cursorEnabled = true;
-		}
-	}
-	var es = UnityEngine.EventSystems.EventSystem.current;
-	if (es != null) es.SetSelectedGameObject(null);
+	ChangeControlInput();
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
 	}
 
 	public void ToggleMenuCanvas(MenuState newMenuState, bool hasSound)
