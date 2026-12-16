@@ -114,21 +114,7 @@ public class EPZone : MonoBehaviour
 
 	private void Update()
 	{
-		if (!loopGoing)
-		{
-			return;
-		}
-		float target = playerInside ? 1f : 0f;
-		float step = Time.unscaledDeltaTime * 1.5f;
-		transProg = Mathf.MoveTowards(transProg, target, step);
-		if (transProg >= 1f && target >= 1f)
-		{
-			FadeInComplete();
-		}
-		else if (transProg <= 0f && target <= 0f)
-		{
-			FadeOutComplete();
-		}
+	CheckZone(true);
 	}
 
 	private void CheckZone(bool cull)
@@ -151,19 +137,7 @@ public class EPZone : MonoBehaviour
 				}
 			}
 		}
-		playerInside = inside;
-		if (cull)
-		{
-			transProg = inside ? 1f : 0f;
-			ActivateItems(inside);
-			m_applied = true;
-			loopGoing = false;
-			return;
-		}
-		if (inside != m_applied)
-		{
-			loopGoing = true;
-		}
+		InTrigger(inside, cull);
 	}
 
 	private void ActivateItems(bool b)
@@ -187,27 +161,48 @@ public class EPZone : MonoBehaviour
 
 	public void InTrigger(bool b, bool cull)
 	{
-		playerInside = b;
-		if (b)
-		{
-			CheckZone(cull);
-		}
-		else if (cull)
-		{
-			transProg = 0f;
-			ActivateItems(false);
-			loopGoing = false;
-		}
-		else
-		{
-			loopGoing = true;
-		}
+	if (!cull && b == playerInside) return;
+	playerInside = b;
+	if (transition == null)
+	{
+		ActivateItems(b);
+		return;
+	}
+	if (!loopGoing) StartCoroutine(FadeLoop());
 	}
 
 	[IteratorStateMachine(typeof(_003CFadeLoop_003Ed__18))]
 	private IEnumerator FadeLoop()
 	{
-		return null;
+	loopGoing = true;
+	ActivateItems(true);
+	transition.StartTransition();
+	float fadeInRate = 1f / transition.fadeInTime;
+	float fadeOutRate = 1f / transition.fadeOutTime;
+	while (loopGoing)
+	{
+		if (!playerInside)
+		{
+			transProg += fadeOutRate * Time.deltaTime;
+			if (transProg >= 1f)
+			{
+				FadeOutComplete();
+				yield break;
+			}
+		}
+		else
+		{
+			transProg -= fadeInRate * Time.deltaTime;
+			if (transProg <= 0f)
+			{
+				transProg = 0f;
+				loopGoing = false;
+				transition.CompleteFadeIn();
+			}
+		}
+		transition.UpdateValue(transProg);
+		yield return null;
+	}
 	}
 
 	private void FadeInComplete()
