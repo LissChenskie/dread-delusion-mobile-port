@@ -197,7 +197,26 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 
 	private void OnRegionChanged()
 	{
-		Debug.Log("[RegionMgr] OnRegionChanged");
+	var currentRegion = DelusionRegions.Instance.currentMasterRegion;
+	UnityEngine.Debug.Log(string.Format("changed region to {0}", currentRegion));
+	var scene = regions.Find(s => s.region == currentRegion);
+	if (scene == null && currentRegion != 0)
+	{
+		scene = new RegionScene();
+		scene.region = currentRegion;
+		regions.Add(scene);
+	}
+	if (currentRegion != 0)
+	{
+		if (scene.state == RegionLoadingState.Unloaded || scene.state == RegionLoadingState.Unloading) scene.needsLoading = true;
+		else scene.needsUnloading = false;
+	}
+	foreach (var s in regions)
+	{
+		if (s.region == currentRegion) continue;
+		if (s.state == RegionLoadingState.Loaded || s.state == RegionLoadingState.Loading) s.needsUnloading = true;
+		else s.needsLoading = false;
+	}
 	}
 
 	public bool IsInitialLoadDone()

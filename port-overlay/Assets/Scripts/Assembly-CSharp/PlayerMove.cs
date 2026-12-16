@@ -185,12 +185,23 @@ public class PlayerMove : MonoBehaviour
 
 	private void PlayerPositionAtStart()
 	{
-		Debug.Log($"[PlayerMove] start position {transform.position}");
+	controller.enabled = false;
+	var startPos = DelusionPlayerActions.Instance.GetPlayerStartingPos();
+	tr.position = startPos.position;
+	tr.rotation = startPos.rotation;
+	StartCoroutine(DelayedMove());
 	}
 
 	private IEnumerator DelayedMove()
 	{
-		yield break;
+	yield return new UnityEngine.WaitWhile(RegionSceneManager.Instance.IsLoadingOrUnloading);
+	UnityEngine.Debug.Log("[MOVEMENT ENABLED]");
+	yield return new UnityEngine.WaitForSeconds(0.1f);
+	dodgeVector = Vector3.zero;
+	controller.Move(Vector3.zero);
+	isGrounded = true;
+	timeSpentFalling = 0f;
+	controller.enabled = true;
 	}
 
 	private void OnEnable()

@@ -171,7 +171,12 @@ public class PlantPickup : UsableBase, ISaveable
 
 	private void PlantAlredyPicked()
 	{
-		UnityEngine.Debug.Log($"[PlantPickup] '{name}' already picked");
+	UnityEngine.Debug.Log("item respawn time left: " + respawn.respawnTimer.ToString());
+	var sprite = DelusionItemDatabase.Instance.ReturnSprite("IconAlchemy");
+	string text;
+	if (isCreature) text = DelusionTextFiles.Instance.GetText("NOTE_CREATURE_EMPTY");
+	else text = DelusionTextFiles.Instance.GetText("NOTE_HERB_PICKED");
+	DelusionNote.Instance.StartNewNote(sprite, text, false);
 	}
 
 	private void PickPlant()
