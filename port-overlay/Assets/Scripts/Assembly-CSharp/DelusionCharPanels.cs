@@ -791,42 +791,26 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	private void SetSelectedMainTab(ActiveCharacterPanel tab)
 	{
-		if (activeTabs == null || activeTabs.Length == 0)
-		{
-			activeTabs = new bool[mainTabButtons != null ? mainTabButtons.Length : 4];
-		}
-		for (int i = 0; i < activeTabs.Length; i++)
-		{
-			activeTabs[i] = false;
-		}
-		int selectedIndex = -1;
-		switch (tab)
-		{
-			case ActiveCharacterPanel.inventory: selectedIndex = 0; break;
-			case ActiveCharacterPanel.character: selectedIndex = 1; break;
-			case ActiveCharacterPanel.equipment: selectedIndex = 2; break;
-			case ActiveCharacterPanel.quest: selectedIndex = 3; break;
-		}
-		if (selectedIndex >= 0 && selectedIndex < activeTabs.Length)
-		{
-			activeTabs[selectedIndex] = true;
-		}
-		if (mainTabButtons != null)
-		{
-			for (int i = 0; i < mainTabButtons.Length; i++)
-			{
-				var btn = mainTabButtons[i];
-				if (btn == null || btn.targetGraphic == null)
-				{
-					continue;
-				}
-				var img = btn.targetGraphic as Image;
-				if (img != null)
-				{
-					img.color = i == selectedIndex ? Color.white : new Color(0.7f, 0.7f, 0.7f, 1f);
-				}
-			}
-		}
+	mainTabButtons[0].interactable = true;
+	mainTabButtons[1].interactable = true;
+	mainTabButtons[2].interactable = true;
+	mainTabButtons[3].interactable = true;
+	switch (tab)
+	{
+		case ActiveCharacterPanel.character:
+			mainTabButtons[2].interactable = false;
+			break;
+		case ActiveCharacterPanel.equipment:
+			mainTabButtons[1].interactable = false;
+			break;
+		case ActiveCharacterPanel.quest:
+			mainTabButtons[3].interactable = false;
+			break;
+		default:
+			mainTabButtons[0].interactable = false;
+			break;
+	}
+	DelusionGUI.Instance.GUIChangeEvent();
 	}
 
 	public void ActivateSpeech()
