@@ -247,19 +247,16 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 
 	public override void Init()
 	{
-		if (noteQueue == null)
-		{
-			noteQueue = new Queue<Notification>();
-		}
-		if (noteCanvasGroup != null)
-		{
-			noteCanvasGroup.alpha = 0f;
-		}
-		if (noteObject != null)
-		{
-			noteObject.SetActive(false);
-		}
-		UnityEngine.Debug.Log("[DelusionNote] Init (port)");
+	noteCanvasGroup.alpha = 0f;
+	consoleCanvasGroup.alpha = 1f;
+	if (consoleObject.activeSelf)
+	{
+		consoleObject.SetActive(false);
+	}
+	ConsoleTextOutput(m_consoleFactStrings, consoleFactText);
+	ConsoleTextOutput(m_consoleStrings, consoleText);
+	ConsoleTextOutput(m_consoleErrorStrings, errorText);
+	UnityEngine.Application.logMessageReceived += DebugLine;
 	}
 
 
