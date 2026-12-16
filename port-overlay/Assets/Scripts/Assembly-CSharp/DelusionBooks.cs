@@ -772,7 +772,8 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private bool CheckIfStoryComplete()
 	{
-		return m_chosenYouth != CharBackstoryStat.None && m_chosenCareer != CharBackstoryStat.None && m_chosenDownfall != CharBackstoryStat.None;
+	var stats = DelusionStats.Instance.characterStats;
+	return stats.charStoryYouth != CharBackstoryStat.None && stats.charStoryCareer != CharBackstoryStat.None && stats.charStoryDownfall != CharBackstoryStat.None;
 	}
 
 	public void StartDemo()
