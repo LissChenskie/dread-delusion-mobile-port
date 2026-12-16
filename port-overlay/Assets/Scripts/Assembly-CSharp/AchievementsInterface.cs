@@ -206,13 +206,41 @@ public class AchievementsInterface : SingletonBehaviour<AchievementsInterface>
 
 	private void Achievements_OnAchievementRetrieved(Profiles.Profile profile, IAchievement achievement)
 	{
-		UnityEngine.Debug.Log("[AchievementsInterface] achievement retrieved (port no-op)");
+	if (profile == achievementProfile)
+	{
+		achievementGetCount++;
+		if (achievement != null)
+		{
+			if (unlockedAchievements.ContainsKey(achievement.id))
+			{
+				unlockedAchievements[achievement.id] = achievement.completed;
+			}
+			else
+			{
+				unlockedAchievements.Add(achievement.id, achievement.completed);
+			}
+		}
+		if (achievementGetCount == platformAchievementData.Count)
+		{
+			Achievements.OnAchievementRetrieved -= Achievements_OnAchievementRetrieved;
+		}
+	}
 	}
 
 	private void Achievements_OnAchievementUnlocked(Profiles.Profile profile, IAchievement achievement)
 	{
-		achievementsLoaded = true;
-				UnityEngine.Debug.Log("[AchievementsInterface] achievement unlocked callback (port no-op)");
+	if (achievement != null)
+	{
+		if (unlockedAchievements.ContainsKey(achievement.id))
+		{
+			unlockedAchievements[achievement.id] = achievement.completed;
+		}
+		else
+		{
+			unlockedAchievements.Add(achievement.id, achievement.completed);
+		}
+	}
+	CheckSimulatedPlatinumAchievement();
 	}
 
 	private void CheckSimulatedPlatinumAchievement()
