@@ -327,7 +327,7 @@ public class PlayerHousePanel : MonoBehaviour
 
 	public void FurnitureBtn_Disabled()
 	{
-		UnityEngine.Debug.Log("[PlayerHousePanel] FurnitureBtn_Disabled (port): house cannot be furnished yet");
+	DelusionNote.Instance.StartSimpleNote("FactionQuill", "HOUSE_NOTE_NOSTYLES", false);
 	}
 
 	public void FurnitureBtn_Union()

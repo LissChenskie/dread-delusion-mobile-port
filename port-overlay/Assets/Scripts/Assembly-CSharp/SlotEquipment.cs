@@ -66,7 +66,8 @@ public class SlotEquipment : SlotBase
 
 	public override void OnAlternate()
 	{
-		UnityEngine.Debug.Log($"[SlotEquipment] alternate on slot {equipSlot} (unequip via inventory equip screen)");
+	CalulateCategories();
+	DelusionEquipment.Instance.UnequipItem(equipSlot);
 	}
 
 	private void CalulateCategories()

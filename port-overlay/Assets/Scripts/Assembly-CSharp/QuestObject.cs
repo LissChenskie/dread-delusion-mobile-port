@@ -54,21 +54,21 @@ public class QuestObject : MonoBehaviour
 
 	public void CallKilled()
 	{
-		try { m_OnKilled?.Invoke(); } catch (System.Exception ex) { Debug.LogWarning($"[QuestObject] OnKilled failed: {ex.Message}"); }
+	if (m_OnKilled != null) m_OnKilled();
 	}
 
 	public void CallApproached()
 	{
-		try { m_OnApproached?.Invoke(); } catch (System.Exception ex) { Debug.LogWarning($"[QuestObject] OnApproached failed: {ex.Message}"); }
+	if (m_OnApproached != null) m_OnApproached();
 	}
 
 	public void CallUsed()
 	{
-		try { m_OnUsed?.Invoke(); } catch (System.Exception ex) { Debug.LogWarning($"[QuestObject] OnUsed failed: {ex.Message}"); }
+	if (m_OnUsed != null) m_OnUsed();
 	}
 
 	public void CallTalked()
 	{
-		try { m_OnTalked?.Invoke(); } catch (System.Exception ex) { Debug.LogWarning($"[QuestObject] OnTalked failed: {ex.Message}"); }
+	if (m_OnTalked != null) m_OnTalked();
 	}
 }
