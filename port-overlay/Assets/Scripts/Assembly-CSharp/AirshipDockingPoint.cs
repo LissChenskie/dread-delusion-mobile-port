@@ -29,6 +29,9 @@ public class AirshipDockingPoint : MonoBehaviour
 
 	private void OnTriggerExit(Collider other)
 	{
-		// Цель стыковки запоминается до полного докинга; выход не сбрасывает.
+	if (other.CompareTag("AirshipDock") && gameObject.activeInHierarchy)
+	{
+		airship.SetDockingTarget(null, null);
+	}
 	}
 }

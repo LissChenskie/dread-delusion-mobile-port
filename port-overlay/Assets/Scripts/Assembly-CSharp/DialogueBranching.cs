@@ -20,21 +20,30 @@ public class DialogueBranching : IEquatable<DialogueBranching>
 
 	public DialogueBranching()
 	{
-		
+	FactKey = "";
+	FactValue = "";
+	CharmValue = "";
+	NodeIfTrue = "";
+	NodeIfFalse = "";
 	}
 
 	public DialogueBranching(DialogueBranching copyFrom)
 	{
-		if (copyFrom != null)
-				{
-					CheckCharm = copyFrom.CheckCharm;
-					FactKey = copyFrom.FactKey;
-					FactValue = copyFrom.FactValue;
-					CharmValue = copyFrom.CharmValue;
-					Condition = copyFrom.Condition;
-					NodeIfTrue = copyFrom.NodeIfTrue;
-					NodeIfFalse = copyFrom.NodeIfFalse;
-				}
+	FactKey = "";
+	FactValue = "";
+	CharmValue = "";
+	NodeIfTrue = "";
+	NodeIfFalse = "";
+	if (copyFrom != null)
+	{
+		CheckCharm = copyFrom.CheckCharm;
+		FactKey = copyFrom.FactKey;
+		FactValue = copyFrom.FactValue;
+		CharmValue = copyFrom.CharmValue;
+		Condition = copyFrom.Condition;
+		NodeIfTrue = copyFrom.NodeIfTrue;
+		NodeIfFalse = copyFrom.NodeIfFalse;
+	}
 	}
 
 	public override bool Equals(object obj)
@@ -59,17 +68,16 @@ public class DialogueBranching : IEquatable<DialogueBranching>
 
 	public override int GetHashCode()
 	{
-		unchecked
-				{
-					int hash = 17;
-					hash = hash * 31 + CheckCharm.GetHashCode();
-					hash = hash * 31 + (FactKey != null ? FactKey.GetHashCode() : 0);
-					hash = hash * 31 + (FactValue != null ? FactValue.GetHashCode() : 0);
-					hash = hash * 31 + (CharmValue != null ? CharmValue.GetHashCode() : 0);
-					hash = hash * 31 + Condition.GetHashCode();
-					hash = hash * 31 + (NodeIfTrue != null ? NodeIfTrue.GetHashCode() : 0);
-					hash = hash * 31 + (NodeIfFalse != null ? NodeIfFalse.GetHashCode() : 0);
-					return hash;
-				}
+	unchecked
+	{
+		int hCheckCharm = CheckCharm.GetHashCode();
+		int hFactKey = EqualityComparer<object>.Default.GetHashCode(FactKey);
+		int hFactValue = EqualityComparer<object>.Default.GetHashCode(FactValue);
+		int hCharmValue = EqualityComparer<object>.Default.GetHashCode(CharmValue);
+		int hCondition = Condition.GetHashCode();
+		int hNodeIfTrue = EqualityComparer<object>.Default.GetHashCode(NodeIfTrue);
+		int hNodeIfFalse = EqualityComparer<object>.Default.GetHashCode(NodeIfFalse);
+		return hNodeIfFalse + unchecked((int)0xC337044E) + (hFactKey * unchecked((int)0xF89F9C49) - hNodeIfTrue * 0x5AAAAAD7 + hCharmValue * 0x325D7C39 + hFactValue * 0x1724D221 - hCondition * 0x7C71BF6F - hCheckCharm * 0x3E4EBB4F);
+	}
 	}
 }

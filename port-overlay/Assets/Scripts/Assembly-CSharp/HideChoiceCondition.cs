@@ -47,7 +47,7 @@ public class HideChoiceCondition : IEquatable<HideChoiceCondition>
 		int hCondition = Condition.GetHashCode();
 		int hIfFactIsNull = IfFactIsNull.GetHashCode();
 		int hHide = hideIfSelectedOnce.GetHashCode();
-		return hHide + 0xDF2A5F31 + (hFactValue * 0x325D7C39 - hIfFactIsNull * 0x5AAAAAD7 + hFactKey * 0x1724D221 - hCondition * 0x7C71BF6F);
+		return hHide + unchecked((int)0xDF2A5F31) + (hFactValue * 0x325D7C39 - hIfFactIsNull * 0x5AAAAAD7 + hFactKey * 0x1724D221 - hCondition * 0x7C71BF6F);
 	}
 	}
 }

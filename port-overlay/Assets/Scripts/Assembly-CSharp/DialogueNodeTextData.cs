@@ -104,7 +104,7 @@ public class DialogueNodeTextData : IEquatable<DialogueNodeTextData>
 		int hFact = EqualityComparer<object>.Default.GetHashCode(FactBasedConditions);
 		int hHide = EqualityComparer<object>.Default.GetHashCode(HideCondition);
 		int hIsHidden = IsHidden.GetHashCode();
-		return hIsHidden + 0x6782439E + (hExtended * 0x325D7C39 - hHide * 0x5AAAAAD7 + hDefault * 0x1724D221 - hFact * 0x7C71BF6F);
+		return hIsHidden + unchecked((int)0x6782439E) + (hExtended * 0x325D7C39 - hHide * 0x5AAAAAD7 + hDefault * 0x1724D221 - hFact * 0x7C71BF6F);
 	}
 	}
 }

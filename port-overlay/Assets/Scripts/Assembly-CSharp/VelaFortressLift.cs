@@ -56,17 +56,17 @@ public class VelaFortressLift : UsableBase
 
 	private void OnEnable()
 	{
-		var regions = DelusionRegions.Instance;
-		if (regions != null && !m_subscribedRegions)
-		{
-			regions.OnMasterRegionChange += CheckWorldState;
-			m_subscribedRegions = true;
-		}
-		CheckWorldState();
+	velaFortress.liftAnimationComplete += FortressEndMovement;
+	DelusionStats.Instance.OnCharWorldStateChanged += CheckWorldState;
 	}
 
 	private void OnDisable()
 	{
+	velaFortress.liftAnimationComplete -= FortressEndMovement;
+	if (DelusionStats.Instance != null)
+	{
+		DelusionStats.Instance.OnCharWorldStateChanged -= CheckWorldState;
+	}
 	}
 
 	private void OnDestroy()

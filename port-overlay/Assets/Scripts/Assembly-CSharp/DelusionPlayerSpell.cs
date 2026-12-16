@@ -44,9 +44,15 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 		public int namePoolIndex;
 
 		public string GetNewSummonName()
-		{
-			return null;
-		}
+			{
+			if (namePoolSize != 0)
+			{
+				string text = DelusionTextFiles.Instance.GetText(string.Format("{0}_{1}", namePoolPrefix, namePoolIndex));
+				namePoolIndex = (namePoolIndex + 1) % namePoolSize;
+				return text;
+			}
+			return string.Empty;
+			}
 	}
 
 	[CompilerGenerated]
