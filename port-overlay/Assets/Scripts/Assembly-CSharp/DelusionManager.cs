@@ -296,18 +296,8 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void ReturnToTitle()
 	{
-		// Оригинал (batch114): FadeAndLoadScene(bootScene); GameReset(). Порт: фолбэк LoadScene без SceneControl.
-		UpdateState(GameState.PREGAME);
-		var sc = DelusionSceneControl.Instance;
-		if (sc != null && !string.IsNullOrEmpty(sc.bootScene))
-		{
-			sc.FadeAndLoadScene(sc.bootScene);
-		}
-		else
-		{
-			UnityEngine.SceneManagement.SceneManager.LoadScene("DelusionBoot");
-		}
-		GameReset();
+	DelusionSceneControl.Instance.FadeAndLoadScene(DelusionSceneControl.Instance.bootScene);
+	GameReset();
 	}
 
 	public void GameReset()
