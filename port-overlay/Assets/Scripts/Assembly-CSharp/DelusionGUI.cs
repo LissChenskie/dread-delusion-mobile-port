@@ -227,7 +227,9 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private bool TryCloseConfirmScreen()
 	{
-		return false;
+	if (!DelusionMenu.Instance.confirmScreenActive) return false;
+	DelusionMenu.Instance.CancelConfirmScreen();
+	return true;
 	}
 
 	private void MenuInput(bool fromSystem = false)
@@ -723,21 +725,41 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void GeneralScreenFade(float timer, bool hasArtwork)
 	{
+	DelusionManager.Instance.UpdateState(DelusionManager.GameState.PLAYER_DISABLED);
+	DelusionPlayerActions.Instance.playerState = DelusionPlayerActions.PlayerState.ScreenFade;
+	fadeCanvasScript.gameObject.SetActive(true);
+	fadeCanvasScript.StartScreenFade(timer, hasArtwork);
 	}
 
 	public void GeneralScreenFadeWhile(float timer, Func<bool> condition, bool hasArtwork, bool showRotatingIcon)
 	{
+	DelusionManager.Instance.UpdateState(DelusionManager.GameState.PLAYER_DISABLED);
+	DelusionPlayerActions.Instance.playerState = DelusionPlayerActions.PlayerState.ScreenFade;
+	fadeCanvasScript.gameObject.SetActive(true);
+	fadeCanvasScript.StartScreenFadeWhile(timer, condition, hasArtwork, showRotatingIcon);
 	}
 
 	private void FadeCanvas(float timer, bool hasArtwork)
 	{
+	fadeCanvasScript.gameObject.SetActive(true);
+	fadeCanvasScript.StartScreenFade(timer, hasArtwork);
 	}
 
 	private void FadeCanvasWhile(float timer, Func<bool> condition, bool hasArtwork, bool showRotatingIcon)
 	{
+	fadeCanvasScript.gameObject.SetActive(true);
+	fadeCanvasScript.StartScreenFadeWhile(timer, condition, hasArtwork, showRotatingIcon);
 	}
 
 	private void FadeCanvasComplete()
 	{
+	if (DelusionManager.Instance.CurrentGameState == DelusionManager.GameState.PLAYER_DISABLED)
+	{
+		DelusionManager.Instance.UpdateState(DelusionManager.GameState.RUNNING);
+	}
+	if (DelusionPlayerActions.Instance.playerState == DelusionPlayerActions.PlayerState.ScreenFade)
+	{
+		DelusionPlayerActions.Instance.playerState = DelusionPlayerActions.PlayerState.Idle;
+	}
 	}
 }
