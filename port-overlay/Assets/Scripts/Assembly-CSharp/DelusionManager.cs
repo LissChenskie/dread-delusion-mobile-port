@@ -1030,46 +1030,51 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void ChangeCameraFOV()
 	{
-		ReturnFOVToDefault();
+	if (playerCameraObj == null) playerCameraObj = GetPlayer(true);
+	if (DelusionPlayerActions.Instance.equipmentItemUsed == DelusionPlayerActions.EquipmentItemUsed.scope) return;
+	SetPlayerFOV(DelusionSettings.Instance.settings.defaultFieldOfView);
 	}
 
 	public void PlayerCameraZoom(float multiplier, bool returnToDefault, bool overTime)
 	{
-		RefreshPlayer();
-		if (playerCamera == null)
-		{
-			return;
-		}
-		zoomOverTimeTgt = returnToDefault ? m_defaultFov : playerCamera.fieldOfView * multiplier;
-		if (overTime)
-		{
-			zoomOverTime = true;
-		}
-		else
-		{
-			zoomOverTime = false;
-			playerCamera.fieldOfView = zoomOverTimeTgt;
-		}
+	if (playerCameraObj == null) playerCameraObj = GetPlayer(true);
+	if (returnToDefault)
+	{
+		ReturnFOVToDefault();
+		return;
+	}
+	DelusionSettings.Instance.RefreshSettings();
+	float clamped = Mathf.Clamp(multiplier, 1f, 6f);
+	float target = playerCamera.fieldOfView * clamped;
+	if (!overTime)
+	{
+		DelusionDayNight.Instance.ScopeFog();
+		SetPlayerFOV(target);
+		return;
+	}
+	zoomOverTimeTgt = target;
+	zoomVel = 0f;
+	zoomOverTime = true;
 	}
 
 	public void ReturnFOVToDefault()
 	{
-		RefreshPlayer();
-		zoomOverTimeTgt = m_defaultFov;
-		zoomOverTime = false;
-		if (playerCamera != null)
-		{
-			playerCamera.fieldOfView = m_defaultFov;
-		}
+	zoomOverTime = false;
+	DelusionDayNight.Instance.ScopeFog_End();
+	SetPlayerFOV(DelusionSettings.Instance.settings.defaultFieldOfView);
 	}
 
 	public void SetPlayerFOV(float fov)
 	{
-		RefreshPlayer();
-		if (playerCamera != null)
-		{
-			playerCamera.fieldOfView = fov;
-		}
+	fov = Mathf.Clamp(fov, 5f, 150f);
+	if (playerCameraObj == null) playerCameraObj = GetPlayer(true);
+	if (playerCamera != null) playerCamera.fieldOfView = fov;
+	sceneryCameraObj = UnityEngine.GameObject.Find("/Far_Landscape/SceneryCamera");
+	if (sceneryCameraObj != null)
+	{
+		sceneryCamera = sceneryCameraObj.GetComponent<Camera>();
+	}
+	if (sceneryCamera != null) sceneryCamera.fieldOfView = fov;
 	}
 
 	public Camera ReturnSceneryCamera()
