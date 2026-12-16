@@ -233,43 +233,44 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void LoadSettings()
 	{
-		GetPlayerPrefsData();
-		if (settings != null)
-		{
-			ApplyBrightness();
-			ApplyEffectsVolume();
-			ApplyMusicVolume();
-			ApplyVoiceoverVolume();
-			ApplyFOV();
-			ApplyVsynch();
-		}
+	GetPlayerPrefsData();
+	RefreshSettings();
 	}
 
 	public void RefreshSettings()
 	{
-		if (settings == null)
-		{
-			return;
-		}
-		if (brightnessSlider != null) brightnessSlider.value = settings.brightness;
-		if (brightnessNUM != null) brightnessNUM.text = settings.brightness.ToString("0.00");
-		if (sensitivitySlider != null) sensitivitySlider.value = settings.lookSensitivity;
-		if (sensitivityNUM != null) sensitivityNUM.text = settings.lookSensitivity.ToString("0");
-		if (fovSlider != null) fovSlider.value = settings.defaultFieldOfView;
-		if (fovNUM != null) fovNUM.text = settings.defaultFieldOfView.ToString("0");
-		if (musicVolSlider != null) musicVolSlider.value = settings.musicVolume;
-		if (musicVolNUM != null) musicVolNUM.text = Mathf.RoundToInt(settings.musicVolume * 100f) + "%";
-		if (voiceVolSlider != null) voiceVolSlider.value = settings.voiceoverVolume;
-		if (effectsVolSlider != null) effectsVolSlider.value = settings.effectsVolume;
-		if (effectsVolNUM != null) effectsVolNUM.text = Mathf.RoundToInt(settings.effectsVolume * 100f) + "%";
-		if (cameraMotionSlider != null) cameraMotionSlider.value = settings.currentCameraMotion;
-		if (fullScreenToggle != null) fullScreenToggle.isOn = settings.isFullscreen;
-		if (vSynchToggle != null) vSynchToggle.isOn = settings.vSynch;
-		if (invertYToggle != null) invertYToggle.isOn = settings.invertY;
-		if (wobblyGraphics != null) wobblyGraphics.isOn = settings.wobblyGraphics;
-		if (wobblyTextures != null) wobblyTextures.isOn = settings.wobblyTextures;
-		if (retroResolution != null) retroResolution.isOn = settings.retroResolution;
-		UpdateLanguageLabel(settings.currentSettingLanguage);
+	UnityEngine.Debug.Log("-- RefreshSettings --");
+	UnityEngine.Application.targetFrameRate = settings.targetFrameRate;
+	UnityEngine.Screen.fullScreen = settings.isFullscreen;
+	if (fullScreenToggle != null)
+	{
+		UnityEngine.Debug.Log("fullScreenToggle.isOn:" + fullScreenToggle.isOn.ToString());
+		fullScreenToggle.SetIsOnWithoutNotify(settings.isFullscreen);
+	}
+	UnityEngine.QualitySettings.vSyncCount = settings.vSynch ? 1 : 0;
+	vSynchToggle.SetIsOnWithoutNotify(settings.vSynch);
+	invertYToggle.SetIsOnWithoutNotify(settings.invertY);
+	ApplyBrightness();
+	sensitivitySlider.SetValueWithoutNotify(settings.lookSensitivity * 10f);
+	sensitivityNUM.text = settings.lookSensitivity.ToString("0.0");
+	settings.musicVolume = Mathf.Clamp(settings.musicVolume, 0f, 1f);
+	masterMixer.SetFloat("musicVolume", Mathf.Log10(settings.musicVolume) * 20f);
+	musicVolSlider.SetValueWithoutNotify(settings.musicVolume * 0.2f);
+	settings.effectsVolume = Mathf.Clamp(settings.effectsVolume, 0f, 1f);
+	masterMixer.SetFloat("effectsVolume", Mathf.Log10(settings.effectsVolume) * 20f);
+	effectsVolSlider.SetValueWithoutNotify(settings.effectsVolume * 0.2f);
+	settings.voiceoverVolume = Mathf.Clamp(settings.voiceoverVolume, 0f, 1f);
+	masterMixer.SetFloat("voiceoverVolume", Mathf.Log10(settings.voiceoverVolume) * 20f);
+	voiceVolSlider.SetValueWithoutNotify(settings.voiceoverVolume * 0.2f);
+	fovSlider.SetValueWithoutNotify(settings.defaultFieldOfView);
+	fovNUM.text = settings.defaultFieldOfView.ToString();
+	wobblyGraphics.SetIsOnWithoutNotify(settings.wobblyGraphics);
+	wobblyTextures.SetIsOnWithoutNotify(settings.wobblyTextures);
+	RetroRenderFeature.enabled = settings.retroResolution;
+	retroResolution.SetIsOnWithoutNotify(settings.retroResolution);
+	cameraMotionSlider.SetValueWithoutNotify(settings.currentCameraMotion);
+	UpdateLanguageLabel(settings.currentSettingLanguage);
+	OnSettingsChanged?.Invoke();
 	}
 
 	public void DefaultSettings()
