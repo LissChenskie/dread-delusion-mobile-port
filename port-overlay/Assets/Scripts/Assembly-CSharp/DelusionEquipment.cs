@@ -452,12 +452,7 @@ public class DelusionEquipment : MonoSingleton<DelusionEquipment>
 
 	public void LockedSpellSlotMessage()
 	{
-		var books = DelusionBooks.Instance;
-		if (books != null)
-		{
-			books.StartSimpleQuestNote("LOCKED_SPELL_SLOT", "LOCKED_SPELL_SLOT_TEXT", false, null);
-		}
-		UnityEngine.Debug.Log("[DelusionEquipment] LockedSpellSlotMessage (port)");
+	DelusionNote.Instance.StartSimpleNote("IconSpells", "NOTE_SPELL_SLOT_LOCKED", false);
 	}
 
 	public void UnequipSpellMessage()
