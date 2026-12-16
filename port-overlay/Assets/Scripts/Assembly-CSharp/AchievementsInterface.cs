@@ -181,13 +181,18 @@ public class AchievementsInterface : SingletonBehaviour<AchievementsInterface>
 	[IteratorStateMachine(typeof(_003CInitialize_003Ed__13))]
 	private static IEnumerator Initialize()
 	{
-		return null;
+	yield return instance.StartCoroutine(instance.InitializeCoroutine());
 	}
 
 	[IteratorStateMachine(typeof(_003CInitializeCoroutine_003Ed__14))]
 	private IEnumerator InitializeCoroutine()
 	{
-		return null;
+	// Оригинал: Steam Kittehface (Profiles/UserDataInterface.SetAchievementsSaveFile/Achievements.LoadAchievements) — на Android отсутствует; порт грузит PlayerPrefs в Awake, здесь сохраняю форму оригинала (сброс флагов загрузки + Loaded-колбэк).
+	yield return null;
+	achievementsLoaded = false;
+	achievementGetCount = 0;
+	Achievements_OnAchievementsLoaded(null, true);
+	while (!achievementsLoaded) yield return null;
 	}
 
 	private void Achievements_OnAchievementsLoaded(Profiles.Profile profile, bool success)
