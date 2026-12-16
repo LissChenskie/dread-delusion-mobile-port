@@ -556,13 +556,10 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetBrightness()
 	{
-		if (settings == null) settings = new GameSettings();
-		if (brightnessSlider != null)
-		{
-			settings.brightness = brightnessSlider.value;
-		}
-		ApplyBrightness();
-		SaveSettings();
+	settings.brightness = brightnessSlider.value * 10f;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	public void ApplyBrightness()
@@ -581,13 +578,10 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetMouseSensitivity()
 	{
-		if (settings == null) settings = new GameSettings();
-		if (sensitivitySlider != null)
-		{
-			settings.lookSensitivity = sensitivitySlider.value;
-		}
-		ApplyMouseSensitivity();
-		SaveSettings();
+	settings.lookSensitivity = sensitivitySlider.value * 0.1f;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	public void ApplyMouseSensitivity()
@@ -598,13 +592,10 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetCameraMotion()
 	{
-		if (settings == null) settings = new GameSettings();
-		if (cameraMotionSlider != null)
-		{
-			settings.currentCameraMotion = cameraMotionSlider.value;
-		}
-		ApplyCameraMotion();
-		SaveSettings();
+	settings.currentCameraMotion = Mathf.Clamp01(cameraMotionSlider.value);
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	public void ApplyCameraMotion()
@@ -614,82 +605,52 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetEffectsVolume()
 	{
-		if (settings == null) settings = new GameSettings();
-		if (effectsVolSlider != null)
-		{
-			settings.effectsVolume = effectsVolSlider.value;
-		}
-		ApplyEffectsVolume();
-		SaveSettings();
+	settings.effectsVolume = effectsVolSlider.value * 5f;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyEffectsVolume()
 	{
-		if (settings == null)
-		{
-			return;
-		}
-		if (masterMixer != null)
-		{
-			masterMixer.SetFloat("EffectsVolume", Mathf.Log10(Mathf.Max(0.0001f, settings.effectsVolume)) * 20f);
-		}
+	settings.effectsVolume = Mathf.Clamp(settings.effectsVolume, 0f, 1f);
+	masterMixer.SetFloat("effectsVolume", Mathf.Log10(settings.effectsVolume) * 20f);
 	}
 
 	public void SetMusicVolume()
 	{
-		if (settings == null) settings = new GameSettings();
-		if (musicVolSlider != null)
-		{
-			settings.musicVolume = musicVolSlider.value;
-		}
-		ApplyMusicVolume();
-		SaveSettings();
+	settings.musicVolume = musicVolSlider.value * 5f;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyMusicVolume()
 	{
-		if (settings == null)
-		{
-			return;
-		}
-		if (masterMixer != null)
-		{
-			masterMixer.SetFloat("MusicVolume", Mathf.Log10(Mathf.Max(0.0001f, settings.musicVolume)) * 20f);
-		}
+	settings.musicVolume = Mathf.Clamp(settings.musicVolume, 0f, 1f);
+	masterMixer.SetFloat("musicVolume", Mathf.Log10(settings.musicVolume) * 20f);
 	}
 
 	public void SetVoiceoverVolume()
 	{
-		if (settings == null) settings = new GameSettings();
-		if (voiceVolSlider != null)
-		{
-			settings.voiceoverVolume = voiceVolSlider.value;
-		}
-		ApplyVoiceoverVolume();
-		SaveSettings();
+	settings.voiceoverVolume = voiceVolSlider.value * 5f;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyVoiceoverVolume()
 	{
-		if (settings == null)
-		{
-			return;
-		}
-		if (masterMixer != null)
-		{
-			masterMixer.SetFloat("VoiceoverVolume", Mathf.Log10(Mathf.Max(0.0001f, settings.voiceoverVolume)) * 20f);
-		}
+	settings.voiceoverVolume = Mathf.Clamp(settings.voiceoverVolume, 0f, 1f);
+	masterMixer.SetFloat("voiceoverVolume", Mathf.Log10(settings.voiceoverVolume) * 20f);
 	}
 
 	public void SetFOV()
 	{
-		if (settings == null) settings = new GameSettings();
-		if (fovSlider != null)
-		{
-			settings.defaultFieldOfView = fovSlider.value;
-		}
-		ApplyFOV();
-		SaveSettings();
+	settings.defaultFieldOfView = fovSlider.value;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyFOV()
