@@ -17,18 +17,14 @@ public class ButtonCharCreation : MonoBehaviour
 	// Порт (batch68): кнопка выбора бэкстори при создании персонажа.
 	public void UpdateImage(Sprite newSprite)
 	{
-		if (headerImage != null)
-		{
-			headerImage.sprite = newSprite;
-			headerImage.enabled = newSprite != null;
-		}
+	headerImage.sprite = newSprite;
 	}
 
 	public void UpdateText(string title, string story, string stat, string desc)
 	{
-		if (storyTitle != null) storyTitle.text = title ?? "";
-		if (storyText != null) storyText.text = story ?? "";
-		if (statTitle != null) statTitle.text = stat ?? "";
-		if (statText != null) statText.text = desc ?? "";
+	storyTitle.text = title;
+	storyText.text = story;
+	statTitle.text = stat;
+	statText.text = desc;
 	}
 }
