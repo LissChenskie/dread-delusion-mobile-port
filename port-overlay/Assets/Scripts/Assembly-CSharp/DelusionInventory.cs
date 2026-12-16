@@ -1218,13 +1218,14 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void StartShop(List<ItemInstance> itemList, SellCategory[] sellCategories)
 	{
-		// Порт (batch54): магазин — список покупки в actualShopList, показ слотов как в инвентаре.
-		actualShopList = itemList != null ? new List<ItemInstance>(itemList) : new List<ItemInstance>();
-		activeSellCategories = sellCategories;
-		activeSelectionMode = SelectionMode.Buy;
-		PopulateBuyList(actualShopList);
-		RefreshBuy();
-		UnityEngine.Debug.Log($"[DelusionInventory] StartShop (port): {actualShopList.Count} buy items, sellCats={(sellCategories != null ? sellCategories.Length : 0)}");
+	foreach (var it in itemList) it.CalculateItemInstance();
+	activeSellCategories = sellCategories;
+	actualShopList = itemList;
+	duplicateShopList.Clear();
+	CaluclateBarterPrices(itemList);
+	duplicateShopList.AddRange(itemList);
+	currentTopRow = 1;
+	BuyDisplayEssentials();
 	}
 
 	private void SellDisplay()
