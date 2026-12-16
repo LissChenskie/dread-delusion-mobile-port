@@ -767,33 +767,37 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void WorldCutscene(PlayableDirector sceneToPlay, bool canSkip, bool blocksRegionLoading)
 	{
-		if (!FindWorldCinemaManager() || sceneToPlay == null)
-		{
-			UnityEngine.Debug.LogWarning("[DelusionCinematics] WorldCutscene: no manager/director");
-			return;
-		}
-		worldCinemaManager.PlayScene(sceneToPlay);
-		WorldCinematicStarted(false, canSkip, blocksRegionLoading);
+	if (!CheckCinemaManager()) return;
+	worldCinemaManager.PlayScene(sceneToPlay);
+	WorldCinematicStarted(true, canSkip, blocksRegionLoading);
 	}
 
 	public void WorldCutscene_FortressCinematic()
 	{
-		if (FindWorldCinemaManager()) WorldCutscene(worldCinemaManager.fortressScene, true, false);
+	if (!CheckCinemaManager()) return;
+	worldCinemaManager.PlayScene(worldCinemaManager.fortressScene);
+	WorldCinematicStarted(true, true, true);
 	}
 
 	public void WorldCutscene_CutterCinematic()
 	{
-		if (FindWorldCinemaManager()) WorldCutscene(worldCinemaManager.cutterLiftoff, true, false);
+	if (!CheckCinemaManager()) return;
+	worldCinemaManager.PlayScene(worldCinemaManager.cutterLiftoff);
+	WorldCinematicStarted(true, true, false);
 	}
 
 	public void WorldCutscene_AngelAwaken()
 	{
-		if (FindWorldCinemaManager()) WorldCutscene(worldCinemaManager.angelAwaken, true, false);
+	if (!CheckCinemaManager()) return;
+	worldCinemaManager.PlayScene(worldCinemaManager.angelAwaken);
+	WorldCinematicStarted(true, true, false);
 	}
 
 	public void WorldCutscene_VelaKillPlayer()
 	{
-		if (FindWorldCinemaManager()) WorldCutscene(worldCinemaManager.velaKillPlayer, true, false);
+	if (!CheckCinemaManager()) return;
+	worldCinemaManager.PlayScene(worldCinemaManager.velaKillPlayer);
+	WorldCinematicStarted(true, true, false);
 	}
 
 	public void StartDialogueCinematic(string cinemaID)
