@@ -820,19 +820,11 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void EndCharacterCreation()
 	{
-		SetCharacterFacts();
-		currentCharStoryStage = CharStoryStage.Inactive;
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ToggleCharPanelCanvas(DelusionGUI.GamePanelState.inactive);
-		}
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.StartGame_AfterLoad();
-		}
-		UnityEngine.Debug.Log("[DelusionBooks] EndCharacterCreation (port): facts applied");
+	DelusionStats.Instance.ApplyCharCreationDelusions();
+	DelusionStats.Instance.RefreshStoryModifiers();
+	currentCharStoryStage = CharStoryStage.Inactive;
+	DelusionGUI.Instance.DeactivateGUI();
+	SetCharacterFacts();
 	}
 
 	public void SetCharacterFacts()
