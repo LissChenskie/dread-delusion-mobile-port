@@ -617,7 +617,7 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateEquipCraft(bool animates)
 	{
-		ActivatePanel(ActiveCharacterPanel.craft);
+	ActivateCraft(ActiveCharacterPanel.craft, animates);
 	}
 
 	public void ActivateCraft(ActiveCharacterPanel craftType, bool animates)
@@ -715,12 +715,11 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateUsablesSubCat()
 	{
-		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.SwitchToUseables();
-		}
-		ChangeSubCategory(SubCatType.tab3, true);
+	ActivateEquipment();
+	SelectSubCatTwo(true);
+	DelusionStats.Instance.RefreshStats();
+	DelusionGUI.Instance.GUIChangeEvent();
+	DelusionGUI.Instance.GUIChangeEvent();
 	}
 
 	private void SetEquipmentTab(SubCatType tab)
