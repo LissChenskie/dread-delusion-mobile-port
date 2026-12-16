@@ -422,69 +422,60 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void CheckRegionCharts()
 	{
-		bool hallow = CheckHallowCharts();
-		bool endless = CheckEndlessCharts();
-		bool clockwork = CheckClockworkCharts();
-		CheckSpecialCharts();
-		CheckAcademyReccomendation();
-		UnityEngine.Debug.Log($"[DelusionBooks] region charts hallow={hallow} endless={endless} clockwork={clockwork}");
+	bool hallowComplete;
+	DelusionSave.Instance.Facts.GetFact("ChartsHallowComplete", out hallowComplete);
+	bool regionComplete = false;
+	if (!hallowComplete && CheckHallowCharts())
+	{
+		DelusionTasks.Instance.TaskStageTrigger("mapHallow", 30, true);
+		DelusionSave.Instance.Facts.SetFact("ChartsHallowComplete", true);
+		regionComplete = true;
+	}
+	DelusionSave.Instance.Facts.SetFact("ChartsRegionComplete", regionComplete);
 	}
 
 	private bool CheckHallowCharts()
 	{
-		return ReturnHallowMapList().Count >= 3;
+	var list = ReturnHallowMapList();
+	if (list == null || list.Count < 1) return false;
+	bool allFound = true;
+	foreach (var entry in list)
+	{
+		bool found = entry == null || DelusionStats.Instance.CheckMapList(entry);
+		if (!found) allFound = false;
+	}
+	if (!allFound) return false;
+	DelusionTasks.Instance.TaskStageTrigger("mapHallow", 20, true);
+	return true;
 	}
 
 	private bool CheckEndlessCharts()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds == null || ds.characterStats == null || ds.characterStats.mapMarkersList == null) return false;
-		int count = 0;
-		foreach (var id in ds.characterStats.mapMarkersList)
-		{
-			if (id != null && id.IndexOf("Endless", StringComparison.OrdinalIgnoreCase) >= 0) count++;
-		}
-		return count >= 3;
+	return false;
 	}
 
 	private bool CheckClockworkCharts()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds == null || ds.characterStats == null || ds.characterStats.mapMarkersList == null) return false;
-		int count = 0;
-		foreach (var id in ds.characterStats.mapMarkersList)
-		{
-			if (id != null && id.IndexOf("Clockwork", StringComparison.OrdinalIgnoreCase) >= 0) count++;
-		}
-		return count >= 3;
+	return false;
 	}
 
 	private void CheckSpecialCharts()
 	{
-		bool special = FactInt("specialCharts") > 0;
-		if (special)
-		{
-			var save = DelusionSave.Instance;
-			if (save != null && save.Facts != null)
-			{
-				save.Facts.SetFact("specialChartsDone", true);
-				save.TriggerFactEvent();
-			}
-		}
 	}
 
 	private void CheckAcademyReccomendation()
 	{
-		if (CheckHallowCharts() && CheckEndlessCharts() && CheckClockworkCharts())
+	bool chartsForAcademy = false;
+	var academyTask = DelusionTasks.Instance.GetPlayerTask("academyEntry");
+	if (academyTask == null || academyTask.activeStage.stageID < 40)
+	{
+		if (DelusionStats.Instance.CheckMapCount() > 3)
 		{
-			var save = DelusionSave.Instance;
-			if (save != null && save.Facts != null)
-			{
-				save.Facts.SetFact("academyRecommendation", true);
-				save.TriggerFactEvent();
-			}
-			UnityEngine.Debug.Log("[DelusionBooks] academy recommendation earned");
+			DelusionTasks.Instance.TaskStageTrigger("academyEntry", 40, true);
+			chartsForAcademy = true;
 		}
+	}
+	DelusionSave.Instance.Facts.SetFact("ChartsForAcademy", chartsForAcademy);
 	}
 
 	public void RefreshMap()
