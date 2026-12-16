@@ -154,9 +154,11 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public override void Init()
 	{
-		InitLayout();
-		RefreshSaveButtons();
-		UnityEngine.Debug.Log("[DelusionMenu] Init (port)");
+	controls = new DelusionInputAsset();
+	DelusionInput.Instance.PageLeft += CheckScrollType_Left;
+	DelusionInput.Instance.PageRight += CheckScrollType_Right;
+	InitLayout();
+	UnityEngine.Debug.Log("Delusion Menu Init!");
 	}
 
 	private void InitLayout()
