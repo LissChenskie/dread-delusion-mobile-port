@@ -342,41 +342,43 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SetLanguageAutomatic()
 	{
-		if (settings == null) settings = new GameSettings();
-		settings.currentSettingLanguage = GameSettings.AUTO_LANGUAGE_INDEX;
-		HandleLanguageIndex(GameSettings.AUTO_LANGUAGE_INDEX);
-		SaveSettings();
+	settings.currentSettingLanguage = -1;
+	HandleLanguageIndex(-1);
 	}
 
 	public void ChangeLanguageRight()
 	{
-		if (settings == null) settings = new GameSettings();
-		int amt = ReturnLanguagesAmt();
-		int next = settings.currentSettingLanguage + 1;
-		if (next >= amt) next = 0;
-		HandleLanguageIndex(next);
-		SaveSettings();
+	int next = settings.currentSettingLanguage + 1;
+	if (next > ReturnLanguagesAmt()) next = -1;
+	HandleLanguageIndex(next);
 	}
 
 	public void ChangeLanguageLeft()
 	{
-		if (settings == null) settings = new GameSettings();
-		int amt = ReturnLanguagesAmt();
-		int next = settings.currentSettingLanguage - 1;
-		if (next < 0) next = amt - 1;
-		HandleLanguageIndex(next);
-		SaveSettings();
+	int next = settings.currentSettingLanguage - 1;
+	if (next < -1) next = System.Enum.GetValues(typeof(DelusionLanguage)).Length - 1;
+	HandleLanguageIndex(next);
 	}
 
 	private void HandleLanguageIndex(int langIndex)
 	{
-		if (settings == null) settings = new GameSettings();
-		settings.currentSettingLanguage = langIndex;
-		settings.currentLanguage = langIndex == GameSettings.AUTO_LANGUAGE_INDEX
-			? SystemLanguageToDelusionLanguage()
-			: (DelusionLanguage)Mathf.Clamp(langIndex, 0, ReturnLanguagesAmt() - 1);
-		UpdateLanguageLabel(langIndex);
-		UnityEngine.Debug.Log($"[DelusionSettings] language index={langIndex} -> {settings.currentLanguage} (localization switch pending, EN texts in port)");
+	settings.currentSettingLanguage = langIndex;
+	if (langIndex != -1)
+	{
+		settings.currentLanguage = (DelusionLanguage)langIndex;
+		UnityEngine.Debug.Log("Language is explicit, " + settings.currentLanguage.ToString());
+	}
+	else
+	{
+		settings.currentLanguage = DelusionLanguage.English;
+		UnityEngine.Debug.Log("Language is Automatic");
+	}
+	UpdateLanguageLabel(langIndex);
+	DelusionTextFiles.Instance.ParseAllData();
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
+	UnityEngine.Debug.Log("New Language: " + settings.currentLanguage.ToString());
 	}
 
 	private void UpdateLanguageLabel(int langIndex)
