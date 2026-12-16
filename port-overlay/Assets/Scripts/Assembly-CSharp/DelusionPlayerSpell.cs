@@ -1016,8 +1016,10 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 				return false;
 			}
 			var oldSpawner = summonSpawners[index];
-			if (oldSpawner != null && oldSpawner.SpawnedInstanceForSpell != null) Destroy(oldSpawner.SpawnedInstanceForSpell);
-			// Порт: оригинал заменяет спавнер в слоте (ISIL 288-337 не разрешён полностью); переиспользуем слот.
+			if (oldSpawner != null) Destroy(oldSpawner.gameObject);
+			var refs2 = summons[type];
+			var go2 = Instantiate(refs2.summonPrefab, player.transform.position, Quaternion.identity);
+			summonSpawners[index] = go2.GetComponentInParent<EnemySpawner>();
 		}
 		Vector3 spawnPos = player.transform.position + player.transform.forward * 4f;
 		UnityEngine.AI.NavMeshHit hit;
@@ -1080,10 +1082,14 @@ public class DelusionPlayerSpell : MonoSingleton<DelusionPlayerSpell>
 			var ctrl = sp != null && sp.SpawnedInstanceForSpell != null ? sp.SpawnedInstanceForSpell.GetComponentInParent<EnemyController>() : null;
 			var pa = player != null ? player.GetComponentInParent<PlayerAgent>() : null;
 			if (ctrl != null && pa != null) ctrl.NotifyAgent(pa, 0, 0f);
-			// Порт: неразрешённые вызовы b__0 на компонентах спавна (токены типов) опущены.
+			var det = sp != null && sp.SpawnedInstanceForSpell != null ? sp.SpawnedInstanceForSpell.GetComponentInParent<EnemyDetector>() : null;
+			if (det != null) det.GetItemsInsideCollider();
+			var aud = sp != null && sp.SpawnedInstanceForSpell != null ? sp.SpawnedInstanceForSpell.GetComponentInParent<EnemyAudio>() : null;
+			if (aud != null) aud.EnemyAudioSummon();
 		};
 		spawner.RespawnEnemy(true, onRespawn);
-		// Оригинал: после респавна пишет useCharm в поле @44 компонента спавна (имя не разрешено; пропуск).
+		var selfDmg = spawner.SpawnedInstanceForSpell != null ? spawner.SpawnedInstanceForSpell.GetComponentInParent<SummonSelfDamage>() : null;
+		if (selfDmg != null) selfDmg.useCharm = useCharm;
 	}
 
 	private void KillAllSummons()
