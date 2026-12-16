@@ -614,7 +614,9 @@ public class NPCBase : MonoBehaviour
 
 	public bool ActivateTransaction()
 	{
-		return false;
+	int.TryParse("1", out int amount);
+	if (!CheckTransactionScript()) return false;
+	return transaction.Transaction(amount, false);
 	}
 
 	private bool CheckTransactionScript()

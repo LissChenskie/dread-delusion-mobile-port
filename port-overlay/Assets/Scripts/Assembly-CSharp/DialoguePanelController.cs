@@ -141,6 +141,7 @@ public class DialoguePanelController : MonoBehaviour
 
 	private void DialogueController_OnDialogueSkip()
 	{
+	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.speechSkip);
 	}
 
 	private void SetupText(TextMeshProUGUI textToUpdate)

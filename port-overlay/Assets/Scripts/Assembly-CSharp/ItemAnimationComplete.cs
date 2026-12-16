@@ -11,7 +11,10 @@ public class ItemAnimationComplete : StateMachineBehaviour
 
 	public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
 	{
-		
+	if (animationType == ItemAnimationType.equipmentOut)
+	{
+		DelusionPlayerActions.Instance.EquipmentOut();
+	}
 	}
 	private void NotifyItemAnimComplete(Animator animator)
 	{

@@ -4,7 +4,7 @@ public class MenuCanvas : MonoBehaviour
 {
 	private void Start()
 	{
-		
+	DelusionTextFiles.Instance.InvokeRefreshMenuText();
 	}
 
 	public void ReturnTitle()

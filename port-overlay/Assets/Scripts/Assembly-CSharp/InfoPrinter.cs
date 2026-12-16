@@ -24,14 +24,13 @@ public class InfoPrinter : MonoBehaviour
 	// Порт (batch44): печать страниц академии — минимум: показ страницы + анимация триггером.
 	private void Start()
 	{
-		if (constantPrint)
-		{
-			PrintPageInstant(defaultPrint);
-		}
+	infoAnimation.SetBool("canBounce", bouncesOnIdle);
+	foreach (var page in infoPages) page.SetActive(false);
 	}
 
 	private void OnEnable()
 	{
+	if (constantPrint) PrintPage(defaultPrint, true);
 	}
 
 	public void PrintPageOnlyOnce(int page)
