@@ -209,7 +209,13 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void SetMenuLayout(DelusionGUI.MenuState menuState, bool console)
 	{
-		// Лейаут опций — нативный UI сцены; на Android настройки открываются из Boot-меню как есть.
+	languageParent.SetActive(false);
+	screenOptionsParent.SetActive(!console);
+	if (menuState != DelusionGUI.MenuState.inactive)
+	{
+		vSynchTextLabel.key = "CAPFRAMERATE";
+	}
+	vSynchParent.SetActive(true);
 	}
 
 	public void SaveSettings()
@@ -602,7 +608,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void ApplyCameraMotion()
 	{
-		// Качка камеры (head bob) — в PlayerLook; настройка сохраняется.
+	cameraMotionSlider.value = settings.currentCameraMotion;
 	}
 
 	public void SetEffectsVolume()

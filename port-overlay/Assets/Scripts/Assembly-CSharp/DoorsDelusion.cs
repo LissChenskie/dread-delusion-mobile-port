@@ -264,7 +264,13 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	private bool CheckAnimString(string stringToCheck)
 	{
-		return false;
+	if (stringToCheck == "openFront") return true;
+	if (stringToCheck == "openBack") return true;
+	if (stringToCheck == "barrierClosed") return true;
+	if (stringToCheck == "Closed") return true;
+	if (stringToCheck == "EmbDoor_Closed") return true;
+	if (stringToCheck == "EmbDoor_OpenIdle") return true;
+	return stringToCheck == "EmbDoor_Unbar";
 	}
 
 	public override void ActivateObject()
