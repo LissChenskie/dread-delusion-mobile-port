@@ -388,77 +388,36 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void ChartHandIn()
 	{
-		// Оригинал (batch106, декомпиляция): монеты = mapChart.amount*8 + mapLandmark.amount*4, оба стека удаляются целиком.
-		var inv = DelusionInventory.Instance;
-		if (inv == null)
+	var chart = DelusionInventory.Instance.GetItemFromInvAnyRarity("mapChart");
+	var landmark = DelusionInventory.Instance.GetItemFromInvAnyRarity("mapLandmark");
+	if (chart == null && landmark == null) return;
+	int chartValue = chart != null ? chart.amount << 3 : 0;
+	int landmarkValue = landmark != null ? landmark.amount << 2 : 0;
+	DelusionStats.Instance.ChangeCoin(chartValue + landmarkValue, true, true);
+	if (chart != null) DelusionInventory.Instance.RemoveItem(chart, chart.amount, true);
+	if (landmark != null) DelusionInventory.Instance.RemoveItem(landmark, landmark.amount, true);
+	bool hallowComplete;
+	DelusionSave.Instance.Facts.GetFact("ChartsHallowComplete", out hallowComplete);
+	bool regionComplete = false;
+	if (!hallowComplete && CheckHallowCharts())
+	{
+		DelusionTasks.Instance.TaskStageTrigger("mapHallow", 30, true);
+		DelusionSave.Instance.Facts.SetFact("ChartsHallowComplete", true);
+		regionComplete = true;
+	}
+	DelusionSave.Instance.Facts.SetFact("ChartsRegionComplete", regionComplete);
+	bool chartsForAcademy = false;
+	var academyTask = DelusionTasks.Instance.GetPlayerTask("academyEntry");
+	if (academyTask == null || academyTask.activeStage.stageID < 40)
+	{
+		if (DelusionStats.Instance.CheckMapCount() > 3)
 		{
-			return;
+			DelusionTasks.Instance.TaskStageTrigger("academyEntry", 40, true);
+			chartsForAcademy = true;
 		}
-		var chart = inv.GetItemFromInvAnyRarity("mapChart");
-		var landmark = inv.GetItemFromInvAnyRarity("mapLandmark");
-		if (chart == null && landmark == null)
-		{
-			return;
-		}
-		int coin = 0;
-		if (chart != null) coin += chart.amount * 8;
-		if (landmark != null) coin += landmark.amount * 4;
-		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.ChangeCoin(coin, true, true);
-		}
-		if (chart != null)
-		{
-			inv.RemoveItem(chart, chart.amount, true);
-		}
-		if (landmark != null)
-		{
-			inv.RemoveItem(landmark, landmark.amount, true);
-		}
-		var save = DelusionSave.Instance;
-		bool regionComplete = false;
-		bool hallowDone = false;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.GetFact("ChartsHallowComplete", out hallowDone);
-		}
-		if (!hallowDone && CheckHallowCharts())
-		{
-			var tasks = DelusionTasks.Instance;
-			if (tasks != null)
-			{
-				tasks.TaskStageTrigger("mapHallow", 30, true);
-			}
-			if (save != null && save.Facts != null)
-			{
-				save.Facts.SetFact("ChartsHallowComplete", true);
-			}
-			regionComplete = true;
-		}
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("ChartsRegionComplete", regionComplete);
-		}
-		var tasks2 = DelusionTasks.Instance;
-		var academyTask = tasks2 != null ? tasks2.GetPlayerTask("academyEntry") : null;
-		bool academyDone = academyTask != null && academyTask.activeStage != null && academyTask.activeStage.stageID >= 40;
-		bool academyTriggered = false;
-		if (!academyDone && ds != null && ds.CheckMapCount() > 3)
-		{
-			if (tasks2 != null)
-			{
-				tasks2.TaskStageTrigger("academyEntry", 40, true);
-			}
-			academyTriggered = true;
-		}
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("ChartsForAcademy", academyTriggered);
-			save.Facts.SetFact("GotChartOrLandmark", false);
-			save.TriggerFactEvent();
-		}
-		UnityEngine.Debug.Log($"[DelusionBooks] ChartHandIn coin={coin}");
+	}
+	DelusionSave.Instance.Facts.SetFact("ChartsForAcademy", chartsForAcademy);
+	DelusionSave.Instance.Facts.SetFact("GotChartOrLandmark", false);
 	}
 
 	private void CheckRegionCharts()
