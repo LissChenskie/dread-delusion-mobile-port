@@ -1019,10 +1019,29 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	internal void StartAirshipPartSelection(AirshipUpgradeSystem.AirshipPartSlot slot)
 	{
-		airshipSlotToFill = slot;
-		activeSelectionMode = SelectionMode.AirshipEquipSelect;
-		SwitchInventoryCategory(ActiveInventoryCategory.airshipParts, false);
-		UnityEngine.Debug.Log($"[DelusionInventory] StartAirshipPartSelection slot={slot} (airship upgrade station pending)");
+	activeSelectionMode = SelectionMode.AirshipEquipSelect;
+	airshipSlotToFill = slot;
+	invCategoryTabsParent.SetActive(false);
+	currentTopRow = 1;
+	inventoryGridOfTwelve.SetActive(false);
+	inventoryGridOfThree.SetActive(false);
+	inventoryGridOfTwelve.SetActive(true);
+	gridType = GridType.largeGrid;
+	if (slot == AirshipUpgradeSystem.AirshipPartSlot.Hull)
+	{
+		ChangeItemCategorySpecific(ActiveInventoryCategory.airshipParts, SubItemCategory.Hull);
+	}
+	else if (slot == AirshipUpgradeSystem.AirshipPartSlot.Sails)
+	{
+		ChangeItemCategorySpecific(ActiveInventoryCategory.airshipParts, SubItemCategory.Sails);
+	}
+	else if (slot == AirshipUpgradeSystem.AirshipPartSlot.Cabin)
+	{
+		ChangeItemCategorySpecific(ActiveInventoryCategory.airshipParts, SubItemCategory.Cabin);
+	}
+	DelusionCharPanels.Instance.ActivateEquipmentSelect();
+	RefreshInventory();
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(firstSelected);
 	}
 
 	internal void FinishAirshipPartSelection(ItemInstance itemInst)
@@ -1075,10 +1094,19 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void StartEquipmentSelection(EquippedSlot equipSlot, ActiveInventoryCategory newCategory, SubItemCategory subItemCategory)
 	{
-		equipmentSlotToFill = equipSlot;
-		activeSelectionMode = SelectionMode.EquipmentSelect;
-		SwitchInventoryCategory(newCategory, false);
-		UnityEngine.Debug.Log($"[DelusionInventory] StartEquipmentSelection slot={equipSlot} cat={newCategory}/{subItemCategory} (subcat filter pending)");
+	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.equipSlot);
+	activeSelectionMode = SelectionMode.EquipmentSelect;
+	equipmentSlotToFill = equipSlot;
+	invCategoryTabsParent.SetActive(false);
+	currentTopRow = 1;
+	inventoryGridOfTwelve.SetActive(false);
+	inventoryGridOfThree.SetActive(false);
+	inventoryGridOfTwelve.SetActive(true);
+	gridType = GridType.largeGrid;
+	ChangeItemCategorySpecific(newCategory, subItemCategory);
+	DelusionCharPanels.Instance.ActivateEquipmentSelect();
+	RefreshInventory();
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(firstSelected);
 	}
 
 	public void FinishEquipmentSelection(ItemInstance itemInst)
