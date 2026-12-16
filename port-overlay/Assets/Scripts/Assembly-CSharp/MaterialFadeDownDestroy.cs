@@ -136,13 +136,33 @@ public class MaterialFadeDownDestroy : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CFadeMaterialAlpha_003Ed__2))]
 	private IEnumerator FadeMaterialAlpha(float aValue, float aTime)
 	{
-		return null;
+	if (m_renderers == null) m_renderers = GetComponentsInChildren<Renderer>(true);
+	float t = 0f;
+	while (t < 1f)
+	{
+		if (m_renderers != null)
+		{
+			foreach (var rend in m_renderers)
+			{
+				if (rend == null) continue;
+				var mat = rend.material;
+				if (mat == null) continue;
+				var c = mat.color;
+				float f = Mathf.Clamp01(t);
+				float na = c.a + (aValue - c.a) * f;
+				mat.color = new Color(c.r, c.g, c.b, na);
+			}
+		}
+		yield return null;
+		t += Time.deltaTime / aTime;
+	}
 	}
 
 	[IteratorStateMachine(typeof(_003CDestroyAfterTime_003Ed__3))]
 	private IEnumerator DestroyAfterTime()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(fadeTime);
+	Destroy(gameObject);
 	}
 	private Renderer[] m_renderers;
 	private float m_elapsed;

@@ -453,7 +453,9 @@ public class PassiveController : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CSlowMovement_003Ed__48))]
 	public IEnumerator SlowMovement(float time)
 	{
-		return null;
+	movementSlowed = true;
+	yield return new UnityEngine.WaitForSeconds(time);
+	movementSlowed = false;
 	}
 
 	public void StopMoving()

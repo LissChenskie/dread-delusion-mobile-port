@@ -106,7 +106,25 @@ public class MaterialFadeAlpha : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CFadeMaterialAlpha_003Ed__7))]
 	private IEnumerator FadeMaterialAlpha(float aValue, float aTime)
 	{
-		return null;
+	float t = 0f;
+	while (t < 1f)
+	{
+		if (children != null)
+		{
+			foreach (var rend in children)
+			{
+				if (rend == null) continue;
+				var mat = rend.material;
+				if (mat == null) continue;
+				var c = mat.color;
+				float f = Mathf.Clamp01(t);
+				float na = c.a + (aValue - c.a) * f;
+				mat.color = new Color(c.r, c.g, c.b, na);
+			}
+		}
+		yield return null;
+		t += Time.deltaTime / aTime;
+	}
 	}
 	private float m_targetAlpha = 1f;
 	private float m_fadeFrom;
