@@ -51,11 +51,30 @@ public class ItemInstance : IComparable<ItemInstance>
 
 	public ItemInstance(Item item, ItemRarity quality, int amount)
 	{
-		this.item = item;
-		rarity = quality;
-		this.amount = amount;
-		itemInstanceID = item != null ? item.itemID : null;
-		instantUse = InstantUse.None;
+	rarity = quality;
+	this.amount = amount;
+	if (item != null)
+	{
+		itemInstanceID = item.itemID;
+		if (!string.IsNullOrEmpty(itemInstanceID))
+		{
+			if (DelusionItemDatabase.Instance.GetItem(itemInstanceID) != null)
+			{
+				this.item = DelusionItemDatabase.Instance.GetItem(itemInstanceID);
+				if (this.item.itemID == "ore" && rarity == ItemRarity.Emberian) rarity = ItemRarity.Fine;
+				if (this.item.itemID == "hatEmberian" && rarity == ItemRarity.Common) rarity = ItemRarity.Emberian;
+				if (!this.item.hasRarity) rarity = ItemRarity.Poor;
+			}
+			else
+			{
+				UnityEngine.Debug.LogError(itemInstanceID + ": itemInstance could not retrieve item from database.");
+			}
+		}
+		else
+		{
+			UnityEngine.Debug.LogError(itemInstanceID + ": itemInstance could not retrieve item from database.");
+		}
+	}
 	}
 
 	public ItemInstance()
