@@ -146,7 +146,24 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 
 	private void OnLoadOperationComplete(AsyncOperation ao)
 	{
-		Debug.Log($"[SceneControl] load complete: {currentSceneName}");
+		if (_loadOperations.Contains(ao))
+		{
+			_loadOperations.Remove(ao);
+			SceneManager.SetActiveScene(SceneManager.GetSceneAt(SceneManager.sceneCount - 1));
+			if (currentSceneName == bootScene)
+			{
+				DelusionManager.Instance.UpdateState(DelusionManager.GameState.PREGAME);
+				dummyCamera.gameObject.SetActive(true);
+			}
+			else
+			{
+				DelusionManager.Instance.UpdateState(DelusionManager.GameState.RUNNING);
+				dummyCamera.gameObject.SetActive(false);
+			}
+			StartCoroutine(AfterLoadAndFade());
+		}
+		DelusionManager.Instance.StartGame_AfterLoad();
+		Debug.Log("Load Complete.");
 	}
 
 	private IEnumerator AfterLoadAndFade()
