@@ -805,11 +805,12 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 	public void ContinueDialogueCinematic(string cinemaID)
 	{
 	DialogueCinematic found = null;
-	if (dialogueCinematics != null)
+	foreach (var a in dialogueCinematics)
 	{
-		foreach (var a in dialogueCinematics)
+		if (a.cinematicID.Equals(cinemaID))
 		{
-			if (a != null && a.cinematicID != null && a.cinematicID.Contains(cinemaID)) { found = a; break; }
+			found = a;
+			break;
 		}
 	}
 	if (found == null)
@@ -818,43 +819,33 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 		return;
 	}
 	cinemaState = CinemaState.DialogueCinematic;
-	if (dialogueCutscenesCanvas != null)
+	dialogueCutscenesCanvas.transform.parent.gameObject.SetActive(true);
+	dialogueCutscenesCanvas.gameObject.SetActive(true);
+	cinematicBG.sprite = found.backgroundSpite;
+	cinematicMG.sprite = found.midgroundSprite != null ? found.midgroundSprite : blankSprite;
+	cinematicFG.sprite = found.foregroundSprite != null ? found.foregroundSprite : blankSprite;
+	if (found.characterSprite == null)
 	{
-		var child = dialogueCutscenesCanvas.transform.GetChild(0);
-		if (child != null) child.gameObject.SetActive(true);
-		dialogueCutscenesCanvas.gameObject.SetActive(true);
+		cinematicChar.gameObject.SetActive(false);
 	}
-	if (cinematicBG != null) cinematicBG.sprite = found.backgroundSpite;
-	if (cinematicMG != null) cinematicMG.sprite = found.midgroundSprite != null ? found.midgroundSprite : blankSprite;
-	if (cinematicFG != null) cinematicFG.sprite = found.foregroundSprite != null ? found.foregroundSprite : blankSprite;
-	if (cinematicChar != null)
+	else
 	{
-		if (found.characterSprite == null)
-		{
-			cinematicChar.sprite = found.characterSprite;
-			cinematicChar.gameObject.SetActive(true);
-		}
-		else cinematicChar.gameObject.SetActive(false);
+		cinematicChar.sprite = found.characterSprite;
+		cinematicChar.gameObject.SetActive(true);
 	}
-	if (midgroundGroup != null)
+	if (!found.offsetMidground)
 	{
-		if (!found.offsetMidground)
-		{
-			midgroundGroup.sizeDelta = fullsizeScale;
-			midgroundGroup.localPosition = fullsizePos;
-		}
-		else
-		{
-			midgroundGroup.sizeDelta = smallScale;
-			midgroundGroup.localPosition = smallPos;
-		}
+		midgroundGroup.sizeDelta = fullsizeScale;
+		midgroundGroup.localPosition = fullsizePos;
 	}
-	if (dialogueCutscenesCanvas != null)
+	else
 	{
-		dialogueCutscenesCanvas.gameObject.SetActive(true);
-		dialogueCutscenesCanvas.alpha = 1f;
+		midgroundGroup.sizeDelta = smallScale;
+		midgroundGroup.localPosition = smallPos;
 	}
-	if (dialogueCutscenesAnim != null) dialogueCutscenesAnim.Play();
+	dialogueCutscenesCanvas.gameObject.SetActive(true);
+	dialogueCutscenesCanvas.alpha = 1f;
+	dialogueCutscenesAnim.Play();
 	}
 
 	private void CalculateAssetPositions(bool isOffset)
