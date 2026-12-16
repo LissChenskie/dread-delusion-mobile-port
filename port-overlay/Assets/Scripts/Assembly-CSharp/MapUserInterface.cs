@@ -114,9 +114,9 @@ public class MapUserInterface : MonoBehaviour
 	[SerializeField]
 	private string toggleLandmarksBindingId;
 
-	private List<string> landmarkList;
+	private List<string> landmarkList = new List<string>();
 
-	private List<string> areaList;
+	private List<string> areaList = new List<string>();
 
 	private bool mapCompleteListInit;
 
@@ -318,21 +318,26 @@ public class MapUserInterface : MonoBehaviour
 
 	public void CreateMapCompleteLists()
 	{
-		landmarkList = new System.Collections.Generic.List<string>
-		{
-			"hw_farm", "hw_tree", "hw_river", "hw_hallowTown", "en_fleshFarm", "en_mausoleumSouth", "en_sepulchre",
-			"st_velaShip", "cwk_graveyard", "cwk_ferropolis", "cwk_beacon", "pwyll_sacredShroom", "pwyll_rottenOnions",
-			"eg_mech", "eg_ship", "eg_creatureCastle"
-		};
-		areaList = new System.Collections.Generic.List<string>
-		{
-			"hallowMid", "hallowWest", "hallowEast", "hallowSouth",
-			"endlessNorth", "endlessMid", "endlessSouth",
-			"clockworkNorth", "clockworkMid", "clockworkSouth",
-			"endgameNE", "endgameNW", "endgameSE", "endgameSW",
-			"pwyllNorth", "pwyllEast", "pwyllWest"
-		};
-		mapCompleteListInit = true;
+	foreach (var landmark in landmarks)
+	{
+		landmarkList.Add(landmark.name);
+	}
+	areaList.Add("crashedShip");
+	areaList.Add("godWar");
+	areaList.Add("creatureCastle");
+	areaList.Add("pwyllWest");
+	areaList.Add("pwyllEast");
+	areaList.Add("pwyllNorth");
+	areaList.Add("clockworkSouth");
+	areaList.Add("clockworkMid");
+	areaList.Add("clockworkNorth");
+	areaList.Add("endlessSouth");
+	areaList.Add("endlessNorth");
+	areaList.Add("hallowMid");
+	areaList.Add("hallowWest");
+	areaList.Add("hallowSouth");
+	areaList.Add("hallowEast");
+	mapCompleteListInit = true;
 	}
 
 	private void CheckMapAchievements()
