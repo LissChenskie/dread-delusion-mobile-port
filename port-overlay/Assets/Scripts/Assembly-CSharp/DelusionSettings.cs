@@ -523,28 +523,24 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void ToggleVSynch()
 	{
-		if (settings == null) settings = new GameSettings();
-		settings.vSynch = !settings.vSynch;
-		ApplyVsynch();
-		SaveSettings();
+	settings.vSynch = !settings.vSynch;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyVsynch()
 	{
-		if (settings == null)
-		{
-			return;
-		}
-		QualitySettings.vSyncCount = settings.vSynch ? 1 : 0;
-		Application.targetFrameRate = settings.vSynch ? -1 : (settings.targetFrameRate > 0 ? settings.targetFrameRate : 30);
+	UnityEngine.QualitySettings.vSyncCount = settings.vSynch ? 1 : 0;
+	vSynchToggle.SetIsOnWithoutNotify(settings.vSynch);
 	}
 
 	public void ToggleInvertY()
 	{
-		if (settings == null) settings = new GameSettings();
-		settings.invertY = !settings.invertY;
-		ApplyInvertY();
-		SaveSettings();
+	settings.invertY = !settings.invertY;
+	UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+	UnityEngine.PlayerPrefs.Save();
+	RefreshSettings();
 	}
 
 	private void ApplyInvertY()
