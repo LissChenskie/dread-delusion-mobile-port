@@ -2045,34 +2045,28 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void ConfirmJournalItem()
 	{
-		var itemInst = itemToUseFromJournal;
-		if (CheckItemNull(itemInst))
-		{
-			return;
-		}
-		bool equippable = itemInst.item.usableEquip;
-		if (equippable)
-		{
+	switch (itemToUseFromJournal.item.subItemCategory)
+	{
+		case SubItemCategory.Weapon:
+			DelusionPlayerWeapons.Instance.InstantHolster();
 			EquipItemFromJournal(true);
-		}
-		else
-		{
-			// Расходник: списать 1 шт.; эффект зелий — по стат-значению первой редкости (минимум).
-			int statValue = itemInst.ReturnStatValue();
-			var ds = DelusionStats.Instance;
-			if (ds != null && statValue != 0 && itemInst.item.itemCategory == ItemCategory.USEABLE)
-			{
-				ds.ChangeHealth(statValue, false);
-				UnityEngine.Debug.Log($"[DelusionInventory] used '{itemInst.ReturnItemName()}' heal {statValue}");
-			}
-			else
-			{
-				UnityEngine.Debug.Log($"[DelusionInventory] used '{itemInst.ReturnItemName()}' (effect pending)");
-			}
-			RemoveItem(itemInst, 1, false);
-		}
-		itemToUseFromJournal = null;
-		RefreshInventory();
+			break;
+		case SubItemCategory.Head:
+		case SubItemCategory.Body:
+		case SubItemCategory.Accessory:
+		case SubItemCategory.Ring:
+			EquipItemFromJournal(true);
+			break;
+		case SubItemCategory.Useable:
+			if (!itemToUseFromJournal.item.usableEquip) return;
+			DelusionGUI.Instance.DeactivateGUI();
+			DelusionPlayerActions.Instance.UseItemFromInv(itemToUseFromJournal);
+			break;
+		case SubItemCategory.Spell:
+			EquipItemFromJournal(false);
+			DelusionCharPanels.Instance.ActivateUsablesSubCat();
+			break;
+	}
 	}
 
 	private void EquipItemFromJournal(bool switchToEquipment)
