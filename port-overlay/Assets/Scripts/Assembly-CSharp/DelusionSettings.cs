@@ -164,27 +164,11 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public override void Init()
 	{
-		TryGetEffectsSettings();
-		if (settings == null)
-		{
-			settings = new GameSettings();
-		}
-		if (PlayerPrefs.HasKey(DelusionSettingsKey))
-		{
-			LoadSettings();
-		}
-		else
-		{
-			DefaultSettings();
-			SavePlayerPrefsData();
-		}
-		ApplyBrightness();
-		ApplyEffectsVolume();
-		ApplyMusicVolume();
-		ApplyVoiceoverVolume();
-		ApplyFOV();
-		ApplyVsynch();
-		UnityEngine.Debug.Log($"[DelusionSettings] Init (port): lang={settings.currentLanguage} fx={settings.effectsVolume:F2} music={settings.musicVolume:F2} voice={settings.voiceoverVolume:F2} bright={settings.brightness:F2} fov={settings.defaultFieldOfView:F0}");
+	UnityEngine.Debug.Log("[DelusionSettings]: Init");
+	TryGetEffectsSettings();
+	ResolutionStartup();
+	GetPlayerPrefsData();
+	RefreshSettings();
 	}
 
 	private void TryGetEffectsSettings()
@@ -562,16 +546,11 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void ApplyBrightness()
 	{
-		if (settings == null)
-		{
-			return;
-		}
-		TryGetEffectsSettings();
-		if (colorAdjustments != null)
-		{
-			// brightness 1 = нейтрально; диапазон примерно 0..2.
-			colorAdjustments.postExposure.value = settings.brightness - 1f;
-		}
+	if (colorAdjustments == null) TryGetEffectsSettings();
+	UnityEngine.Debug.Log("SETTINGS.BRIGHTNESS: " + settings.brightness.ToString());
+	colorAdjustments.postExposure.Override(settings.brightness * 0.03f + 0.4f);
+	brightnessSlider.SetValueWithoutNotify(settings.brightness * 0.1f);
+	brightnessNUM.text = settings.brightness.ToString();
 	}
 
 	public void SetMouseSensitivity()
@@ -584,7 +563,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void ApplyMouseSensitivity()
 	{
-	sensitivitySlider.value = settings.lookSensitivity * 10f;
+	sensitivitySlider.SetValueWithoutNotify(settings.lookSensitivity * 10f);
 	sensitivityNUM.text = settings.lookSensitivity.ToString("0.0");
 	}
 
@@ -598,7 +577,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void ApplyCameraMotion()
 	{
-	cameraMotionSlider.value = settings.currentCameraMotion;
+	cameraMotionSlider.SetValueWithoutNotify(settings.currentCameraMotion);
 	}
 
 	public void SetEffectsVolume()
@@ -653,15 +632,8 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void ApplyFOV()
 	{
-		if (settings == null || settings.defaultFieldOfView <= 0f)
-		{
-			return;
-		}
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.SetPlayerFOV(settings.defaultFieldOfView);
-		}
+	fovSlider.SetValueWithoutNotify(settings.defaultFieldOfView);
+	fovNUM.text = settings.defaultFieldOfView.ToString();
 	}
 
 	public void SetWobblyGraphics()
