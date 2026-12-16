@@ -681,36 +681,29 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void RefreshBook()
 	{
-		bool wantsImage = currentBookState == BookState.SingleImage || currentBookState == BookState.DoubleImage;
-		bool wantsDouble = currentBookState == BookState.DoubleText || currentBookState == BookState.DoubleImage;
-		if (wantsDouble) SetDoubleLayout();
-		else SetSingleLayout();
-		hasImage = wantsImage && currentBookData != null && currentBookData.hasSprite;
-		if (titleText != null)
-		{
-			titleText.text = currentBookData != null ? currentBookData.bookTitle : "";
-		}
-		if (bookImage != null)
-		{
-			var db = DelusionItemDatabase.Instance;
-			bookImage.sprite = hasImage && currentBookData != null && db != null ? db.ReturnSprite(currentBookData.bookSpriteID) : null;
-			bookImage.enabled = bookImage.sprite != null;
-		}
-		if (titleAndImagePage != null)
-		{
-			titleAndImagePage.SetActive(hasImage);
-		}
-		string currentText = currentBookPage >= 0 && currentBookPage < m_pages.Count ? m_pages[currentBookPage] : "";
-		if (page1_Text != null) page1_Text.text = wantsImage && currentBookPage == 0 ? "" : currentText;
-		if (page1_Num != null) page1_Num.text = (currentBookPage + 1).ToString();
-		if (wantsDouble)
-		{
-			int secondIndex = currentBookPage + 1;
-			string secondText = secondIndex >= 0 && secondIndex < m_pages.Count ? m_pages[secondIndex] : "";
-			if (page2_Text != null) page2_Text.text = secondText;
-			if (page2_Num != null) page2_Num.text = (secondIndex + 1).ToString();
-		}
-		CalculateBookButtons();
+	page1.SetActive(true);
+	if (currentBookPage > 1)
+	{
+		if (currentBookState == BookState.SingleImage) StartSingleText();
+		else if (currentBookState == BookState.DoubleImage) StartDoubleText();
+	}
+	else if (currentBookState == BookState.SingleText && startingBookState == BookState.SingleImage) StartSingleImage();
+	else if (currentBookState == BookState.DoubleText && startingBookState == BookState.DoubleImage) StartDoubleImage();
+	page1_Text.pageToDisplay = currentBookPage;
+	page1_Num.text = currentBookPage.ToString();
+	page1_Num.gameObject.SetActive(currentBookPage != 0);
+	nextBookPage = currentBookPage + 1;
+	if (nextBookPage > currentPagesTotal)
+	{
+		page2_Text.text = "";
+	}
+	else
+	{
+		page2_Text.text = page1_Text.text;
+		page2_Text.pageToDisplay = nextBookPage;
+	}
+	page2_Num.text = nextBookPage.ToString();
+	CalculateBookButtons();
 	}
 
 	private void CalculateBookButtons()
