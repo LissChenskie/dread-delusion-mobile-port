@@ -246,8 +246,8 @@ public class PlayerAnimations : MonoBehaviour
 	private float weaponLayerTimer;
 
 	private Animator currentActiveAnimator;
-	// Оригинал: хранимый кватернион для Slerp в WeaponMovement (поле @592).
-	private UnityEngine.Quaternion m_weaponRotSlerp;
+	// Оригинал: хранимый кватернион для Slerp в WeaponMovement.
+	private UnityEngine.Quaternion OLD_ROT;
 
 	private Quaternion OLD_ROT;
 
@@ -375,8 +375,8 @@ public class PlayerAnimations : MonoBehaviour
 	{
 		weaponAnimator.SetBool("inactive", false);
 	}
-	m_weaponRotSlerp = UnityEngine.Quaternion.Slerp(m_weaponRotSlerp, itemCamera.transform.rotation, UnityEngine.Time.smoothDeltaTime * 10f);
-	weaponAnimator.transform.rotation = m_weaponRotSlerp;
+	OLD_ROT = UnityEngine.Quaternion.Slerp(OLD_ROT, itemCamera.transform.rotation, UnityEngine.Time.smoothDeltaTime * 10f);
+	weaponAnimator.transform.rotation = OLD_ROT;
 	}
 
 	public void TriggerPotionAnimation(GameObject[] potionArray)
@@ -523,11 +523,20 @@ public class PlayerAnimations : MonoBehaviour
 
 	public void DisableAllWeapons()
 	{
-		if (swordWeapon != null) swordWeapon.DisableAllWeapons();
-		if (bowWeapon != null) bowWeapon.DisableAllWeapons();
-		if (daggerWeapon != null) daggerWeapon.DisableAllWeapons();
-		if (gswordWeapon != null) gswordWeapon.DisableAllWeapons();
-		DisableAllWeaponClips();
+	swordWeapon.DisableAllWeapons();
+	swordWeapon.gameObject.SetActive(false);
+	bowWeapon.DisableAllWeapons();
+	bowWeapon.gameObject.SetActive(false);
+	if (daggerWeapon != null)
+	{
+		daggerWeapon.DisableAllWeapons();
+		daggerWeapon.gameObject.SetActive(false);
+	}
+	if (gswordWeapon != null)
+	{
+		gswordWeapon.DisableAllWeapons();
+		gswordWeapon.gameObject.SetActive(false);
+	}
 	}
 
 	public void StartCastAnim()
@@ -655,11 +664,43 @@ public class PlayerAnimations : MonoBehaviour
 
 	public void EnableClockworkTransformEffects(int damage, bool isPower)
 	{
-		GameObject clip = activeWeaponType == ActiveWeaponType.Bow ? bowCwkCLIP : swordCwkCLIP;
-		int stagger = isPower ? STAGGER_LEVEL_SWORD_POWER : STAGGER_LEVEL_SWORD;
-		TriggerWeaponDamage(clip, damage, stagger, false);
-		if (bowCwkParticles != null) bowCwkParticles.Play();
-		if (cwkDualBladeParticles != null) cwkDualBladeParticles.Play();
+	switch (activeWeaponType)
+	{
+		case ActiveWeaponType.Dagger:
+			bulletPool.SelectNextArrow(activeWeaponRarity, damage);
+			if (daggerCwkParticles != null)
+			{
+				foreach (var p in daggerCwkParticles) p.Play();
+			}
+			return;
+		case ActiveWeaponType.Greatsword:
+			bulletPool.SelectNextArrow(activeWeaponRarity, damage);
+			if (gswordCwkParticles != null)
+			{
+				foreach (var p in gswordCwkParticles) p.Play();
+			}
+			return;
+		case ActiveWeaponType.Bow:
+			TriggerClockworkClipDamage(bowCwkCLIP, damage, isPower ? 150 : 50);
+			bowCwkParticles.Play();
+			return;
+		default:
+			TriggerClockworkClipDamage(swordCwkCLIP, damage, isPower ? 150 : 50);
+			swordParticles.Play();
+			cwkDualBladeParticles.Play();
+			return;
+	}
+	}
+
+	private void TriggerClockworkClipDamage(GameObject clip, int damage, int stagger)
+	{
+	var col = clip.GetComponent<WeaponCollider>();
+	clip.SetActive(true);
+	if (col == null) return;
+	col.damage = damage;
+	col.staggerLevel = stagger;
+	col.ClearHitList();
+	ImpactEffects(false);
 	}
 
 	public void DisableAllWeaponClips()
@@ -743,46 +784,36 @@ public class PlayerAnimations : MonoBehaviour
 
 	public void CalculateActiveWeapon(ItemInstance equippedWeapon)
 	{
-		DisableAllWeapons();
-		if (equippedWeapon == null || equippedWeapon.item == null)
-		{
-			activeWeaponType = ActiveWeaponType.Sword;
-			activeWeaponRarity = ItemRarity.Poor;
-			return;
-		}
-		activeWeaponRarity = equippedWeapon.rarity;
-		string id = (equippedWeapon.itemInstanceID ?? "").ToLowerInvariant();
-		if (id.Contains("bow"))
-		{
-			activeWeaponType = ActiveWeaponType.Bow;
-		}
-		else if (id.Contains("dagger"))
-		{
-			activeWeaponType = ActiveWeaponType.Dagger;
-		}
-		else if (id.Contains("gsword") || id.Contains("great") || id.Contains("claymore"))
-		{
-			activeWeaponType = ActiveWeaponType.Greatsword;
-		}
-		else
-		{
-			activeWeaponType = ActiveWeaponType.Sword;
-		}
-		currentActiveAnimator = null;
-		m_weaponParams.Clear();
-		var wpn = ResolveWeaponAnimator();
-		PlayerWpn activeWpn = null;
-		switch (activeWeaponType)
-		{
-			case ActiveWeaponType.Bow: activeWpn = bowWeapon; break;
-			case ActiveWeaponType.Dagger: activeWpn = daggerWeapon; break;
-			case ActiveWeaponType.Greatsword: activeWpn = gswordWeapon; break;
-			default: activeWpn = swordWeapon; break;
-		}
-		if (activeWpn != null)
-		{
-			activeWpn.EnableWeapon(activeWeaponRarity);
-		}
-		UnityEngine.Debug.Log($"[PlayerAnimations] CalculateActiveWeapon type={activeWeaponType} rarity={activeWeaponRarity} animator={(wpn != null ? "ok" : "null")}");
+	if (equippedWeapon == null || equippedWeapon.item == null)
+	{
+		UnityEngine.Debug.LogError("Calculating weapon but ItemInstance is null");
+		return;
+	}
+	string id = equippedWeapon.item.itemID;
+	activeWeaponRarity = equippedWeapon.rarity;
+	if (id.Contains("sword"))
+	{
+		swordWeapon.EnableWeapon(activeWeaponRarity);
+		activeWeaponType = ActiveWeaponType.Sword;
+	}
+	else if (id.Contains("dagger"))
+	{
+		daggerWeapon.EnableWeapon(activeWeaponRarity);
+		activeWeaponType = ActiveWeaponType.Dagger;
+	}
+	else if (id.Contains("greatsword"))
+	{
+		gswordWeapon.EnableWeapon(activeWeaponRarity);
+		activeWeaponType = ActiveWeaponType.Greatsword;
+	}
+	else if (id.Contains("bow"))
+	{
+		bowWeapon.EnableWeapon(activeWeaponRarity);
+		activeWeaponType = ActiveWeaponType.Bow;
+	}
+	else
+	{
+		UnityEngine.Debug.LogError("Calculating weapon but " + id + " is wrong itemID for this weapon.");
+	}
 	}
 }
