@@ -886,29 +886,38 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void RepositionPlayer(Transform newPos, bool lockPlayerDuringLoad = false)
 	{
-		// Порт (batch47): прямая перестановка (DelayedRespawn-корутина базы — заглушка-итератор).
-		RefreshPlayer();
-		if (newPos == null || playerMove == null)
-		{
-			UnityEngine.Debug.LogWarning("[DelusionManager] RepositionPlayer (port): no newPos or no player");
-			return;
-		}
-		PortPositionStore.Teleport(playerMove, newPos.position);
-		UnityEngine.Debug.Log($"[DelusionManager] RepositionPlayer -> {newPos.position} lock={lockPlayerDuringLoad}");
-		try
-		{
-			m_PlayerRepositionCompleted?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionManager] PlayerRepositionCompleted failed: {ex.Message}");
-		}
+	RefreshPlayer();
+	if (newPos == null || player == null) return;
+	player.transform.SetParent(null);
+	if (playerMove != null) playerMove.NullifyPlayerMovement();
+	if (playerLook != null) playerLook.ResetLook();
+	if (cc != null) cc.enabled = false;
+	StartCoroutine(DelayedRespawn(newPos, lockPlayerDuringLoad));
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedRespawn_003Ed__83))]
 	private IEnumerator DelayedRespawn(Transform newPos, bool lockPlayerDuringLoad = false)
 	{
-		return null;
+	yield return null;
+	player.transform.position = newPos.position;
+	player.transform.rotation = newPos.rotation;
+	playerMove.TogglePlayerDamageTrig(true);
+	if (lockPlayerDuringLoad)
+	{
+		yield return new WaitForSecondsRealtime(0.5f);
+		yield return new WaitWhile(() => RegionSceneManager.Instance.IsLoadingOrUnloading());
+	}
+	cc.enabled = true;
+	yield return new WaitForSeconds(1f);
+	yield return new WaitForEndOfFrame();
+	try
+	{
+		m_PlayerRepositionCompleted?.Invoke();
+	}
+	catch (Exception ex)
+	{
+		UnityEngine.Debug.LogWarning($"[DelusionManager] PlayerRepositionCompleted failed: {ex.Message}");
+	}
 	}
 
 	public void ChangeWorldState(CharWorldState newState)
