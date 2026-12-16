@@ -220,6 +220,15 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 	private float defaultFogDistance;
 
 	private bool waitingForGameToStart;
+
+	// Порт: для AfterLoadAndFade (ожидание конца старта игры перед fade-in).
+	public bool IsWaitingForGameToStart
+	{
+		get
+		{
+			return waitingForGameToStart;
+		}
+	}
 	// Порт (batch114): флаг старта игры (оригинал: байт +184 в StartGame).
 	private bool gameStartedPending;
 

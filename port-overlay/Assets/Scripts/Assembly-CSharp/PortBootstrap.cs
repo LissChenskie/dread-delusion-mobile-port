@@ -149,14 +149,52 @@ public class PortBootstrap : MonoBehaviour
 	private readonly System.Collections.Generic.Dictionary<string, DreadMasterRegions> sceneToRegion = new System.Collections.Generic.Dictionary<string, DreadMasterRegions>();
 	private readonly System.Collections.Generic.HashSet<string> streamedLoaded = new System.Collections.Generic.HashSet<string>();
 
+	private float launchTime;
+
+	private GUIStyle fallbackStyle;
+
 	private void Awake()
 	{
+		launchTime = Time.realtimeSinceStartup;
 		SceneManager.sceneLoaded += OnSceneLoaded;
 		// Legacy Input отключён в проекте (только InputSystem) — не даём провайдеру спамить исключениями.
 		SimpleInput.TrackUnityInput = false;
 		if (GetComponent<SimpleInput>() == null)
 		{
 			gameObject.AddComponent<SimpleInput>();
+		}
+	}
+
+	// Аварийный переключатель режима запуска (IMGUI рисуется поверх всего, в т.ч. на чёрном экране).
+	// Пока игра не началась (MainReady=false): в режиме FaithfulBoot (оригинальное меню) — кнопка «классический
+	// старт», если меню не реагирует; в классическом режиме — кнопка вернуться к оригинальному меню (первые 25 с).
+	private void OnGUI()
+	{
+		if (MainReady)
+		{
+			return;
+		}
+		float elapsed = Time.realtimeSinceStartup - launchTime;
+		bool faithful = PortFlags.FaithfulBoot;
+		if (elapsed < 5f || (!faithful && elapsed > 25f))
+		{
+			return;
+		}
+		float scale = Mathf.Max(1f, Screen.dpi / 160f);
+		if (fallbackStyle == null)
+		{
+			fallbackStyle = new GUIStyle(GUI.skin.button);
+			fallbackStyle.wordWrap = true;
+		}
+		fallbackStyle.fontSize = Mathf.RoundToInt(13f * scale);
+		GUI.depth = -1000;
+		string label = faithful
+			? "Menu not responding? Tap: classic start (app restarts)"
+			: "Tap: use original main menu (app restarts)";
+		if (GUI.Button(new Rect(12f * scale, 12f * scale, 300f * scale, 58f * scale), label, fallbackStyle))
+		{
+			PortFlags.FaithfulBoot = !faithful;
+			Application.Quit();
 		}
 	}
 
@@ -365,7 +403,8 @@ public class PortBootstrap : MonoBehaviour
 		// Аудит камер: Boot-камеры (PixelPerfectCamera_UI depth5, DummyCamera) не должны жить в Main.
 		foreach (var cam in FindObjectsOfType<Camera>(true))
 		{
-			if (cam.gameObject.scene.name == "DelusionBoot" && cam.enabled)
+			// FaithfulBoot: UI-камера Boot (PixelPerfectCamera_UI) нужна оригинальному меню/HUD — не трогаем.
+			if (!PortFlags.FaithfulBoot && cam.gameObject.scene.name == "DelusionBoot" && cam.enabled)
 			{
 				cam.enabled = false;
 				Debug.Log($"[PortBoot] disabled Boot camera '{cam.gameObject.name}' depth={cam.depth}");
@@ -378,7 +417,8 @@ public class PortBootstrap : MonoBehaviour
 		// глушим все канвасы Boot-сцены (fade при этом просто станет невидимым).
 		foreach (var c in FindObjectsOfType<Canvas>(true))
 		{
-			if (c.gameObject.scene.name == "DelusionBoot")
+			// FaithfulBoot: канвасы Boot (меню, HUD, пауза, диалоги) — часть оригинального UI, их не отключаем.
+			if (!PortFlags.FaithfulBoot && c.gameObject.scene.name == "DelusionBoot")
 			{
 				c.enabled = false;
 				Debug.Log($"[PortBoot] disabled Boot canvas '{c.gameObject.name}'");
@@ -386,13 +426,13 @@ public class PortBootstrap : MonoBehaviour
 		}
 		// Вложенные канвасы (Options) отключением родителя не глушатся — вырубаем корень меню целиком.
 		var menu = FindObjectOfType<DelusionMenu>();
-		if (menu != null)
+		if (menu != null && !PortFlags.FaithfulBoot)
 		{
 			Debug.Log($"[PortBoot] disabling menu root '{menu.gameObject.name}' path={GetPath(menu.transform)}");
 			menu.gameObject.SetActive(false);
 		}
 		var settings = FindObjectOfType<DelusionSettings>();
-		if (settings != null && (menu == null || settings.gameObject != menu.gameObject))
+		if (settings != null && !PortFlags.FaithfulBoot && (menu == null || settings.gameObject != menu.gameObject))
 		{
 			Debug.Log($"[PortBoot] disabling settings root '{settings.gameObject.name}'");
 			settings.gameObject.SetActive(false);
@@ -421,13 +461,32 @@ public class PortBootstrap : MonoBehaviour
 		// Вложенный канвас OptionsRoot переживает отключение родительских канвасов — вырубаем по имени.
 		foreach (var tr in FindObjectsOfType<Transform>(true))
 		{
-			if (tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
+			if (!PortFlags.FaithfulBoot && tr.name.IndexOf("Option", System.StringComparison.OrdinalIgnoreCase) >= 0
 				&& tr.GetComponentInParent<Canvas>() != null)
 			{
 				Debug.Log($"[PortBoot] disabling options object '{GetPath(tr)}'");
 				tr.gameObject.SetActive(false);
 			}
 		}
+		#if ENABLE_INPUT_SYSTEM
+		if (PortFlags.FaithfulBoot)
+		{
+			// Меню оригинала рассчитано на мышь/геймпад: даём UI-модулю Boot стандартные действия
+			// Input System (Point/Click/Navigate/Submit с поддержкой Touchscreen), чтобы кнопки меню жали пальцем.
+			foreach (var uiModule in FindObjectsOfType<UnityEngine.InputSystem.UI.InputSystemUIInputModule>(true))
+			{
+				try
+				{
+					uiModule.AssignDefaultActions();
+					Debug.Log($"[PortBoot] UI module '{uiModule.gameObject.name}': default actions assigned (touch-capable)");
+				}
+				catch (Exception ex)
+				{
+					Debug.LogWarning($"[PortBoot] AssignDefaultActions failed: {ex.Message}");
+				}
+			}
+		}
+		#endif
 		var sc = DelusionSceneControl.Instance;
 		if (sc != null)
 		{
@@ -463,7 +522,7 @@ public class PortBootstrap : MonoBehaviour
 				UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += OnAnySrpEndCamera;
 				Debug.Log($"[PortBoot] player camera kept: {path} pos={cam.transform.position}");
 			}
-			else if (cam.enabled)
+			else if (cam.enabled && !(PortFlags.FaithfulBoot && cam.gameObject.scene.name == "DelusionBoot"))
 			{
 				cam.enabled = false;
 				Debug.Log($"[PortBoot] disabled camera: {path}");
@@ -1213,6 +1272,11 @@ public static class PortTouchUI
 
 	public static void SweepForeignCanvases()
 	{
+		// FaithfulBoot: канвасы Boot-сцены (HUD/инвентарь/диалоги/пауза) — оригинальный UI; свип их бы глушил.
+		if (PortFlags.FaithfulBoot)
+		{
+			return;
+		}
 		var all = UnityEngine.Object.FindObjectsOfType<Canvas>(true);
 		// Лог со списком канвасов только при изменении их числа (раньше — строка и Debug.Log каждые 2 с).
 		if (all.Length != lastSweepCount)

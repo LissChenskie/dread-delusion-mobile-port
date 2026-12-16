@@ -67,6 +67,25 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 
 	public void BootGame()
 	{
+		if (PortFlags.FaithfulBoot)
+		{
+			// Оригинал (ISIL BootGame): fader=1, аудио-сцена аддитивно, затем (если активна Boot) — меню-сцена.
+			EnsureOps();
+			if (faderCanvasGroup != null)
+			{
+				faderCanvasGroup.alpha = 1f;
+			}
+			if (!string.IsNullOrEmpty(audioScene))
+			{
+				SceneManager.LoadSceneAsync(audioScene, LoadSceneMode.Additive);
+			}
+			if (SceneManager.GetActiveScene().name == bootScene && !string.IsNullOrEmpty(menuScene))
+			{
+				Debug.Log($"[SceneControl] BootGame (original flow) -> menu '{menuScene}' + audio '{audioScene}'");
+				LoadSceneAndSetActive(menuScene);
+			}
+			return;
+		}
 		string target = string.IsNullOrEmpty(mainPlayScene) ? "DelusionMain" : mainPlayScene;
 		Debug.Log($"[SceneControl] BootGame -> '{target}'");
 		StartCoroutine(FadeAndSwitchScenes(target));
@@ -90,18 +109,75 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 
 	public void FadeAndLoadScene(string sceneName)
 	{
+		if (PortFlags.FaithfulBoot)
+		{
+			// Оригинал (ISIL FadeAndLoadScene): защита от повторов, DeactivateGUI, SCENE_SWITCH, корутина смены сцен.
+			if (sceneSwitchDelay)
+			{
+				return;
+			}
+			DelusionGUI gui = DelusionGUI.Instance;
+			if (gui != null)
+			{
+				gui.DeactivateGUI();
+			}
+			sceneSwitchDelay = true;
+			StartCoroutine(ActivateSceneSwitchDelay());
+			if (!isFading)
+			{
+				DelusionManager mgr = DelusionManager.Instance;
+				if (mgr != null)
+				{
+					mgr.UpdateState(DelusionManager.GameState.SCENE_SWITCH);
+				}
+				StartCoroutine(FadeAndSwitchScenes(sceneName));
+			}
+			return;
+		}
 		StartCoroutine(FadeAndSwitchScenes(sceneName));
 	}
 
 	private IEnumerator ActivateSceneSwitchDelay()
 	{
 		sceneSwitchDelay = true;
-		yield return null;
+		if (PortFlags.FaithfulBoot)
+		{
+			// Оригинал: WaitForSecondsRealtime(1) перед снятием защиты от повторной смены сцены.
+			yield return new WaitForSecondsRealtime(1f);
+		}
+		else
+		{
+			yield return null;
+		}
 		sceneSwitchDelay = false;
 	}
 
 	private IEnumerator FadeAndSwitchScenes(string sceneName)
 	{
+		if (PortFlags.FaithfulBoot)
+		{
+			// Оригинал (ISIL FadeAndSwitchScenes): показать загрузочный UI, затемнить, ВЫГРУЗИТЬ активную сцену
+			// (меню/игру; Boot с UI остаётся), включить dummyCamera, загрузить новую сцену аддитивно.
+			if (rotatingIcon != null) rotatingIcon.SetActive(true);
+			if (loadScreenCanvas != null) loadScreenCanvas.SetActive(true);
+			if (loadingArtwork != null) loadingArtwork.SetActive(true);
+			yield return Fade(1f, FadeDuration());
+			Scene active = SceneManager.GetActiveScene();
+			if (active.IsValid() && active.isLoaded && active.name != bootScene)
+			{
+				AsyncOperation unload = SceneManager.UnloadSceneAsync(active);
+				if (unload != null)
+				{
+					yield return unload;
+				}
+			}
+			if (dummyCamera != null)
+			{
+				dummyCamera.gameObject.SetActive(true);
+			}
+			LoadSceneAndSetActive(sceneName);
+			yield break;
+		}
 		yield return Fade(1f, FadeDuration());
 		lastSingleLoad = null;
 		LoadSceneAndSetActive(sceneName);
@@ -134,8 +210,24 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 	{
 		EnsureOps();
 		currentSceneName = levelName;
-		Debug.Log($"[SceneControl] LoadSceneAndSetActive '{levelName}'");
-		var op = SceneManager.LoadSceneAsync(levelName, LoadSceneMode.Single);
+		Debug.Log($"[SceneControl] LoadSceneAndSetActive '{levelName}' (faithful={PortFlags.FaithfulBoot})");
+		if (PortFlags.FaithfulBoot)
+		{
+			// Оригинал: перед загрузкой сцены читается сохранение (DelusionSave.Load).
+			DelusionSave save = DelusionSave.Instance;
+			if (save != null)
+			{
+				try
+				{
+					save.Load();
+				}
+				catch (System.Exception ex)
+				{
+					Debug.LogException(ex);
+				}
+			}
+		}
+		var op = SceneManager.LoadSceneAsync(levelName, PortFlags.FaithfulBoot ? LoadSceneMode.Additive : LoadSceneMode.Single);
 		lastSingleLoad = op;
 		if (op != null)
 		{
@@ -168,6 +260,37 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 
 	private IEnumerator AfterLoadAndFade()
 	{
+		if (PortFlags.FaithfulBoot)
+		{
+			// Оригинал (ISIL AfterLoadAndFade): в игровой сцене ждём 1 с и окончания старта игры, затем fade-in,
+			// скрытие загрузочного UI и событие OnSceneSwitch.
+			DelusionManager mgr = DelusionManager.Instance;
+			if (mgr != null && SceneManager.GetActiveScene().name == mainPlayScene)
+			{
+				yield return new WaitForSeconds(1f);
+				float guard = 0f;
+				while (mgr != null && mgr.IsWaitingForGameToStart && guard < 60f)
+				{
+					guard += Time.unscaledDeltaTime;
+					yield return null;
+				}
+			}
+			yield return Fade(0f, FadeDuration());
+			if (rotatingIcon != null) rotatingIcon.SetActive(false);
+			if (loadScreenCanvas != null) loadScreenCanvas.SetActive(false);
+			try
+			{
+				if (OnSceneSwitch != null)
+				{
+					OnSceneSwitch.Invoke(currentSceneName);
+				}
+			}
+			catch (System.Exception ex)
+			{
+				Debug.LogException(ex);
+			}
+			yield break;
+		}
 		yield return Fade(0f, FadeDuration());
 	}
 
