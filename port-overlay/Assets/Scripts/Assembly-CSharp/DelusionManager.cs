@@ -327,6 +327,7 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 			rsm.ResetRegions();
 			rsm.AllowLoadingRegions(true);
 		}
+		DelusionInventory.Instance.inventoryData.inventoryDataList.Clear();
 		var airship = AirshipUpgradeSystem.Instance;
 		if (airship != null)
 		{
@@ -375,6 +376,10 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 		{
 			save.DeleteAllDemoSaves();
 		}
+		debugCheatMode = false;
+		godMode = false;
+		screenshotMode = false;
+		screenshotCanvas.alpha = 1f;
 		try
 		{
 			OnGameReset?.Invoke();
