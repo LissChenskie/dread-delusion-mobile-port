@@ -1177,21 +1177,43 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void StartInventoryDisplay()
 	{
-		activeSelectionMode = SelectionMode.defaultInventory;
-		SwitchInventoryCategory(activeInvCat != 0 ? activeInvCat : ActiveInventoryCategory.equipment, false);
-		UnityEngine.Debug.Log($"[DelusionInventory] StartInventoryDisplay (port): cat={activeInvCat} shown={(currentlyShownItemsList != null ? currentlyShownItemsList.Count : 0)}");
+	inventoryGridOfTwelve.SetActive(false);
+	activeSelectionMode = SelectionMode.defaultInventory;
+	inventoryGridOfThree.SetActive(false);
+	inventoryGridOfTwelve.SetActive(true);
+	gridType = GridType.largeGrid;
+	invCategoryTabsParent.SetActive(true);
+	DelusionCharPanels.Instance.itemPanel.SetActive(true);
+	SwitchInventoryCategory(activeInvCat, false);
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(firstSelected);
 	}
 
 	internal void StartCraft()
 	{
-		activeSelectionMode = SelectionMode.CraftingRoot;
-		PopulateCraftingList(CraftType.Craft);
+	inventoryGridOfTwelve.SetActive(false);
+	lastUsedCraftMode = CraftType.Craft;
+	inventoryGridOfThree.SetActive(false);
+	inventoryGridOfTwelve.SetActive(true);
+	gridType = GridType.largeGrid;
+	invCategoryTabsParent.SetActive(true);
+	DelusionCharPanels.Instance.itemPanel.SetActive(true);
+	activeSelectionMode = SelectionMode.CraftingRoot;
+	PopulateCraftingList(CraftType.Craft);
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(firstSelected);
 	}
 
 	internal void StartWeave()
 	{
-		activeSelectionMode = SelectionMode.CraftingRoot;
-		PopulateCraftingList(CraftType.Weave);
+	inventoryGridOfTwelve.SetActive(false);
+	lastUsedCraftMode = CraftType.Weave;
+	inventoryGridOfThree.SetActive(false);
+	inventoryGridOfTwelve.SetActive(true);
+	gridType = GridType.largeGrid;
+	invCategoryTabsParent.SetActive(true);
+	DelusionCharPanels.Instance.itemPanel.SetActive(true);
+	activeSelectionMode = SelectionMode.CraftingRoot;
+	PopulateCraftingList(CraftType.Weave);
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(firstSelected);
 	}
 
 	public void StartShop(List<ItemInstance> itemList, SellCategory[] sellCategories)
