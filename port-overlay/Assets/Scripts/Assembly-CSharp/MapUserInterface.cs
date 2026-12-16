@@ -337,60 +337,39 @@ public class MapUserInterface : MonoBehaviour
 
 	private void CheckMapAchievements()
 	{
-		CheckMapLandmarksAchievement();
-		CheckMapAreasAchievement();
+	if (!mapCompleteListInit) CreateMapCompleteLists();
+	CheckMapLandmarksAchievement();
+	if (!mapAreasAchievementComplete) CheckMapAreasAchievement();
 	}
 
 	private void CheckMapLandmarksAchievement()
 	{
-		if (landmarksAchievementComplete || landmarkList == null)
+	if (landmarksAchievementComplete) return;
+	var markers = DelusionStats.Instance.characterStats.mapMarkersList;
+	for (int i = 0; i < landmarkList.Count; i++)
+	{
+		if (!markers.Contains(landmarkList[i]))
 		{
+			UnityEngine.Debug.Log("[MAP CHECK] - false: " + landmarkList[i]);
 			return;
 		}
-		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		foreach (var id in landmarkList)
-		{
-			if (!ds.CheckMapList(id))
-			{
-				return;
-			}
-		}
-		landmarksAchievementComplete = true;
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.TriggerAchievement("Landmarks");
-		}
+	}
+	UnityEngine.Debug.Log("[MAP COMPLETE] - All landmarks");
+	DelusionManager.Instance.TriggerSteamAchievement_AndFact("34_MAP_3", "CompletedLandmarks");
+	landmarksAchievementComplete = true;
 	}
 
 	private void CheckMapAreasAchievement()
 	{
-		if (mapAreasAchievementComplete || areaList == null)
-		{
-			return;
-		}
-		var ds = DelusionStats.Instance;
-		if (ds == null)
-		{
-			return;
-		}
-		foreach (var id in areaList)
-		{
-			if (!ds.CheckMapList(id))
-			{
-				return;
-			}
-		}
-		mapAreasAchievementComplete = true;
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.TriggerAchievement("MapAreas");
-		}
+	if (mapAreasAchievementComplete) return;
+	var markers = DelusionStats.Instance.characterStats.mapMarkersList;
+	for (int i = 0; i < areaList.Count; i++)
+	{
+		if (!markers.Contains(areaList[i])) return;
+	}
+	UnityEngine.Debug.Log("[MAP COMPLETE] - All sections");
+	DelusionManager.Instance.TriggerSteamAchievement_AndFact("34_MAP_2", "CompletedMap");
+	mapAreasAchievementComplete = true;
 	}
 
 	private void UpdateToggleLandmarksGlyph()
