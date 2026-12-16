@@ -548,39 +548,34 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public bool StartBook(string bookID, BookState newBookState, bool needsIdle)
 	{
-		var tf = DelusionTextFiles.Instance;
-		var book = tf != null ? tf.ReturnBook(bookID) : null;
-		if (book == null)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionBooks] StartBook: book '{bookID}' not found in text data");
-			return false;
-		}
-		currentBookData = book;
-		currentBookState = newBookState;
-		startingBookState = newBookState;
-		bookHasLoaded = true;
-		CalculateBookData();
-		var panels = DelusionCharPanels.Instance;
-		if (panels != null)
-		{
-			panels.ActivatePanel(DelusionCharPanels.ActiveCharacterPanel.book);
-		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ActivateBook();
-		}
-		if (needsIdle)
-		{
-			var pm = PlayerMove.instance;
-			if (pm != null)
-			{
-				pm.SetFreezeAllMovement(true);
-			}
-		}
-		RefreshBook();
-		UnityEngine.Debug.Log($"[DelusionBooks] StartBook '{bookID}' state={newBookState} pages={currentPagesTotal}");
-		return true;
+	if (needsIdle && !DelusionPlayerActions.Instance.CheckIfPlayerIdle()) return false;
+	startingBookState = newBookState;
+	currentBookState = newBookState;
+	currentBookData = DelusionTextFiles.Instance.ReturnBook(bookID);
+	if (currentBookData == null) return false;
+	CalculateBookData();
+	switch (newBookState)
+	{
+		case BookState.DoubleImage:
+			StartDoubleImage();
+			break;
+		case BookState.DoubleText:
+			StartDoubleText();
+			break;
+		case BookState.SingleImage:
+			StartSingleImage();
+			break;
+		case BookState.SingleText:
+			StartSingleText();
+			break;
+	}
+	RefreshBook();
+	DelusionGUI.Instance.ActivateBook();
+	var charStats = DelusionStats.Instance.characterStats;
+	if (!charStats.booksReadList.Contains(bookID)) charStats.booksReadList.Add(bookID);
+	bookHasLoaded = true;
+	if (m_RefreshLibrary != null) m_RefreshLibrary();
+	return true;
 	}
 
 	private void CalculateBookData()
