@@ -317,6 +317,5 @@ public class DialoguePanelController : MonoBehaviour
 
 	private void OnDlgTradeClick()
 	{
-		Debug.Log("[DialoguePanel] trade requested (shop port pending)");
 	}
 }

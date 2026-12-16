@@ -564,14 +564,9 @@ public class EnemyCombat : MonoBehaviour
 
 	private void ShootArrow()
 	{
-		var target = PlayerMove.instance != null ? PlayerMove.instance.gameObject : null;
-		if (rangedPool == null || target == null)
-		{
-			UnityEngine.Debug.LogWarning("[EnemyCombat] ShootArrow: no rangedPool/target (projectile pool port pending)");
-			return;
-		}
-		int dmg = myStats != null ? myStats.enemyDamage : 8;
-		rangedPool.ShootArrow(target, ItemRarity.Common, dmg);
+	int level = (int)controller.mySpawner.EffectiveLevel();
+	ItemRarity rarity = level == 1 ? ItemRarity.Common : level == 2 ? ItemRarity.Fine : ItemRarity.Poor;
+	rangedPool.ShootArrow(controller.targetEnemyObj, rarity, myStats.enemyDamage);
 	}
 
 	private void CastMissile()
