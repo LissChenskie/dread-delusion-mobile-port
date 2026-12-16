@@ -277,6 +277,34 @@ public class AchievementsInterface : SingletonBehaviour<AchievementsInterface>
 				UnityEngine.Debug.Log($"[AchievementsInterface] locked '{achievementID}'");
 	}
 
+	public static void ResetAllPortAchievements()
+	{
+		var inst = instance;
+		if (inst != null)
+		{
+			if (inst.achievementData != null)
+			{
+				foreach (var data in inst.achievementData)
+				{
+					if (data != null && !string.IsNullOrEmpty(data.AchievementName))
+					{
+						PlayerPrefs.DeleteKey("PortAchievement_" + data.AchievementName);
+					}
+				}
+			}
+			if (inst.unlockedAchievements != null)
+			{
+				foreach (var key in new System.Collections.Generic.List<string>(inst.unlockedAchievements.Keys))
+				{
+					PlayerPrefs.DeleteKey("PortAchievement_" + key);
+					inst.unlockedAchievements[key] = false;
+				}
+			}
+			inst.achievementGetCount = 0;
+		}
+		PlayerPrefs.Save();
+	}
+
 	public static bool IsUnlocked(string achievementID)
 	{
 		if (string.IsNullOrEmpty(achievementID))

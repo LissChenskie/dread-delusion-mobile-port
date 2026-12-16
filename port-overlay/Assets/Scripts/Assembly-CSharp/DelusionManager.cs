@@ -267,10 +267,13 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public override void Init()
 	{
-		// Порт (batch25): старт RUNNING (PortBootstrap уже ведёт цепочку PreBoot->Boot->Main->Starting).
-		currentGameState = GameState.RUNNING;
-		RefreshPlayer();
-		UnityEngine.Debug.Log("[DelusionManager] Init (port): state=RUNNING");
+	UnityEngine.Debug.Log("DeluionManager Init!");
+	var input = DelusionInput.Instance;
+	if (input != null) input.DebugSave += DebugSave;
+	// Порт (batch25): старт RUNNING (PortBootstrap уже ведёт цепочку PreBoot->Boot->Main->Starting). Debug1-10/DebugPublic подписки оригинала не восстановлены (токены хендлеров не разрешены; на Android клавиш нет, F5/F9 — Inquisitor).
+	currentGameState = GameState.RUNNING;
+	RefreshPlayer();
+	UnityEngine.Debug.Log("[DelusionManager] Init (port): state=RUNNING");
 	}
 
 	private void Update()
@@ -402,103 +405,372 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 		}
 	}
 
-	public void ToggleCheatMode()
+		public void ToggleCheatMode()
 	{
-		debugCheatMode = !debugCheatMode;
-		UnityEngine.Debug.Log($"[DelusionManager] cheatMode={debugCheatMode}");
+	UnityEngine.Debug.Log("Toggling cheat mode.");
+	var note = DelusionNote.Instance;
+	if (!debugCheatMode)
+	{
+		if (note != null) note.StartSimpleNote("EmblemMind", "CHEAT_MODE", false);
+		debugCheatMode = true;
+	}
+	else
+	{
+		if (note != null) note.StartSimpleNote("EmblemCross", "CHEAT_OFF", false);
+		debugCheatMode = false;
+		godMode = false;
+		screenshotMode = false;
+		if (screenshotCanvas != null) screenshotCanvas.alpha = 1f;
+	}
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
-	public void ToggleDebugMode()
+		public void ToggleDebugMode()
 	{
-		debugMode = !debugMode;
-		UnityEngine.Debug.Log($"[DelusionManager] debugMode={debugMode}");
+	UnityEngine.Debug.Log("Toggling debug mode.");
+	var note = DelusionNote.Instance;
+	if (!debugMode)
+	{
+		if (note != null) note.StartSimpleNote("EmblemMind", "DEBUG_ON", false);
+		debugMode = true;
+	}
+	else
+	{
+		if (note != null) note.StartSimpleNote("EmblemCross", "DEBUG_OFF", false);
+		debugMode = false;
+	}
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void ToggleAltStart()
 	{
-		altStart = !altStart;
-		UnityEngine.Debug.Log($"[DelusionManager] altStart={altStart}");
+	UnityEngine.Debug.Log("Toggling alt start mode.");
+	var note = DelusionNote.Instance;
+	if (!altStart)
+	{
+		if (note != null) note.StartSimpleNote("EmblemMind", "ALTS_OFF", false);
+		altStart = true;
+	}
+	else
+	{
+		if (note != null) note.StartSimpleNote("EmblemCross", "ALTS_ON", false);
+		altStart = false;
+	}
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void ResetCheatModes()
 	{
-		debugCheatMode = false;
-		noGravityCheat = false;
-		godMode = false;
+	debugCheatMode = false;
+	godMode = false;
+	screenshotMode = false;
+	if (screenshotCanvas != null) screenshotCanvas.alpha = 1f;
 	}
 
 	private void ResetAllAchievements()
 	{
-		UnityEngine.Debug.Log("[DelusionManager] ResetAllAchievements (port): Steam no-op on Android");
+	var note = DelusionNote.Instance;
+	if (note != null) note.StartSimpleNote("EmblemCross", "CHEAT_RESET_ACHIEVEMENTS", false);
+	// Порт: SteamUserStats.ResetAll/StoreStats/RequestCurrentStats заменены сбросом PortAchievement_* (ачивки на Android — PlayerPrefs).
+	AchievementsInterface.ResetAllPortAchievements();
 	}
 
 	public void FramerateTestLocation()
 	{
-		UnityEngine.Debug.Log("[DelusionManager] FramerateTestLocation (port): test location pending");
+	var dest = new UnityEngine.GameObject("Fake Teleport Dest");
+	dest.transform.position = new UnityEngine.Vector3(538.12f, -15.44f, -1680.23f);
+	RepositionPlayer(dest.transform);
+	if (playerLook != null) playerLook.LookSetValues(0f, 0f);
 	}
 
 	public void PassTime()
 	{
-		// Порт (batch50): +1 игровой час через DelusionDayNight (если в сцене).
-		var dn = DelusionDayNight.Instance;
-		if (dn != null)
-		{
-			dn.PassTime(120f);
-		}
-		else
-		{
-			UnityEngine.Debug.LogWarning("[DelusionManager] PassTime (port): no DelusionDayNight in scene");
-		}
+	var dn = DelusionDayNight.Instance;
+	if (dn != null) dn.RootPassTime(false, false);
 	}
 
-	public void GodMode()
+		public void GodMode()
 	{
-		godMode = !godMode;
-		UnityEngine.Debug.Log($"[DelusionManager] godMode={godMode}");
+	var note = DelusionNote.Instance;
+	if (!godMode)
+	{
+		if (note != null) note.StartSimpleNote("EmblemArmour", "CHEAT_GOD", false);
+		godMode = true;
+	}
+	else
+	{
+		if (note != null) note.StartSimpleNote("EmblemCross", "CHEAT_GOD_OFF", false);
+		godMode = false;
+	}
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void DebugTestKeysSFX()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void DebugRefreshStats()
 	{
+	var stats = DelusionStats.Instance;
+	if (stats != null) stats.RefreshStats();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
-	public void DebugNoGravity()
+		public void DebugNoGravity()
 	{
+	UnityEngine.Debug.Log("Toggling gravity cheat.");
+	var note = DelusionNote.Instance;
+	if (!noGravityCheat)
+	{
+		if (note != null) note.StartSimpleNote("EmblemGuile", "CHEAT_GRAVITY", false);
+		noGravityCheat = true;
+	}
+	else
+	{
+		if (note != null) note.StartSimpleNote("EmblemCross", "CHEAT_GRAVITY_OFF", false);
+		noGravityCheat = false;
+	}
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void DebugLowFramerate()
 	{
+	var note = DelusionNote.Instance;
+	if (!simulateLowFramerate)
+	{
+		if (note != null) note.StartNewNote(null, "Bad framerate enabled", false);
+		simulateLowFramerate = true;
+	}
+	else
+	{
+		if (note != null) note.StartNewNote(null, "Framerate returns to normal", false);
+		simulateLowFramerate = false;
+	}
 	}
 
 	public void DebugSpawn()
 	{
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.ActivateDebugSpawn();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void DebugConsole()
 	{
+	var note = DelusionNote.Instance;
+	if (note == null) return;
+	UnityEngine.Debug.Log("Toggling console mode.");
+	note.ConsoleVisible = !note.ConsoleVisible;
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void ScreenshotDebugMode()
 	{
+	UnityEngine.Debug.Log("Toggling screenshot mode.");
+	if (!screenshotMode)
+	{
+		screenshotCanvas.alpha = 0f;
+		screenshotMode = true;
+	}
+	else
+	{
+		screenshotCanvas.alpha = 1f;
+		screenshotMode = false;
+	}
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
 	}
 
 	public void DebugGlimmer()
 	{
+	UnityEngine.Debug.Log("Increasing Glimmers through cheat.");
+	var stats = DelusionStats.Instance;
+	if (stats != null) stats.IncreaseGlimmers(10, false, false);
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
+	var note = DelusionNote.Instance;
+	if (note != null) note.ConsoleLine("Glimmer cheat.");
+	if (stats != null) stats.ChangeCoin(100, false, false);
 	}
 
 	public void GiveQuestCheat()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
+	var tasks = DelusionTasks.Instance;
+	if (tasks == null) return;
+	tasks.TaskStageTrigger("charEmberian", 10, false);
+	tasks.TaskStageTrigger("charEndless", 10, false);
+	tasks.TaskStageTrigger("cwkFrost", 10, false);
+	tasks.TaskStageTrigger("charEmberian", 130, false);
+	tasks.TaskStageTrigger("charEndless", 110, false);
+	tasks.TaskStageTrigger("cwkFrost", 130, false);
+	tasks.TaskStageTrigger("cradle", 10, false);
+	var stats = DelusionStats.Instance;
+	if (stats != null && stats.characterStats != null && stats.characterStats.simpleBuffs != null && !stats.characterStats.simpleBuffs.Contains("onPaeguth"))
+	{
+		stats.characterStats.simpleBuffs.Add("onPaeguth");
+	}
 	}
 
 	private void GiveAllItemCheats()
 	{
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.coinJingle);
+	var stats = DelusionStats.Instance;
+	if (stats != null) stats.ChangeCoin(9999, false, false);
+	GiveItemCheat("ore", ItemRarity.Poor, 99, false);
+	GiveItemCheat("ore", ItemRarity.Common, 99, false);
+	GiveItemCheat("ore", ItemRarity.Fine, 99, false);
+	GiveItemCheat("ore", ItemRarity.Clockwork, 20, false);
+	GiveItemCheat("ore", ItemRarity.Void, 20, false);
+	GiveItemCheat("ore", ItemRarity.Shroomweave, 20, false);
+	GiveItemCheat("herbRed", ItemRarity.Poor, 33, false);
+	GiveItemCheat("herbBlue", ItemRarity.Poor, 33, false);
+	GiveItemCheat("herbYellow", ItemRarity.Poor, 33, false);
+	GiveItemCheat("herbShroom", ItemRarity.Poor, 33, false);
+	GiveItemCheat("ammo", ItemRarity.Poor, 999, false);
+	GiveItemCheat("aqua", ItemRarity.Poor, 33, false);
+	GiveItemCheat("aqua", ItemRarity.Common, 33, false);
+	GiveItemCheat("aqua", ItemRarity.Fine, 33, false);
+	GiveItemCheat("beer", ItemRarity.Poor, 33, false);
+	GiveItemCheat("scryshroomTea", ItemRarity.Poor, 33, false);
+	GiveItemCheat("cwkTea", ItemRarity.Poor, 33, false);
+	GiveItemCheat("wine", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionHealth", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionMana", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionStamina", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionPoison", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionLuck", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionElixir", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionCast", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionRegen", ItemRarity.Poor, 33, false);
+	GiveItemCheat("potionDef", ItemRarity.Poor, 33, false);
+	GiveItemCheat("compass", ItemRarity.Poor, 1, false);
+	GiveItemCheat("scope", ItemRarity.Poor, 1, false);
+	GiveItemCheat("thread", ItemRarity.Poor, 33, false);
+	GiveItemCheat("thread", ItemRarity.Common, 33, false);
+	GiveItemCheat("writAirship", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellCharm", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellSpeed", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellHeal", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellTime", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellSlow", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellDispel", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellSummon", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellFade", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellSummonRanged", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellSummonCaster", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellSummonShield", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellBurn", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellMissile", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellFlechette", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellPoisonFlech", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellShield", ItemRarity.Poor, 1, false);
+	GiveItemCheat("speedShoes", ItemRarity.Poor, 1, false);
+	GiveItemCheat("superPick", ItemRarity.Poor, 1, false);
+	GiveItemCheat("lockbug", ItemRarity.Poor, 1, false);
+	GiveItemCheat("portalLocket", ItemRarity.Poor, 1, false);
+	GiveItemCheat("parryBuckler", ItemRarity.Poor, 1, false);
+	GiveItemCheat("gemGlove", ItemRarity.Poor, 1, false);
+	GiveItemCheat("specs", ItemRarity.Poor, 1, false);
+	GiveItemCheat("familiar", ItemRarity.Poor, 1, false);
+	GiveItemCheat("vampiricAmulet", ItemRarity.Poor, 1, false);
+	GiveItemCheat("guildMask", ItemRarity.Poor, 1, false);
+	GiveItemCheat("perfume", ItemRarity.Poor, 1, false);
+	GiveItemCheat("summonRing", ItemRarity.Poor, 1, false);
+	GiveItemCheat("summonAccessory", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringRejuvinate", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringStaminaPlus", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringManaPlus", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringHealthPlus", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringStimulus", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringSpellcraft", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringStoneskin", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringFeather", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringBargain", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringPotion", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringPoisonResist", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringSturdy", ItemRarity.Poor, 1, false);
+	GiveItemCheat("passport", ItemRarity.Poor, 10, false);
+	GiveItemCheat("gasMask", ItemRarity.Poor, 1, false);
+	GiveItemCheat("throwableKnife", ItemRarity.Poor, 33, false);
+	GiveItemCheat("throwableStar", ItemRarity.Poor, 33, false);
+	GiveItemCheat("visionsA", ItemRarity.Poor, 33, false);
+	GiveItemCheat("loreBoost", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spectralFinger", ItemRarity.Poor, 1, false);
+	GiveItemCheat("charmBoost", ItemRarity.Poor, 1, false);
+	GiveItemCheat("barterBoost", ItemRarity.Poor, 1, false);
+	GiveItemCheat("agilityBoost", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellcastBoost", ItemRarity.Poor, 1, false);
+	GiveItemCheat("crystalBoost", ItemRarity.Poor, 1, false);
+	GiveItemCheat("bedBoost", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringBloodSyphon", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringMindSyphon", ItemRarity.Poor, 1, false);
+	GiveItemCheat("paeguthParasite", ItemRarity.Poor, 1, false);
+	GiveItemCheat("unionCharm", ItemRarity.Poor, 1, false);
+	GiveItemCheat("summonSpider", ItemRarity.Poor, 1, false);
+	GiveItemCheat("throwableBomb", ItemRarity.Poor, 999, false);
+	GiveItemCheat("clothesWizard", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hatWizard", ItemRarity.Poor, 1, false);
+	GiveItemCheat("accessoryWizardLeft", ItemRarity.Poor, 1, false);
+	GiveItemCheat("accessoryWizardRight", ItemRarity.Poor, 1, false);
+	GiveItemCheat("spellUltima", ItemRarity.Poor, 1, false);
+	GiveItemCheat("clothesEntice", ItemRarity.Poor, 1, false);
+	GiveItemCheat("ringEntice", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hypnoticBrooch", ItemRarity.Poor, 1, false);
+	GiveItemCheat("enticeAmp", ItemRarity.Poor, 1, false);
+	GiveItemCheat("temporalPickaxe", ItemRarity.Poor, 1, false);
+	GiveItemCheat("stealthCloak", ItemRarity.Poor, 1, false);
+	GiveItemCheat("sword", ItemRarity.Poor, 1, false);
+	GiveItemCheat("sword", ItemRarity.Shroomweave, 1, false);
+	GiveItemCheat("dagger", ItemRarity.Poor, 1, false);
+	GiveItemCheat("dagger", ItemRarity.Shroomweave, 1, false);
+	GiveItemCheat("greatsword", ItemRarity.Poor, 1, false);
+	GiveItemCheat("greatsword", ItemRarity.Shroomweave, 1, false);
+	GiveItemCheat("bow", ItemRarity.Poor, 1, false);
+	GiveItemCheat("bow", ItemRarity.Shroomweave, 1, false);
+	GiveItemCheat("greatsword", ItemRarity.Clockwork, 1, false);
+	GiveItemCheat("dagger", ItemRarity.Void, 1, false);
+	GiveItemCheat("clothesMight", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hatMight", ItemRarity.Poor, 1, false);
+	GiveItemCheat("clothesDef", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hatDef", ItemRarity.Poor, 1, false);
+	GiveItemCheat("clothesPersona", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hatPersona", ItemRarity.Poor, 1, false);
+	GiveItemCheat("clothesWisdom", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hatWisdom", ItemRarity.Poor, 1, false);
+	GiveItemCheat("clothesGuile", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hatGuile", ItemRarity.Poor, 1, false);
+	GiveItemCheat("clothesEmberian", ItemRarity.Poor, 1, false);
+	GiveItemCheat("hatEmberian", ItemRarity.Poor, 1, false);
+	GiveItemCheat("bugSails", ItemRarity.Poor, 1, false);
+	GiveItemCheat("bugHull", ItemRarity.Poor, 1, false);
+	GiveItemCheat("bugCabin", ItemRarity.Poor, 1, false);
+	GiveItemCheat("cwkSails", ItemRarity.Poor, 1, false);
+	GiveItemCheat("cwkHull", ItemRarity.Poor, 1, false);
+	GiveItemCheat("cwkCabin", ItemRarity.Poor, 1, false);
+	var note = DelusionNote.Instance;
+	if (note != null) note.StartSimpleNote("IconWeapons", "CHEAT_ITEMS", false);
 	}
 
 	private void GiveItemCheat(string itemID, ItemRarity rarity, int amt, bool rarityMatters)
 	{
+	var inv = DelusionInventory.Instance;
+	if (inv == null) return;
+	if (inv.GetItemFromInv(itemID, rarityMatters ? rarity : ItemRarity.Poor, rarityMatters) != null) return;
+	var item = inv.CreateItem(itemID, rarity, amt);
+	inv.StoreItem(item, ItemPopupMode.NoNote, 0, false);
 	}
 
 	public void DebugCharCreate()
@@ -960,19 +1232,9 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	private void UpdateFOVZoomOverTime()
 	{
-		if (!zoomOverTime || playerCamera == null)
-		{
-			return;
-		}
-		float current = playerCamera.fieldOfView;
-		float next = Mathf.SmoothDamp(current, zoomOverTimeTgt, ref zoomVel, 0.25f, Mathf.Infinity, UnityEngine.Time.unscaledDeltaTime);
-		playerCamera.fieldOfView = next;
-		if (Mathf.Abs(next - zoomOverTimeTgt) < 0.05f)
-		{
-			playerCamera.fieldOfView = zoomOverTimeTgt;
-			zoomOverTime = false;
-			zoomVel = 0f;
-		}
+	if (!zoomOverTime || playerCamera == null) return;
+	float current = playerCamera.fieldOfView;
+	playerCamera.fieldOfView = Mathf.SmoothDamp(current, zoomOverTimeTgt, ref zoomVel, 3f, 999f, UnityEngine.Time.unscaledDeltaTime);
 	}
 
 	public void DemoComplete()
