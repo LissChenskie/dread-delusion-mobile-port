@@ -10,7 +10,8 @@ public class DelusionSteam : MonoSingleton<DelusionSteam>
 
 	public void CheckSteamAchievement(string achievementId)
 	{
-		Debug.Log($"[DelusionSteam] CheckSteamAchievement '{achievementId}' (no-op)");
+	bool state = AchievementsInterface.IsUnlocked(achievementId);
+	DelusionNote.Instance.DebugAndConsole("[ACHIEVEMENT]: " + achievementId + " CheckStatus: " + state.ToString());
 	}
 
 	public override void OnDestroy()

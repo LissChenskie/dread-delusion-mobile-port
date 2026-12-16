@@ -1156,13 +1156,28 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void CheckSteamAchievement(string achievementId)
 	{
-		UnityEngine.Debug.Log($"[DelusionManager] CheckSteamAchievement '{achievementId}' (Steam no-op on Android)");
+	bool state = AchievementsInterface.IsUnlocked(achievementId);
+	DelusionNote.Instance.DebugAndConsole("[ACHIEVEMENT]: " + achievementId + " CheckStatus: " + state.ToString());
 	}
 
 	public bool TriggerSteamAchievement(string achievementId)
 	{
-		UnityEngine.Debug.Log($"[DelusionManager] TriggerSteamAchievement '{achievementId}' (Steam no-op on Android)");
+	try
+	{
+		if (AchievementsInterface.IsUnlocked(achievementId))
+		{
+			return false;
+		}
+		AchievementsInterface.UnlockAchievement(achievementId);
+		bool state = AchievementsInterface.IsUnlocked(achievementId);
+		DelusionNote.Instance.DebugAndConsole("[ACHIEVEMENT]: " + achievementId + " UNLOCKED: " + state.ToString());
+		return true;
+	}
+	catch (System.Exception ex)
+	{
+		UnityEngine.Debug.LogError(ex.ToString());
 		return false;
+	}
 	}
 
 	public void ClearSteamAchievements()
@@ -1172,18 +1187,26 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void CheckItemIsAchievement(ItemInstance itemToCheck)
 	{
-		if (itemToCheck != null)
-		{
-			UnityEngine.Debug.Log($"[DelusionManager] CheckItemIsAchievement '{itemToCheck.itemInstanceID}' (Steam no-op)");
-		}
+	if (itemToCheck.item.itemID == "deedManor") TriggerSteamAchievement("44_THORNWOOD");
+	if (itemToCheck.item.itemID == "deedSepulchre") TriggerSteamAchievement("45_HOUSE_SEP");
+	if (itemToCheck.item.itemID == "deedFerropolis") TriggerSteamAchievement("46_HOUSE_FER");
+	if (itemToCheck.item.itemID == "deedAirship") TriggerSteamAchievement("08_MQ_AIRSHIP");
 	}
 
 	public void CheckUpgradeIsAchievement(ItemInstance itemToCheck)
 	{
-		if (itemToCheck != null)
-		{
-			UnityEngine.Debug.Log($"[DelusionManager] CheckUpgradeIsAchievement '{itemToCheck.itemInstanceID}' (Steam no-op)");
-		}
+	if (itemToCheck.item.subItemCategory == SubItemCategory.Body || itemToCheck.item.subItemCategory == SubItemCategory.Head)
+	{
+		if ((int)itemToCheck.rarity == 2) TriggerSteamAchievement_AndFact("42_CLOTHES_2", "UpgradedClothingMax");
+		if ((int)itemToCheck.rarity != 0) TriggerSteamAchievement_AndFact("42_CLOTHES_1", "UpgradedAnyClothing");
+		if (itemToCheck.item.itemID == "clothesEmberian" || itemToCheck.item.itemID == "hatEmberian") TriggerSteamAchievement_AndFact("43_EMB_ARMOUR", "UpgradedEmberianArmour");
+	}
+	if (itemToCheck.item.subItemCategory == SubItemCategory.Weapon)
+	{
+		if ((int)itemToCheck.rarity != 0) TriggerSteamAchievement_AndFact("41_WEAPON_1", "UpgradedAnyWeapon");
+		int rarityValue = (int)itemToCheck.rarity;
+		if (rarityValue == 4 || rarityValue == 5 || rarityValue == 3) TriggerSteamAchievement_AndFact("41_WEAPON_2", "UpgradedWeaponMax");
+	}
 	}
 
 	public void TriggerSteamAchievement_OnceOnly(string achieveID, string correspondingFact)
@@ -1228,21 +1251,31 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void TriggerAchievement(string achieveID)
 	{
-		// Порт (batch47): ачивка = факт ACHIEVEMENT_<id> (Steam-вызов — no-op).
-		var save = DelusionSave.Instance;
-		if (save != null && !string.IsNullOrEmpty(achieveID))
-		{
-			save.Facts.SetFact("ACHIEVEMENT_" + achieveID, true);
-		}
-		TriggerSteamAchievement(achieveID);
+	if (achieveID == "NeverUsedDeathGod")
+	{
+		TriggerSteamAchievement_OnceOnly("80_IRONMAN", "NeverUsedDeathGod");
+		return;
+	}
+	if (achieveID == "AngelAchievement_Merged")
+	{
+		TriggerSteamAchievement_OnceOnly("12_MQ_ANGEL_JOIN", "AngelEnd_Achievement");
+		PS5ProgressActivity.Finish();
+		if (DelusionStats.Instance.characterStats.charHardMode) AchieveHardMode();
+		return;
+	}
+	if (achieveID == "AngelAchievement_Banished")
+	{
+		TriggerSteamAchievement_OnceOnly("13_MQ_ANGEL_BANISH", "AngelEnd_Achievement");
+		PS5ProgressActivity.Finish();
+		if (DelusionStats.Instance.characterStats.charHardMode) AchieveHardMode();
+		return;
+	}
+	UnityEngine.Debug.LogError("[ACHIEVEMENT] - Not Found");
 	}
 
 	public void AchieveHardMode()
 	{
-		if (hardMode)
-		{
-			TriggerAchievement("HardMode");
-		}
+	TriggerSteamAchievement_OnceOnly("81_HARDMODE", "HardMode_Achievement");
 	}
 
 	private void UpdateFOVZoomOverTime()
