@@ -846,7 +846,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		bowReadyToFire = false;
 		if (playerAnims != null && playerAnims.bowWeapon != null) playerAnims.bowWeapon.ToggleArrows(false);
 		// Порт: синхронный рейкаст-урон (стрельный пул — анимационный пайплайн).
-		ShootBowHitscan();
+		if (playerAnims != null) playerAnims.EnableWeaponEffects(CalculateDamage(false, false), false, false);
 	}
 
 	private int CalculateDamage(bool usesStamina, bool isPower)
@@ -903,7 +903,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		currentAttack = AttackType.AttackOne;
 		if (playerAnims != null) playerAnims.SetWeaponTrigger("attack1Trig");
 		// Порт: синхронный рейкаст-урон (анимационный пайплайн PlayerAnimations — стаб).
-		MeleeRaycastDamage(false);
+		EnableWeapon(false, smallStaminaAttack);
 	}
 
 	private void ComboAttackOne()
@@ -918,7 +918,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.AttackOne;
 		if (playerAnims != null) playerAnims.SetWeaponTrigger("combo1Trig");
-		MeleeRaycastDamage(false);
+		EnableWeapon(false, smallStaminaAttack);
 	}
 
 	private void StartAttackTwo()
@@ -938,7 +938,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.AttackTwo;
 		if (playerAnims != null) playerAnims.SetWeaponTrigger("combo2Trig");
-		MeleeRaycastDamage(false);
+		EnableWeapon(false, smallStaminaAttack);
 	}
 
 	private void StartVertical()
@@ -958,7 +958,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Vertical;
 		if (playerAnims != null) playerAnims.SetWeaponAnimation("attackVerticalCharge");
-		MeleeRaycastDamage(false);
+		EnableWeapon(false, largeStaminaAttack);
 	}
 
 	private void StartThrust()
@@ -978,7 +978,7 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Thrust;
 		if (playerAnims != null) playerAnims.SetWeaponAnimation("attackThrustCharge");
-		MeleeRaycastDamage(true);
+		EnableWeapon(true, largeStaminaAttack);
 	}
 
 	private void AttackEndStuffLocal()
@@ -986,40 +986,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		SetWeaponActionState(WeaponState.ReturningToIdle, true);
 	}
 
-	private void MeleeRaycastDamage(bool isPower)
-	{
-		var cam = PortBootstrap.PlayerCam;
-		if (cam == null)
-		{
-			return;
-		}
-		if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 2.8f))
-		{
-			var stats = hit.collider.GetComponentInParent<EnemyStats>();
-			if (stats != null)
-			{
-				int dmg = CalculateDamage(true, isPower);
-				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
-				// Batch67: отравленное оружие (DelusionBuffs PoisonedWeapons).
-				var save = DelusionSave.Instance;
-				bool poisonedWeapons = false;
-				if (save != null && save.Facts != null)
-				{
-					save.Facts.GetFact("poisonedWeapons", out poisonedWeapons);
-				}
-				if (poisonedWeapons)
-				{
-					stats.ApplyPoison(5);
-				}
-				UnityEngine.Debug.Log($"[DelusionPlayerWeapons] melee hit dmg={dmg} power={isPower}");
-				if (stats.currentHealth <= 0)
-				{
-					var qo = hit.collider.GetComponentInParent<QuestObject>();
-					if (qo != null) qo.CallKilled();
-				}
-			}
-		}
-	}
 
 	private void EnableWeapon(bool isPower, int staminaCost)
 	{
@@ -1085,23 +1051,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (eq != null) eq.RefreshAmmo();
 	}
 
-	private void ShootBowHitscan()
-	{
-		var cam = PortBootstrap.PlayerCam;
-		if (cam == null)
-	{
-			return;
-		}
-		int dmg = CalculateDamage(false, false);
-		if (Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 40f))
-	{
-			var stats = hit.collider.GetComponentInParent<EnemyStats>();
-			if (stats != null)
-	{
-				stats.EnemyTakesDamage(dmg, 0f, true, true, null);
-			}
-		}
-	}
 
 	private void FireBowAttack()
 	{
