@@ -472,7 +472,7 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 	DisableAllPanels();
 	activeCharPanel = ActiveCharacterPanel.book;
 	if (mainTabs != null) mainTabs.SetActive(false);
-	if (bookPanelExitButton != null) bookPanelExitButton.SetActive(DelusionGUI.Instance != null);
+	if (bookPanelExitButton != null) bookPanelExitButton.SetActive(!DelusionGUI.UseConsoleLayout);
 	if (booksPanel != null) booksPanel.SetActive(true);
 	}
 
@@ -482,7 +482,7 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 	// Оригинал выставляет activeCharPanel=12 и здесь (буквально по ISIL).
 	activeCharPanel = (ActiveCharacterPanel)12;
 	if (mainTabs != null) mainTabs.SetActive(false);
-	if (questNotePanelExitButton != null) questNotePanelExitButton.SetActive(DelusionGUI.Instance != null);
+	if (questNotePanelExitButton != null) questNotePanelExitButton.SetActive(!DelusionGUI.UseConsoleLayout);
 	if (questNotePanel != null) questNotePanel.SetActive(true);
 	}
 
@@ -506,11 +506,10 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateDebugSpawn()
 	{
-		ActivatePanel(ActiveCharacterPanel.roll);
-		if (debugSpawnPanel != null)
-		{
-			debugSpawnPanel.gameObject.SetActive(true);
-		}
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.speech;
+	mainTabs.SetActive(false);
+	debugSpawnPanel.gameObject.SetActive(true);
 	}
 
 	private void PlayAudioSpeechOpen()

@@ -547,7 +547,8 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ActivateDialogueChoice()
 	{
-		ToggleCharPanelCanvas(GamePanelState.activeChoice);
+	UnityEngine.Debug.Log("activate dialogue choice!!");
+	ToggleCharPanelCanvas(GamePanelState.activeChoice);
 	}
 
 	public void ActivateItem()
