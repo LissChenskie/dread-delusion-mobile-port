@@ -813,7 +813,11 @@ public class EnemyAnimator : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDamageTimer_003Ed__92))]
 	private IEnumerator DamageTimer()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(onDamageFadeTimer);
+	if (controller != null && controller.myStats != null && !controller.myStats.enemyIsDying)
+	{
+		animator.SetLayerWeight(1, 0f);
+	}
 	}
 
 	private void UpdateDamageFlash()
@@ -861,6 +865,8 @@ public class EnemyAnimator : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CIdleAnimationTimer_003Ed__95))]
 	private IEnumerator IdleAnimationTimer(float lookTimer)
 	{
-		return null;
+	animator.SetBool("idleLook", false);
+	yield return new UnityEngine.WaitForSeconds(lookTimer);
+	animator.SetBool("idleLook", true);
 	}
 }

@@ -102,7 +102,9 @@ public class IllusionDetection : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CPauseEffect_003Ed__4))]
 	private IEnumerator PauseEffect()
 	{
-		return null;
+	effectPaused = true;
+	yield return new UnityEngine.WaitForSeconds(10f);
+	effectPaused = false;
 	}
 	private void ResumeEffect()
 	{

@@ -227,7 +227,8 @@ public class DoorsDelusionBridge : UsableBase, ISaveable
 	[IteratorStateMachine(typeof(_003CDelayedOpen_003Ed__20))]
 	private IEnumerator DelayedOpen()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(0.1f);
+	OpenDoor();
 	}
 
 	private void OpenDoor()
