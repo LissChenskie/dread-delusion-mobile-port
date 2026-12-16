@@ -708,61 +708,57 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 
 	public void StartWorldCutsceneFromDialogue(string cutsceneID)
 	{
-		StartWorldCutscene(cutsceneID);
+	DelusionDialogueNEW.Instance.DialogueController.EndDialogue();
+	StartCoroutine(DelayedWorldCutscene(cutsceneID));
 	}
 
 	private IEnumerator DelayedWorldCutscene(string cutsceneID)
 	{
 	yield return null;
-	if (cutsceneID != null && cutsceneID.Contains("angelAwaken"))
+	if (cutsceneID.Equals("angelAwaken"))
 	{
-		if (CheckCinemaManager() && worldCinemaManager != null && worldCinemaManager.angelAwaken != null)
+		if (CheckCinemaManager())
 		{
 			worldCinemaManager.PlayScene(worldCinemaManager.angelAwaken);
 			WorldCinematicStarted(true, true, false);
 		}
-		yield break;
 	}
-	if (cutsceneID != null && cutsceneID.Contains("velaKillPlayer"))
+	else if (cutsceneID.Equals("velaKillPlayer"))
 	{
-		if (CheckCinemaManager() && worldCinemaManager != null && worldCinemaManager.velaKillPlayer != null)
+		if (CheckCinemaManager())
 		{
 			worldCinemaManager.PlayScene(worldCinemaManager.velaKillPlayer);
 			WorldCinematicStarted(true, true, false);
 		}
-		yield break;
 	}
-	UnityEngine.Debug.LogError("[WRONG CUTSCENE ID");
+	else
+	{
+		UnityEngine.Debug.LogError("[WRONG CUTSCENE ID");
+	}
 	}
 
 	public void StartWorldCutscene(string cutsceneID)
 	{
-		if (!FindWorldCinemaManager())
+	if (cutsceneID.Equals("angelAwaken"))
+	{
+		if (CheckCinemaManager())
 		{
-			UnityEngine.Debug.LogWarning("[DelusionCinematics] StartWorldCutscene: no CinematicsManager in scene");
-			return;
+			worldCinemaManager.PlayScene(worldCinemaManager.angelAwaken);
+			WorldCinematicStarted(true, true, false);
 		}
-		string id = (cutsceneID ?? "").ToLowerInvariant();
-		if (id.Contains("fortress"))
+	}
+	else if (cutsceneID.Equals("velaKillPlayer"))
+	{
+		if (CheckCinemaManager())
 		{
-			WorldCutscene_FortressCinematic();
+			worldCinemaManager.PlayScene(worldCinemaManager.velaKillPlayer);
+			WorldCinematicStarted(true, true, false);
 		}
-		else if (id.Contains("cutter"))
-		{
-			WorldCutscene_CutterCinematic();
-		}
-		else if (id.Contains("angel"))
-		{
-			WorldCutscene_AngelAwaken();
-		}
-		else if (id.Contains("vela"))
-		{
-			WorldCutscene_VelaKillPlayer();
-		}
-		else
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionCinematics] StartWorldCutscene: unknown id '{cutsceneID}'");
-		}
+	}
+	else
+	{
+		UnityEngine.Debug.LogError("[WRONG CUTSCENE ID");
+	}
 	}
 
 	public void WorldCutscene(PlayableDirector sceneToPlay, bool canSkip, bool blocksRegionLoading)
