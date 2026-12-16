@@ -133,10 +133,18 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	private void OnEnable()
 	{
+	if (DelusionGUI.Instance != null)
+	{
+		DelusionGUI.Instance.OnScreenFadeComplete += ScreenFadeEnded;
+	}
 	}
 
 	private void OnDisable()
 	{
+	if (DelusionGUI.Instance != null)
+	{
+		DelusionGUI.Instance.OnScreenFadeComplete -= ScreenFadeEnded;
+	}
 	}
 
 	public void ResetDayNight()
