@@ -637,16 +637,15 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void SetSingleLayout()
 	{
-		doublePages = false;
-		if (page2 != null) page2.SetActive(false);
-		if (doublePageBackImgs != null) doublePageBackImgs.SetActive(false);
+	doublePageBackImgs.SetActive(false);
+	page2.SetActive(false);
 	}
 
 	private void SetDoubleLayout()
 	{
-		doublePages = true;
-		if (page2 != null) page2.SetActive(true);
-		if (doublePageBackImgs != null) doublePageBackImgs.SetActive(true);
+	doublePageBackImgs.SetActive(true);
+	doublePages = true;
+	page2.SetActive(true);
 	}
 
 	private void StartSingleText()
