@@ -1639,9 +1639,8 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public void StartActiveQuests()
 	{
-		activeQuestCat = ActiveQuestCategory.active;
-		PopulateQuestList(activeQuestCat, BuildQuestListFromPersistent(false));
-		QuestScreen();
+	activeQuestCat = ActiveQuestCategory.active;
+	QuestScreen();
 	}
 
 	public void StartCompletedQuests()

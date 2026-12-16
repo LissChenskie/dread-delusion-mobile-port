@@ -1046,7 +1046,28 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void SelectSubCatThree(bool isSwitching)
 	{
-		ChangeSubCategory(SubCatType.tab3, isSwitching);
+	if (isSwitching)
+	{
+		switch (activeCharPanel)
+		{
+			case ActiveCharacterPanel.character:
+				SetCharacterTab((SubCatType)2);
+				break;
+			case ActiveCharacterPanel.equipment:
+				SetEquipmentTab((SubCatType)2);
+				break;
+			case ActiveCharacterPanel.quest:
+				QuestMapToggle(true);
+				break;
+			case ActiveCharacterPanel.inventory:
+				DelusionInventory.Instance.SwitchToUseables();
+				break;
+			default:
+				UnityEngine.Debug.LogError("Switching SubCats: TAB 3 does not exist for " + activeCharPanel.ToString());
+				return;
+		}
+	}
+	EnableSubcatSelected((SubCatType)2);
 	}
 
 	public void SelectSubCatFourButton()
