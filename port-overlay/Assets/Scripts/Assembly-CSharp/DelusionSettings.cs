@@ -204,15 +204,9 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void SaveSettings()
 	{
-		SavePlayerPrefsData();
-		try
-		{
-			m_OnSettingsChanged?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionSettings] OnSettingsChanged failed: {ex.Message}");
-		}
+		UnityEngine.PlayerPrefs.SetString("DelusionSettings", UnityEngine.JsonUtility.ToJson(settings));
+		UnityEngine.PlayerPrefs.Save();
+		RefreshSettings();
 	}
 
 	public void LoadSettings()
@@ -265,7 +259,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	settings.targetFrameRate = 120;
 	settings.vSynch = true;
 	settings.lookSensitivity = 1.5f;
-	settings.defaultFieldOfView = 60f;
+	settings.defaultFieldOfView = 58f;
 	settings.currentCameraMotion = 0.75f;
 	settings.musicVolume = 0.6f;
 	settings.effectsVolume = 0.6f;
