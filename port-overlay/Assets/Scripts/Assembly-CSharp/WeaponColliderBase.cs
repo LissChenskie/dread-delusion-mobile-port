@@ -109,7 +109,13 @@ public class WeaponColliderBase : MonoBehaviour
 
 	private void OnEnable()
 	{
-		ClearHitList();
+	StopAllCoroutines();
+	if (!neverDisables)
+	{
+		StopAllCoroutines();
+		StartCoroutine(DisableAfterTime());
+	}
+	ClearHitList();
 	}
 
 	public void ClearHitList()
@@ -127,6 +133,7 @@ public class WeaponColliderBase : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDisableAfterTime_003Ed__17))]
 	private IEnumerator DisableAfterTime()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(disableTimer);
+	gameObject.SetActive(false);
 	}
 }

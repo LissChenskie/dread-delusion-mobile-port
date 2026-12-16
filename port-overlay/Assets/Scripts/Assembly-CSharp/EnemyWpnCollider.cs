@@ -108,7 +108,9 @@ public class EnemyWpnCollider : MonoBehaviour
 
 	private void OnEnable()
 	{
-		ClearHitList();
+	StopAllCoroutines();
+	StartCoroutine(DisableAfterTime());
+	ClearHitList();
 	}
 
 	public void ClearHitList()
@@ -126,7 +128,8 @@ public class EnemyWpnCollider : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDisableAfterTime_003Ed__16))]
 	private IEnumerator DisableAfterTime()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(disableTimer);
+	gameObject.SetActive(false);
 	}
 
 	public bool RandomPoisonChance()

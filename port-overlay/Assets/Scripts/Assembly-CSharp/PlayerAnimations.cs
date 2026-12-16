@@ -601,7 +601,8 @@ public class PlayerAnimations : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CCastingBoolFalse_003Ed__107))]
 	private IEnumerator CastingBoolFalse()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(0.1f);
+	if (spellAnims != null) spellAnims.SetBool("casting", false);
 	}
 
 	private void TriggerWeaponDamage(GameObject weaponClip, int damage, int staggerLevel, bool staminaDepleted = false)
