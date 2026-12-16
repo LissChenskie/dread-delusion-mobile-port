@@ -421,16 +421,30 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private void PlayDialogueAudioClip()
 	{
-		// Порт (batch108): оригинал играет клип узла; ExtendedTreeTextProgression (тайпрайтинг) в порте не используется — текст сразу.
-		if (audioSource == null || currentNode == null || currentNode.Text == null || currentNode.Text.audioClips == null || currentNode.Text.audioClips.Length == 0)
+	audioAutoSkipPending = false;
+	audioSource.Stop();
+	AudioClip clip = null;
+	if (currentNodeAudioClips != null && currentNodeAudioClips.Length != 0)
+	{
+		if (m_extendedTextID == -1)
 		{
-			return;
+			clip = currentNodeAudioClips[0];
 		}
-		var clip = currentNode.Text.audioClips[0];
-		if (clip != null)
+		else if (m_extendedTextID + 1 < currentNodeAudioClips.Length)
 		{
-			audioSource.PlayOneShot(clip);
+			clip = currentNodeAudioClips[m_extendedTextID + 1];
 		}
+	}
+	if (clip != null)
+	{
+		UnityEngine.Debug.Log(string.Format("time to play dialogue audio clip {0}", clip));
+		if (currentNodeAudioAutoSkips)
+		{
+			audioAutoSkipPending = true;
+		}
+		audioSource.clip = clip;
+		audioSource.Play();
+	}
 	}
 
 	public void ActivateTreeNode(DialogueGraphNode node)
