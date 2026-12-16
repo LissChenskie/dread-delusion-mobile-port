@@ -285,8 +285,12 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public override void Init()
 	{
-		activeTabs = new bool[mainTabButtons != null ? mainTabButtons.Length : 4];
-		UnityEngine.Debug.Log("[DelusionCharPanels] Init (port)");
+	controls = new DelusionInputAsset();
+	DelusionInput.Instance.PanelLeft += ScrollPanelLeft;
+	DelusionInput.Instance.PanelRight += ScrollPanelRight;
+	DelusionInput.Instance.PageLeft += ScrollPageLeft;
+	DelusionInput.Instance.PageRight += ScrollPageRight;
+	activeCharPanel = ActiveCharacterPanel.inventory;
 	}
 
 	public override void OnDestroy()
@@ -301,20 +305,50 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	private void ScrollPanelLeft()
 	{
-		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.ScrollUpList();
-		}
+	if (!CheckCanScrollPage()) return;
+	switch (activeCharPanel)
+	{
+		case ActiveCharacterPanel.character:
+			PlayAudioStainGlassButtons();
+			ActivateEquipment();
+			break;
+		case ActiveCharacterPanel.equipment:
+			PlayAudioStainGlassButtons();
+			ActivateInventory();
+			break;
+		case ActiveCharacterPanel.quest:
+			PlayAudioStainGlassButtons();
+			ActivateCharacter();
+			break;
+		default:
+			UnityEngine.Debug.LogError("Wrong Character Panel: " + activeCharPanel.ToString());
+			break;
+	}
 	}
 
 	private void ScrollPanelRight()
 	{
-		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.ScrollDownList();
-		}
+	if (!CheckCanScrollPage()) return;
+	switch (activeCharPanel)
+	{
+		case ActiveCharacterPanel.inventory:
+			PlayAudioStainGlassButtons();
+			ActivateEquipment();
+			break;
+		case ActiveCharacterPanel.character:
+			PlayAudioStainGlassButtons();
+			ActivateQuest();
+			break;
+		case ActiveCharacterPanel.equipment:
+			PlayAudioStainGlassButtons();
+			ActivateCharacter();
+			break;
+		case ActiveCharacterPanel.quest:
+			break;
+		default:
+			UnityEngine.Debug.LogError("Wrong Character Panel: " + activeCharPanel.ToString());
+			break;
+	}
 	}
 
 	public void ActivateCharPanels()
@@ -866,8 +900,15 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	private bool CheckCanScrollPage()
 	{
-		var inv = DelusionInventory.Instance;
-		return inv != null && (inv.scrollDownPossible || inv.scrollUpPossible);
+	if (DelusionGUI.instance.menuState == DelusionGUI.MenuState.pause) return false;
+	if (DelusionGUI.instance.gamePanelState == DelusionGUI.GamePanelState.inactive) return false;
+	if (activeCharPanel == ActiveCharacterPanel.book) return false;
+	if (DelusionInventory.Instance.activeSelectionMode == DelusionInventory.SelectionMode.UpgradeSelect) return false;
+	if (DelusionInventory.Instance.activeSelectionMode == DelusionInventory.SelectionMode.EquipmentSelect) return false;
+	if (DelusionInventory.Instance.activeSelectionMode == DelusionInventory.SelectionMode.AlchemySelect) return false;
+	if (DelusionInventory.Instance.activeSelectionMode == DelusionInventory.SelectionMode.AirshipEquipSelect) return false;
+	if (DelusionMenu.Instance.confirmScreenActive) return false;
+	return true;
 	}
 
 	private void ScrollPageLeft()
