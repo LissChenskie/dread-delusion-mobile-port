@@ -202,120 +202,79 @@ public class FadeCanvas : MonoBehaviour
 
 	public void StartScreenFade(float timer, bool hasArtwork)
 	{
-		m_condition = null;
-				BeginFade(timer, hasArtwork, false, true);
+	loadingArtwork.SetActive(hasArtwork);
+	generalFadeTimer = timer;
+	StopAllCoroutines();
+	StartCoroutine(GeneralScreenFadeTimer());
 	}
 
 	public void StartScreenFadeWhile(float timer, Func<bool> condition, bool hasArtwork, bool showRotatingIcon)
 	{
-		m_condition = condition;
-				BeginFade(timer, hasArtwork, showRotatingIcon, false);
+	loadingArtwork.SetActive(hasArtwork);
+	if (showRotatingIcon)
+	{
+		restoreRotatingIconState = true;
+		previousRotatingIconActive = rotatingIcon.activeSelf;
+		rotatingIcon.SetActive(showRotatingIcon);
+	}
+	generalFadeTimer = timer;
+	StopAllCoroutines();
+	StartCoroutine(GeneralScreenFadeWhile(condition));
 	}
 
 	[IteratorStateMachine(typeof(_003CGeneralScreenFadeTimer_003Ed__10))]
 	private IEnumerator GeneralScreenFadeTimer()
 	{
-		return null;
+	StartCoroutine(Fade(1f, generalFadeTimer));
+	yield return new WaitForSecondsRealtime(generalFadeTimer);
+	StartCoroutine(Fade(0f, generalFadeTimer));
+	FadeCompleteEvent();
 	}
 
 	[IteratorStateMachine(typeof(_003CGeneralScreenFadeWhile_003Ed__11))]
 	private IEnumerator GeneralScreenFadeWhile(Func<bool> condition)
 	{
-		return null;
+	yield return StartCoroutine(Fade(1f, generalFadeTimer));
+	yield return new WaitForSecondsRealtime(generalFadeTimer);
+	yield return new WaitWhile(condition);
+	StartCoroutine(Fade(0f, generalFadeTimer));
+	FadeCompleteEvent();
 	}
 
 	private void FadeCompleteEvent()
 	{
-		m_fadePhase = 0;
-				m_fading = false;
-				if (fadeScreenCanvas != null)
-				{
-					fadeScreenCanvas.SetActive(false);
-				}
-				if (restoreRotatingIconState && rotatingIcon != null)
-				{
-					rotatingIcon.SetActive(previousRotatingIconActive);
-				}
-				restoreRotatingIconState = false;
-				UnityEngine.Debug.Log("[FadeCanvas] fade complete");
+	if (restoreRotatingIconState)
+	{
+		rotatingIcon.SetActive(previousRotatingIconActive);
+		restoreRotatingIconState = false;
+	}
+	DelusionGUI.Instance.ScreenFadeCompleted();
 	}
 
 	[IteratorStateMachine(typeof(_003CFade_003Ed__13))]
 	private IEnumerator Fade(float finalAlpha, float fadeDuration)
 	{
-		return null;
-	}
-	private System.Func<bool> m_condition;
-	private float m_fadeFrom;
-	private float m_fadeTo;
-	private float m_fadeElapsed;
-	private float m_fadeDur;
-	private int m_fadePhase;
-	private bool m_fading;
-	private bool m_waitForCondition;
-
-	private void BeginFade(float timer, bool hasArtwork, bool showRotatingIcon, bool useTimer)
+	fadeScreenCanvas.SetActive(true);
+	faderCanvasGroup.blocksRaycasts = true;
+	float velocity = Mathf.Abs(faderCanvasGroup.alpha - finalAlpha) / fadeDuration;
+	float startTime = Time.realtimeSinceStartup;
+	while (!Mathf.Approximately(faderCanvasGroup.alpha, finalAlpha))
 	{
-		if (fadeScreenCanvas != null)
+		float current = faderCanvasGroup.alpha;
+		float elapsed = (Time.realtimeSinceStartup - startTime) / 10f;
+		float step = elapsed * velocity;
+		float delta = finalAlpha - current;
+		if (step < Mathf.Abs(delta))
 		{
-			fadeScreenCanvas.SetActive(true);
+			float coeff = delta >= 0f ? 1f : -1f;
+			current += coeff * step;
 		}
-		if (loadingArtwork != null)
-		{
-			loadingArtwork.SetActive(hasArtwork);
-		}
-		if (rotatingIcon != null)
-		{
-			previousRotatingIconActive = rotatingIcon.activeInHierarchy;
-			restoreRotatingIconState = true;
-			rotatingIcon.SetActive(showRotatingIcon || hasArtwork);
-		}
-		generalFadeTimer = timer > 0f ? timer : 0.5f;
-		m_waitForCondition = !useTimer;
-		m_fadeFrom = faderCanvasGroup != null ? faderCanvasGroup.alpha : 0f;
-		m_fadeTo = 1f;
-		m_fadeDur = setFadeDuration > 0f ? setFadeDuration : (setFadeDuration > 0f ? setFadeDuration : 0.5f);
-		m_fadeElapsed = 0f;
-		m_fadePhase = 1;
-		m_fading = true;
+		else current = finalAlpha;
+		faderCanvasGroup.alpha = current;
+		yield return null;
+	}
+	faderCanvasGroup.blocksRaycasts = false;
 	}
 
-	private void Update()
-	{
-		if (!m_fading || faderCanvasGroup == null)
-		{
-			return;
-		}
-		m_fadeElapsed += Time.unscaledDeltaTime;
-		float t = m_fadeDur > 0f ? Mathf.Clamp01(m_fadeElapsed / m_fadeDur) : 1f;
-		faderCanvasGroup.alpha = Mathf.Lerp(m_fadeFrom, m_fadeTo, t);
-		if (t < 1f)
-		{
-			return;
-		}
-		faderCanvasGroup.alpha = m_fadeTo;
-		if (m_fadePhase == 1)
-		{
-			m_fadePhase = 2;
-			m_fadeElapsed = 0f;
-		}
-		else if (m_fadePhase == 2)
-		{
-			bool done = m_waitForCondition
-				? (m_condition == null || m_condition())
-				: m_fadeElapsed >= generalFadeTimer;
-			if (!done)
-			{
-				return;
-			}
-			m_fadePhase = 3;
-			m_fadeFrom = 1f;
-			m_fadeTo = 0f;
-			m_fadeElapsed = 0f;
-		}
-		else if (m_fadePhase == 3)
-		{
-			FadeCompleteEvent();
-		}
-	}
+
 }
