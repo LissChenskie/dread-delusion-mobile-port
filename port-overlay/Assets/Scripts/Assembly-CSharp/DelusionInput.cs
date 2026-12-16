@@ -1154,7 +1154,8 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 		}
 	}
 	if (lastDevice == null) return null;
-	return DelusionPromptArt.Instance.GetSpriteForDeviceControl(lastDevice.layout, entry.controlPath);
+	if (DelusionPromptArt.instance == null) return null;
+	return DelusionPromptArt.instance.GetSpriteForDeviceControl(lastDevice.layout, entry.controlPath);
 	}
 
 	public InputDevice GetMostRecentInputDevice()

@@ -308,7 +308,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		return inventoryData.inventoryDataList;
 	}
 
-	private ItemInstance GetItemFromInv(string itemID, ItemRarity rarity, bool rarityMatters)
+	internal ItemInstance GetItemFromInv(string itemID, ItemRarity rarity, bool rarityMatters)
 	{
 		var list = InvList();
 		if (list == null) return null;

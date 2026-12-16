@@ -130,7 +130,7 @@ public class RetroRenderFeature : ScriptableRendererFeature
 	public override void SetupRenderPasses(ScriptableRenderer renderer, in RenderingData renderingData)
 	{
 		if (renderingData.cameraData.cameraType != CameraType.Game) return;
-		renderPass.input = ScriptableRenderPassInput.Color;
+		// Оригинал: renderPass.input = ScriptableRenderPassInput.Color (поле @200 = 4); в URP 2022.3 свойство input read-only — ConfigureTarget в OnCameraSetup задаёт цветневую цель пасса.
 		renderPass.Setup(renderer.cameraColorTargetHandle, settings);
 	}
 }
