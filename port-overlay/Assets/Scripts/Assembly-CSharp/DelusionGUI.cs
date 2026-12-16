@@ -464,7 +464,12 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ActivateItem()
 	{
-		UnityEngine.Debug.Log("[DelusionGUI] ActivateItem (port): item confirm flow pending");
+	gamePanelState = GamePanelState.activePanel;
+	gamePanelCanvas.SetActive(true);
+	DelusionCharPanels.Instance.ActivateItem();
+	UpdateMainGameState();
+	ChangeControlInput();
+	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
 	}
 
 	public void ActivateShopCanvas(List<ItemInstance> buyList, SellCategory[] sellCats)
@@ -587,7 +592,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void AcceptItem()
 	{
-		UnityEngine.Debug.Log("[DelusionGUI] AcceptItem (port): item confirm flow pending");
+	ToggleCharPanelCanvas(GamePanelState.inactive);
 	}
 
 	public void CloseCharacterPanels()
