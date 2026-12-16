@@ -887,13 +887,9 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 	if (cinemaState != CinemaState.DialogueCinematic) return;
 	cinemaState = CinemaState.Inactive;
 	UnityEngine.Debug.Log("[CINEMATICS] (1) Disabling Cinematics.");
-	if (dialogueCutscenesCanvas != null)
-	{
-		dialogueCutscenesCanvas.alpha = 0f;
-		dialogueCutscenesCanvas.gameObject.SetActive(false);
-		var child = dialogueCutscenesCanvas.transform.GetChild(0);
-		if (child != null) child.gameObject.SetActive(false);
-	}
+	dialogueCutscenesCanvas.alpha = 0f;
+	dialogueCutscenesCanvas.gameObject.SetActive(false);
+	dialogueCutscenesCanvas.transform.parent.gameObject.SetActive(false);
 	if (OnCinematicComplete != null) OnCinematicComplete.Invoke();
 	}
 }
