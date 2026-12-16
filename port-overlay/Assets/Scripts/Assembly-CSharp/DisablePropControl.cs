@@ -120,59 +120,54 @@ public class DisablePropControl : MonoBehaviour
 
 	private void AnyRegionChange()
 	{
-		if (CinemaCheck())
-		{
-			ActivateNear();
-			return;
-		}
-		var regions = DelusionRegions.Instance;
-		if (regions == null)
-		{
-			ActivateDistant();
-			return;
-		}
-		bool masterMatches = regions.currentMasterRegion == thisMasterRegion;
-		bool subSpecified = thisSubRegion != DreadSubRegions.None;
-		if (subSpecified)
-		{
-			if (regions.currentSubRegion == DreadSubRegions.None && !allowNoneSubregion)
-			{
-				DisableSubRegionFailsafe();
-				return;
-			}
-			if (CheckSubRegion(regions.currentSubRegion) && (masterMatches || allowNoneAndMaster))
-			{
-				ActivateNear();
-			}
-			else
-			{
-				ActivateDistant();
-			}
-			return;
-		}
-		if (masterMatches)
-		{
-			ActivateNear();
-		}
-		else
-		{
-			ActivateDistant();
-		}
+	if (activeDuringCutscene && DelusionCinematics.Instance != null && DelusionCinematics.Instance.cinemaState == DelusionCinematics.CinemaState.WorldCinematic)
+	{
+		ActivateNear();
+		SubRegionChange();
+		return;
+	}
+	if (thisSubRegion != DreadSubRegions.None && !allowNoneAndMaster)
+	{
+		SubRegionChange();
+		return;
+	}
+	if (DelusionRegions.Instance.currentMasterRegion == thisMasterRegion)
+	{
+		ActivateNear();
+	}
+	else
+	{
+		ActivateDistant();
+	}
+	SubRegionChange();
 	}
 
 	private bool CinemaCheck()
 	{
-		if (!activeDuringCutscene)
-		{
-			return false;
-		}
-		var cinematics = DelusionCinematics.Instance;
-		return cinematics != null && cinematics.cinemaState != DelusionCinematics.CinemaState.Inactive;
+	if (activeDuringCutscene && DelusionCinematics.Instance != null && DelusionCinematics.Instance.cinemaState == DelusionCinematics.CinemaState.WorldCinematic)
+	{
+		ActivateNear();
+		return true;
+	}
+	return false;
 	}
 
 	private void MasterRegionChange()
 	{
-		AnyRegionChange();
+	if (activeDuringCutscene && DelusionCinematics.Instance != null && DelusionCinematics.Instance.cinemaState == DelusionCinematics.CinemaState.WorldCinematic)
+	{
+		ActivateNear();
+		return;
+	}
+	if (thisSubRegion != DreadSubRegions.None && !allowNoneAndMaster) return;
+	if (DelusionRegions.Instance.currentMasterRegion == thisMasterRegion)
+	{
+		ActivateNear();
+	}
+	else
+	{
+		ActivateDistant();
+	}
 	}
 
 	private bool CheckSubRegion(DreadSubRegions sub)
@@ -194,7 +189,33 @@ public class DisablePropControl : MonoBehaviour
 
 	private void SubRegionChange()
 	{
-		AnyRegionChange();
+	if (activeDuringCutscene && DelusionCinematics.Instance != null && DelusionCinematics.Instance.cinemaState == DelusionCinematics.CinemaState.WorldCinematic)
+	{
+		ActivateNear();
+		return;
+	}
+	if (thisSubRegion == DreadSubRegions.None && thisMasterRegion == DreadMasterRegions.None && !allowNoneSubregion) return;
+	var regions = DelusionRegions.Instance;
+	var currentSub = regions.currentSubRegion;
+	if (regions.currentMasterRegion == DreadMasterRegions.None)
+	{
+		if (extraSubRegions == null || extraSubRegions.Length == 0)
+		{
+			ActivateDistant();
+			return;
+		}
+	}
+	if (allowNoneAndMaster && regions.currentMasterRegion != thisMasterRegion)
+	{
+		ActivateDistant();
+		return;
+	}
+	if (currentSub == thisSubRegion || (extraSubRegions != null && System.Array.IndexOf(extraSubRegions, currentSub) >= 0))
+	{
+		ActivateNear();
+		return;
+	}
+	ActivateDistant();
 	}
 
 	private void DisableSubRegionFailsafe()
@@ -204,9 +225,9 @@ public class DisablePropControl : MonoBehaviour
 
 	private void ActivateNear()
 	{
-		SetArray(props, true);
-		SetArray(antiprops, false);
-		SetPropScript(true);
+	SetArray(props, true);
+	SetPropScript(true);
+	if (antiprops != null && antiprops.Length > 0) StartCoroutine(DelayedDisableLODs());
 	}
 
 	private void ActivateDistant()
@@ -219,7 +240,20 @@ public class DisablePropControl : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedDisableLODs_003Ed__20))]
 	private IEnumerator DelayedDisableLODs()
 	{
-		return null;
+	yield return null;
+	yield return new UnityEngine.WaitWhile(() => RegionSceneManager.Instance.IsLoadingOrUnloading());
+	var regions = DelusionRegions.Instance;
+	if (thisSubRegion != DreadSubRegions.None || allowNoneSubregion)
+	{
+		if (thisSubRegion == regions.currentSubRegion)
+		{
+			SetArray(antiprops, false);
+			yield break;
+		}
+	}
+	if (thisSubRegion != DreadSubRegions.None) yield break;
+	if (allowNoneSubregion) yield break;
+	if (thisMasterRegion == regions.currentMasterRegion) SetArray(antiprops, false);
 	}
 
 	private void DisableLODs()
