@@ -932,34 +932,26 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void GenerateCoreButtons()
 	{
-		var stats = new[] { CharBackstoryStat.Might, CharBackstoryStat.Guile, CharBackstoryStat.Wisdom, CharBackstoryStat.Persona };
-		ButtonCharCreation[] buttons = new[] { charStoryBtn_1, charStoryBtn_2, charStoryBtn_3, charStoryBtn_4 };
-		for (int i = 0; i < buttons.Length && i < stats.Length; i++)
-		{
-			FillCreationButton(buttons[i], currentCharStoryStage, stats[i]);
-			if (buttons[i] != null)
-			{
-				buttons[i].gameObject.SetActive(true);
-			}
-		}
-		if (headerText != null)
-		{
-			headerText.text = GetStatTitle(currentCharStoryStage, CharBackstoryStat.None);
-		}
-		if (charCreateBackBtn != null)
-		{
-			charCreateBackBtn.SetActive(currentCharStoryStage != CharStoryStage.Youth);
-		}
+	CreateButton(charStoryBtn_1, GetCoreStatStory(CharBackstoryStat.Might, true), GetCoreStatStory(CharBackstoryStat.Might, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Might), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Might), GetStatImage(currentCharStoryStage, CharBackstoryStat.Might));
+	CreateButton(charStoryBtn_2, GetCoreStatStory(CharBackstoryStat.Guile, true), GetCoreStatStory(CharBackstoryStat.Guile, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Guile), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Guile), GetStatImage(currentCharStoryStage, CharBackstoryStat.Guile));
+	CreateButton(charStoryBtn_3, GetCoreStatStory(CharBackstoryStat.Wisdom, true), GetCoreStatStory(CharBackstoryStat.Wisdom, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Wisdom), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Wisdom), GetStatImage(currentCharStoryStage, CharBackstoryStat.Wisdom));
+	CreateButton(charStoryBtn_4, GetCoreStatStory(CharBackstoryStat.Persona, true), GetCoreStatStory(CharBackstoryStat.Persona, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Persona), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Persona), GetStatImage(currentCharStoryStage, CharBackstoryStat.Persona));
 	}
 
 	public void GenerateActiveButtons()
 	{
-		GenerateCoreButtons();
+	CreateButton(charStoryBtn_1, GetActiveSkillStory(CharBackstoryStat.Might, true), GetActiveSkillStory(CharBackstoryStat.Might, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Might), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Might), GetStatImage(currentCharStoryStage, CharBackstoryStat.Might));
+	CreateButton(charStoryBtn_2, GetActiveSkillStory(CharBackstoryStat.Guile, true), GetActiveSkillStory(CharBackstoryStat.Guile, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Guile), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Guile), GetStatImage(currentCharStoryStage, CharBackstoryStat.Guile));
+	CreateButton(charStoryBtn_3, GetActiveSkillStory(CharBackstoryStat.Wisdom, true), GetActiveSkillStory(CharBackstoryStat.Wisdom, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Wisdom), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Wisdom), GetStatImage(currentCharStoryStage, CharBackstoryStat.Wisdom));
+	CreateButton(charStoryBtn_4, GetActiveSkillStory(CharBackstoryStat.Persona, true), GetActiveSkillStory(CharBackstoryStat.Persona, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Persona), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Persona), GetStatImage(currentCharStoryStage, CharBackstoryStat.Persona));
 	}
 
 	public void GeneratePassiveButtons()
 	{
-		GenerateCoreButtons();
+	CreateButton(charStoryBtn_1, GetPassiveSkillStory(CharBackstoryStat.Might, true), GetPassiveSkillStory(CharBackstoryStat.Might, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Might), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Might), GetStatImage(currentCharStoryStage, CharBackstoryStat.Might));
+	CreateButton(charStoryBtn_2, GetPassiveSkillStory(CharBackstoryStat.Guile, true), GetPassiveSkillStory(CharBackstoryStat.Guile, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Guile), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Guile), GetStatImage(currentCharStoryStage, CharBackstoryStat.Guile));
+	CreateButton(charStoryBtn_3, GetPassiveSkillStory(CharBackstoryStat.Wisdom, true), GetPassiveSkillStory(CharBackstoryStat.Wisdom, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Wisdom), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Wisdom), GetStatImage(currentCharStoryStage, CharBackstoryStat.Wisdom));
+	CreateButton(charStoryBtn_4, GetPassiveSkillStory(CharBackstoryStat.Persona, true), GetPassiveSkillStory(CharBackstoryStat.Persona, false), GetStatTitle(currentCharStoryStage, CharBackstoryStat.Persona), GetStatDescription(currentCharStoryStage, CharBackstoryStat.Persona), GetStatImage(currentCharStoryStage, CharBackstoryStat.Persona));
 	}
 
 	public string GetStatImage(CharStoryStage storyStage, CharBackstoryStat statType)
