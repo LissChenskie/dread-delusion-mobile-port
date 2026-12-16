@@ -65,7 +65,7 @@ public class DelusionAlchemy : MonoSingleton<DelusionAlchemy>
 		}
 	}
 
-	private void RefreshAlchemy()
+	internal void RefreshAlchemy()
 	{
 		ingredientsReady = !ItemNull(itemA) && !ItemNull(itemB);
 		endItemCombo = null;

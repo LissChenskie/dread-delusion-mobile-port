@@ -622,12 +622,34 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateCraft(ActiveCharacterPanel craftType, bool animates)
 	{
-		ActivatePanel(ActiveCharacterPanel.craft);
-		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.PopulateCraftingList(CraftType.Craft);
-		}
+	foreach (var go in requiredParents) go.SetActive(true);
+	DisableAllPanels();
+	journalContainer.SetActive(true);
+	itemPanel.SetActive(true);
+	mainPanel.SetActive(true);
+	itemAcceptButton.SetActive(false);
+	if (craftType == ActiveCharacterPanel.alchemy)
+	{
+		alchemyPanel.SetActive(true);
+		activeCharPanel = craftType;
+		DelusionInventory.Instance.activeSelectionMode = DelusionInventory.SelectionMode.AlchemyRoot;
+		DelusionAlchemy.Instance.RefreshAlchemy();
+	}
+	else if (craftType == ActiveCharacterPanel.airship)
+	{
+		airshipPanel.SetActive(true);
+		activeCharPanel = craftType;
+		AirshipUpgradeSystem.Instance.StartSelection();
+	}
+	else
+	{
+		inventoryPanel.SetActive(true);
+		activeCharPanel = ActiveCharacterPanel.craft;
+		DelusionInventory.Instance.StartCraft();
+	}
+	EnableSubCategories(false);
+	closePanelsTab.SetActive(true);
+	if (animates) charPanelsDirector.Play();
 	}
 
 	public void ActivateItem()
