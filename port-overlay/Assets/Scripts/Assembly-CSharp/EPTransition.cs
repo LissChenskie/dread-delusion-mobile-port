@@ -12,7 +12,6 @@ public class EPTransition : MonoBehaviour
 
 	public virtual void Init()
 	{
-		UnityEngine.Debug.Log($"[EPTransition] '{name}' init fadeIn={fadeInTime}s fadeOut={fadeOutTime}s");
 	}
 
 	public virtual void UpdateValue(float progress)
@@ -22,7 +21,6 @@ public class EPTransition : MonoBehaviour
 
 	public virtual void StartTransition()
 	{
-		UnityEngine.Debug.Log($"[EPTransition] '{name}' transition started");
 	}
 
 	public virtual void CompleteFadeIn()

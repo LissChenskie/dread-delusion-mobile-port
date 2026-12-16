@@ -132,7 +132,15 @@ public class CombatantRangedPool : MonoBehaviour
 
 	private void DrawShot(ItemRarity rarity, bool hit)
 	{
-		// Дебаг-траектория оригинала — только лог в порту.
-		UnityEngine.Debug.Log($"[CombatantRangedPool] shot rarity={rarity} ballisticHit={hit}");
+	float thrust = arrow.GetThrust(rarity);
+	Vector3 prevPoint = arrow.transform.position;
+	for (int i = 0; i < 20; i++)
+	{
+		float t = i * 0.1f;
+		Vector3 point = arrow.transform.position + arrow.transform.forward * thrust * t + Physics.gravity * 0.5f * t * t;
+		Color color = hit ? new Color(t * 0.5f, 1f - t * 0.5f, 0f) : Color.blue;
+		UnityEngine.Debug.DrawLine(prevPoint, point, color, 0.5f);
+		prevPoint = point;
+	}
 	}
 }
