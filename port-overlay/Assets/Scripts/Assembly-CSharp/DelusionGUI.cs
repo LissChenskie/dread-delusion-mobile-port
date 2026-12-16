@@ -205,11 +205,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void Restart()
 	{
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.GameReset();
-		}
+		ToggleMenuCanvas(MenuState.title, false);
 	}
 
 	public void ScreenFadeCompleted()

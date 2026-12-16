@@ -259,7 +259,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	retroResolution.SetIsOnWithoutNotify(settings.retroResolution);
 	cameraMotionSlider.SetValueWithoutNotify(settings.currentCameraMotion);
 	UpdateLanguageLabel(settings.currentSettingLanguage);
-	OnSettingsChanged?.Invoke();
+	m_OnSettingsChanged?.Invoke();
 	}
 
 	public void DefaultSettings()
