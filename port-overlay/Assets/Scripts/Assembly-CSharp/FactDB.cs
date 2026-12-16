@@ -52,12 +52,18 @@ public class FactDB
 
 	public void SetFact(string key, bool value)
 	{
-		m_boolFacts[key] = value;
+	m_boolFacts[key] = value;
+	// Оригинал (batch309, дизасм SetFact 0x3A4440): после записи словаря — DelusionSave.TriggerFactEvent().
+	var save = DelusionSave.Instance;
+	if (save != null) save.TriggerFactEvent();
 	}
 
 	public void SetFact(string key, int value)
 	{
-		m_intFacts[key] = value;
+	m_intFacts[key] = value;
+	// Оригинал (batch309, дизасм SetFact 0x3A46C0): после записи словаря — DelusionSave.TriggerFactEvent().
+	var save = DelusionSave.Instance;
+	if (save != null) save.TriggerFactEvent();
 	}
 
 	public bool ChangeOrCreateIntFact(string factKey, int addedValue)

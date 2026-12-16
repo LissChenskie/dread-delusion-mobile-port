@@ -585,8 +585,6 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 	public void ChangeCWKSnowLevel(int level)
 	{
 	DelusionSave.Instance.Facts.SetFact("CWK_SnowLevel", level);
-	// Порт: оригинал стреляет OnFactChange внутри FactDB.SetFact; в порту SetFact молчит, поэтому явный TriggerFactEvent (наблюдаемое поведение то же).
-	DelusionSave.Instance.TriggerFactEvent();
 	m_CWKSnowChanged?.Invoke();
 	}
 }
