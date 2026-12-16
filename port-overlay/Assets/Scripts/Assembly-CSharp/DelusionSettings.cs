@@ -268,28 +268,26 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void DefaultSettings()
 	{
-		if (settings == null)
-		{
-			settings = new GameSettings();
-		}
-		settings.currentSettingLanguage = GameSettings.AUTO_LANGUAGE_INDEX;
-		settings.currentLanguage = SystemLanguageToDelusionLanguage();
-		settings.currentResWidth = Screen.width;
-		settings.currentResHeight = Screen.height;
-		settings.isFullscreen = true;
-		settings.brightness = 1f;
-		settings.targetFrameRate = 30;
-		settings.vSynch = false;
-		settings.lookSensitivity = 1f;
-		settings.invertY = false;
-		settings.defaultFieldOfView = 60f;
-		settings.currentCameraMotion = 0f;
-		settings.musicVolume = 1f;
-		settings.effectsVolume = 1f;
-		settings.voiceoverVolume = 1f;
-		settings.wobblyGraphics = false;
-		settings.wobblyTextures = false;
-		settings.retroResolution = false;
+	settings = new GameSettings();
+	settings.currentSettingLanguage = -1;
+	settings.isFullscreen = true;
+	settings.targetFrameRate = 120;
+	settings.vSynch = true;
+	settings.lookSensitivity = 1.5f;
+	settings.defaultFieldOfView = 60f;
+	settings.currentCameraMotion = 0.75f;
+	settings.musicVolume = 0.6f;
+	settings.effectsVolume = 0.6f;
+	settings.voiceoverVolume = 0.8f;
+	settings.wobblyGraphics = true;
+	settings.wobblyTextures = true;
+	settings.retroResolution = true;
+	HandleLanguageIndex(settings.currentSettingLanguage);
+	PlayerPrefs.SetString("DelusionSettings", JsonUtility.ToJson(settings));
+	PlayerPrefs.Save();
+	RefreshSettings();
+	var audio = DelusionAudio.Instance;
+	if (audio != null) audio.PlayAudio(audio.menuClick);
 	}
 
 	private void GetPlayerPrefsData()
@@ -737,8 +735,9 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void ApplyRetroResolution()
 	{
-		// Ретро-разрешение рендера — через URP renderScale (AndroidBuild ставит 0.45); настройка сохраняется.
-		UnityEngine.Debug.Log($"[DelusionSettings] retroResolution={settings != null && settings.retroResolution}");
+	if (settings == null) return;
+	RetroRenderFeature.enabled = settings.retroResolution;
+	if (retroResolution != null) retroResolution.SetIsOnWithoutNotify(settings.retroResolution);
 	}
 
 	public void DrunkFilters(int amount)
