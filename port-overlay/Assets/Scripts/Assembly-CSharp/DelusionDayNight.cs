@@ -212,7 +212,8 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 
 	public void DisplayTimeInLog()
 	{
-		UnityEngine.Debug.Log($"[DelusionDayNight] time {_starTimeHours:F2}h ({_starTimeSeconds:F0}s) type={typeOfDay} active={starIsActive}");
+	UnityEngine.Debug.Log("Time in seconds: " + _starTimeSeconds.ToString());
+	UnityEngine.Debug.Log("Time in hours: " + _starTimeSeconds.ToString());
 	}
 
 	public void PassTime(float increaseAmount)

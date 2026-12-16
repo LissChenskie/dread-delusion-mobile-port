@@ -4,16 +4,16 @@ public abstract class ConfirmPanelStates
 
 	public virtual void OnStart()
 	{
-		UnityEngine.Debug.Log($"[ConfirmPanelStates] panel started message='{messageText}'");
+	messageText = DelusionTextFiles.Instance.GetText("CONFIRM_SURE");
 	}
 
 	public virtual void OnCancel()
 	{
-		UnityEngine.Debug.Log("[ConfirmPanelStates] cancelled");
+	DelusionMenu.Instance.DeactivateConfirmScreen();
 	}
 
 	public virtual void OnAccept()
 	{
-		UnityEngine.Debug.Log("[ConfirmPanelStates] accepted");
+	DelusionMenu.Instance.DeactivateConfirmScreen();
 	}
 }

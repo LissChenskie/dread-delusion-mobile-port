@@ -6,6 +6,14 @@ public class ItemAnimationNearEnd : StateMachineBehaviour
 
 	public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
 	{
-		UnityEngine.Debug.Log($"[ItemAnimationNearEnd] near end type={animationType}");
+	switch (animationType)
+	{
+		case ItemAnimationType.spell:
+			DelusionPlayerSpell.Instance.SpellBookClosing();
+			break;
+		case ItemAnimationType.equipmentOut:
+			DelusionPlayerActions.Instance.EquipmentOut();
+			break;
+	}
 	}
 }

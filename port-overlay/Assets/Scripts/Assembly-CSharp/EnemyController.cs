@@ -812,7 +812,10 @@ public class EnemyController : Agent
 
 	internal void FinishedTalking()
 	{
-		UnityEngine.Debug.Log($"[EnemyAI] '{name}' finished talking");
+	isSpeakingToPlayer = false;
+	movementStopped = false;
+	ongoingAIUpdate = StartCoroutine(AIUpdate());
+	UnityEngine.Debug.Log("Stopped Talking");
 	}
 
 	public void AggroFromDialogue()
