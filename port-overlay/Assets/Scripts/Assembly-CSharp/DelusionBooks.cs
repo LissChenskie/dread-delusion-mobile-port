@@ -375,7 +375,7 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private int ChartRewardCalculate(int amount, int goldPerChart)
 	{
-		return Mathf.Max(0, amount) * Mathf.Max(0, goldPerChart);
+	return amount * goldPerChart;
 	}
 
 	public void ChartHandIn()
