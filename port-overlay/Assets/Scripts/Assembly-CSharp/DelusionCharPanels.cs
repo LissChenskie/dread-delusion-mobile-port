@@ -367,48 +367,88 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivatePanel(ActiveCharacterPanel newPanel)
 	{
-		lastActiveCharPanel = activeCharPanel;
-		activeCharPanel = newPanel;
-		DisableAllPanels();
-		if (mainPanel != null)
-		{
-			mainPanel.SetActive(true);
-		}
-		if (journalContainer != null)
-		{
-			journalContainer.SetActive(true);
-		}
-		GameObject target = null;
-		switch (newPanel)
-		{
-			case ActiveCharacterPanel.inventory: target = inventoryPanel; break;
-			case ActiveCharacterPanel.character: target = characterPanel; break;
-			case ActiveCharacterPanel.equipment: target = equipmentPanel; break;
-			case ActiveCharacterPanel.quest: target = questNotePanel; break;
-			case ActiveCharacterPanel.speech: target = speechPanel; break;
-			case ActiveCharacterPanel.choice: target = choicePanel; break;
-			case ActiveCharacterPanel.item: target = itemPanel; break;
-			case ActiveCharacterPanel.roll: target = rollPanel; break;
-			case ActiveCharacterPanel.rest: target = restPanel; break;
-			case ActiveCharacterPanel.shop: target = inventoryPanel; break;
-			case ActiveCharacterPanel.craft: target = equipmentPanel; break;
-			case ActiveCharacterPanel.alchemy: target = alchemyPanel; break;
-			case ActiveCharacterPanel.book: target = booksPanel; break;
-			case ActiveCharacterPanel.charCreate: target = charCreatePanel; break;
-			case ActiveCharacterPanel.playerHouse: target = playerHousePanel != null ? playerHousePanel.gameObject : null; break;
-			case ActiveCharacterPanel.airship: target = airshipPanel; break;
-		}
-		if (target != null)
-		{
-			target.SetActive(true);
-		}
-		if (statsNotesPanel != null && (newPanel == ActiveCharacterPanel.character || newPanel == ActiveCharacterPanel.equipment))
-		{
-			statsNotesPanel.SetActive(true);
-		}
-		SetSelectedMainTab(newPanel);
-		AnimatePanels();
-		UnityEngine.Debug.Log($"[DelusionCharPanels] ActivatePanel -> {newPanel} target={(target != null ? target.name : "none")}");
+	DisableAllPanels();
+	switch (newPanel)
+	{
+		case ActiveCharacterPanel.character:
+			PlayAudioJournalOpen();
+			ActivateCharacter();
+			charPanelsDirector.Play();
+			break;
+		case ActiveCharacterPanel.equipment:
+			PlayAudioJournalOpen();
+			ActivateEquipment();
+			charPanelsDirector.Play();
+			break;
+		case ActiveCharacterPanel.quest:
+			PlayAudioJournalOpen();
+			ActivateQuest();
+			charPanelsDirector.Play();
+			break;
+		case ActiveCharacterPanel.speech:
+			DisableAllPanels();
+			activeCharPanel = ActiveCharacterPanel.speech;
+			speechPanel.SetActive(true);
+			break;
+		case ActiveCharacterPanel.choice:
+			DisableAllPanels();
+			activeCharPanel = ActiveCharacterPanel.choice;
+			speechPanel.SetActive(true);
+			break;
+		case ActiveCharacterPanel.item:
+			PlayAudioJournalOpen();
+			DisableAllPanels();
+			activeCharPanel = ActiveCharacterPanel.item;
+			itemPanelSeperate.SetActive(true);
+			StartCoroutine(DelayedItemOpen());
+			break;
+		case ActiveCharacterPanel.roll:
+			DisableAllPanels();
+			activeCharPanel = ActiveCharacterPanel.roll;
+			mainTabs.SetActive(false);
+			rollPanel.SetActive(true);
+			break;
+		case ActiveCharacterPanel.rest:
+			DisableAllPanels();
+			activeCharPanel = ActiveCharacterPanel.rest;
+			mainTabs.SetActive(false);
+			restPanel.SetActive(true);
+			break;
+		case ActiveCharacterPanel.craft:
+			PlayAudioJournalOpen();
+			ActivateCraft(ActiveCharacterPanel.craft, true);
+			break;
+		case ActiveCharacterPanel.alchemy:
+			PlayAudioJournalOpen();
+			ActivateCraft(ActiveCharacterPanel.alchemy, true);
+			break;
+		case ActiveCharacterPanel.book:
+			DisableAllPanels();
+			activeCharPanel = ActiveCharacterPanel.book;
+			mainTabs.SetActive(false);
+			bookPanelExitButton.SetActive(!DelusionGUI.UseConsoleLayout);
+			booksPanel.SetActive(true);
+			break;
+		case ActiveCharacterPanel.charCreate:
+			DisableAllPanels();
+			activeCharPanel = ActiveCharacterPanel.charCreate;
+			mainTabs.SetActive(false);
+			charCreatePanel.SetActive(true);
+			break;
+		case ActiveCharacterPanel.playerHouse:
+			PlayAudioJournalOpen();
+			break;
+		case ActiveCharacterPanel.airship:
+			PlayAudioJournalOpen();
+			ActivateCraft(ActiveCharacterPanel.airship, true);
+			break;
+		default:
+			PlayAudioJournalOpen();
+			ActivateInventory();
+			charPanelsDirector.Play();
+			break;
+	}
+	DelusionGUI.Instance.GUIChangeEvent();
 	}
 
 	public void UpdateCoinDisplay()
@@ -597,9 +637,16 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateCharacter()
 	{
-		ActivatePanel(ActiveCharacterPanel.character);
-		SetCharacterTab(characterSubCat);
-		RefreshStats();
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.character;
+	lastActiveCharPanel = ActiveCharacterPanel.character;
+	journalContainer.SetActive(true);
+	mainPanel.SetActive(true);
+	characterPanel.SetActive(true);
+	itemPanel.SetActive(true);
+	EnableSubCategories(true);
+	SetSelectedMainTab(ActiveCharacterPanel.character);
+	DelusionStats.Instance.RefreshStats();
 	}
 
 	public void ActivateEquipmentButton()
@@ -610,8 +657,16 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateEquipment()
 	{
-		ActivatePanel(ActiveCharacterPanel.equipment);
-		SetEquipmentTab(equipmentSubCat);
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.equipment;
+	lastActiveCharPanel = ActiveCharacterPanel.equipment;
+	DelusionEquipment.Instance.RefreshEquipment();
+	journalContainer.SetActive(true);
+	mainPanel.SetActive(true);
+	equipmentPanel.SetActive(true);
+	statsNotesPanel.SetActive(true);
+	EnableSubCategories(true);
+	SetSelectedMainTab(ActiveCharacterPanel.equipment);
 	}
 
 	public void ActivateEquipmentSubCat()
@@ -667,12 +722,17 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateQuest()
 	{
-		ActivatePanel(ActiveCharacterPanel.quest);
-		var inv = DelusionInventory.Instance;
-		if (inv != null)
-		{
-			inv.StartActiveQuests();
-		}
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.quest;
+	lastActiveCharPanel = ActiveCharacterPanel.quest;
+	journalContainer.SetActive(true);
+	mainPanel.SetActive(true);
+	itemAcceptButton.SetActive(false);
+	inventoryPanel.SetActive(true);
+	itemPanel.SetActive(true);
+	DelusionInventory.Instance.StartActiveQuests();
+	EnableSubCategories(true);
+	SetSelectedMainTab(ActiveCharacterPanel.quest);
 	}
 
 	public void QuestMapToggle(bool isActive)
