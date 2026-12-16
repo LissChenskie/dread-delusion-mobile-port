@@ -791,6 +791,8 @@ public class PlayerAnimations : MonoBehaviour
 	}
 	string id = equippedWeapon.item.itemID;
 	activeWeaponRarity = equippedWeapon.rarity;
+	currentActiveAnimator = null;
+	m_weaponParams.Clear();
 	if (id.Contains("sword"))
 	{
 		swordWeapon.EnableWeapon(activeWeaponRarity);
