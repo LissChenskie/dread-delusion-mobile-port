@@ -591,8 +591,8 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void ApplyMouseSensitivity()
 	{
-		// PlayerLook (batch23) использует сериализованную скорость тача; множитель применит мост инпута.
-		UnityEngine.Debug.Log($"[DelusionSettings] lookSensitivity={settings?.lookSensitivity ?? 1f}");
+	sensitivitySlider.value = settings.lookSensitivity * 10f;
+	sensitivityNUM.text = settings.lookSensitivity.ToString("0.0");
 	}
 
 	public void SetCameraMotion()
@@ -714,8 +714,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void ApplyWobblyGraphics()
 	{
-		// PSX-шейдеры порта (batch17-21) wobble/snap отключены по запросу владельца; настройка сохраняется.
-		UnityEngine.Debug.Log($"[DelusionSettings] wobblyGraphics={settings != null && settings.wobblyGraphics} (kept off in PortPSX)");
+	wobblyGraphics.SetIsOnWithoutNotify(settings.wobblyGraphics);
 	}
 
 	public void SetWobblyTextures()
@@ -728,7 +727,7 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	private void ApplyWobblyTextures()
 	{
-		UnityEngine.Debug.Log($"[DelusionSettings] wobblyTextures={settings != null && settings.wobblyTextures} (kept off in PortPSX)");
+	wobblyTextures.SetIsOnWithoutNotify(settings.wobblyTextures);
 	}
 
 	public void SetRetroResolution()
@@ -748,8 +747,26 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 
 	public void DrunkFilters(int amount)
 	{
-		// Фильтры опьянения (LensDistortion/ColorAdjustments) — отдельный этап эффектов.
-		UnityEngine.Debug.Log($"[DelusionSettings] DrunkFilters amount={amount} (pending)");
+	if (motionBlur == null || bloom == null || lensDistortion == null || depthOfField == null) TryGetEffectsSettings();
+	if (amount >= 1)
+	{
+		motionBlur.active = true;
+		bloom.active = true;
+		lensDistortion.active = true;
+		depthOfField.active = true;
+		bloom.intensity.Override(amount * 15f);
+		lensDistortion.intensity.Override(amount * 0.1f);
+		depthOfField.focusDistance.Override(amount == 2 ? 1f : 1.25f);
+		depthOfField.aperture.Override(1f);
+		motionBlur.intensity.Override(amount * 0.27777779f);
+	}
+	else
+	{
+		motionBlur.active = false;
+		bloom.active = false;
+		lensDistortion.active = false;
+		depthOfField.active = false;
+	}
 	}
 
 	public void ColorFilter_Enable(UnityEngine.Rendering.PostProcessing.ColorParameter newColor)
