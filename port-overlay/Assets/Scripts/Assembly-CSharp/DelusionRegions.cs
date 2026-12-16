@@ -326,15 +326,10 @@ public class DelusionRegions : MonoSingleton<DelusionRegions>
 
 	public void EnterMapLandmark(string landmarkName, bool isLandmark)
 	{
-		playerNearMapLandmark = true;
-		mapIsLandmark = isLandmark;
-		currentMapLandmark = landmarkName;
-		var ds = DelusionStats.Instance;
-		if (ds != null && !string.IsNullOrEmpty(landmarkName))
-		{
-			ds.AddToMapList(landmarkName);
-		}
-		UnityEngine.Debug.Log($"[DelusionRegions] EnterMapLandmark '{landmarkName}' landmark={isLandmark}");
+	UnityEngine.Debug.Log("Entering Landmark.");
+	playerNearMapLandmark = true;
+	currentMapLandmark = landmarkName;
+	mapIsLandmark = isLandmark;
 	}
 
 	public void ExitMapLandmark(string landmarkName)

@@ -338,8 +338,9 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void AddChartItem(bool isLandmark)
 	{
-		string key = isLandmark ? "landmarksCollected" : "chartsCollected";
-		SetFactInt(key, FactInt(key) + 1);
+	string itemID = isLandmark ? "mapLandmark" : "mapChart";
+	var item = DelusionInventory.Instance.CreateItem(itemID, ItemRarity.Poor, 1);
+	DelusionInventory.Instance.StoreItem(item, ItemPopupMode.PopupIfNew, 1, false);
 	}
 
 	public bool CheckMapIDs(List<string> mapsToCheck)
