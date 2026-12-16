@@ -802,20 +802,33 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void CharacterCreateYouth()
 	{
-		currentCharStoryStage = CharStoryStage.Youth;
-		GenerateCoreButtons();
+	headerText.text = DelusionTextFiles.Instance.GetText("CHAR_YOUTH");
+	currentCharStoryStage = CharStoryStage.Youth;
+	DelusionGUI.Instance.ActivateCharCreation();
+	GenerateCoreButtons();
+	charCreateBackBtn.SetActive(false);
+	DelusionAudio.Instance.voiceOverAudio.Stop();
+	DelusionAudio.Instance.vo_Youth.Play(DelusionAudio.Instance.voiceOverAudio);
 	}
 
 	public void CharacterCreateCareer()
 	{
-		currentCharStoryStage = CharStoryStage.Career;
-		GenerateCoreButtons();
+	headerText.text = DelusionTextFiles.Instance.GetText("CHAR_CAREER");
+	currentCharStoryStage = CharStoryStage.Career;
+	GenerateActiveButtons();
+	charCreateBackBtn.SetActive(true);
+	DelusionAudio.Instance.voiceOverAudio.Stop();
+	DelusionAudio.Instance.vo_Career.Play(DelusionAudio.Instance.voiceOverAudio);
 	}
 
 	public void CharacterCreateDownfall()
 	{
-		currentCharStoryStage = CharStoryStage.Downfall;
-		GenerateCoreButtons();
+	headerText.text = DelusionTextFiles.Instance.GetText("CHAR_DOWNFALL");
+	currentCharStoryStage = CharStoryStage.Downfall;
+	GeneratePassiveButtons();
+	charCreateBackBtn.SetActive(true);
+	DelusionAudio.Instance.voiceOverAudio.Stop();
+	DelusionAudio.Instance.vo_Downfall.Play(DelusionAudio.Instance.voiceOverAudio);
 	}
 
 	public void EndCharacterCreation()
