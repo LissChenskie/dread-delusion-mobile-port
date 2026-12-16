@@ -745,27 +745,44 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void UpdateMainGameState()
 	{
-		var dm = DelusionManager.Instance;
-		if (dm == null)
-		{
+	switch (menuState)
+	{
+		case MenuState.pause:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.PAUSED);
 			return;
-		}
-		if (menuState == MenuState.pause)
-		{
-			dm.UpdateState(DelusionManager.GameState.PAUSED);
-		}
-		else if (gamePanelState == GamePanelState.activeSpeech || gamePanelState == GamePanelState.activeChoice)
-		{
-			dm.UpdateState(DelusionManager.GameState.SPEECH);
-		}
-		else if (gamePanelState != GamePanelState.inactive)
-		{
-			dm.UpdateState(DelusionManager.GameState.CHARPANELS);
-		}
-		else if (dm.CurrentGameState == DelusionManager.GameState.PAUSED || dm.CurrentGameState == DelusionManager.GameState.CHARPANELS || dm.CurrentGameState == DelusionManager.GameState.SPEECH)
-		{
-			dm.UpdateState(DelusionManager.GameState.RUNNING);
-		}
+		case MenuState.title:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.PREGAME);
+			return;
+		case MenuState.cinematic:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.CINEMATIC);
+			return;
+	}
+	switch (gamePanelState)
+	{
+		case GamePanelState.activePanel:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.RUNNING);
+			break;
+		case GamePanelState.activeSpeech:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.CHARPANELS);
+			break;
+		case GamePanelState.activeChoice:
+		case GamePanelState.activeRoll:
+		case GamePanelState.activeCraft:
+		case GamePanelState.activeBook:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.SPEECH);
+			break;
+		case GamePanelState.activeRest:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.ROLL);
+			break;
+		case GamePanelState.activeShop:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.REST);
+			break;
+		case GamePanelState.activeQuestNote:
+		case GamePanelState.activeCharCreation:
+		case GamePanelState.cinematic:
+			DelusionManager.Instance.UpdateState(DelusionManager.GameState.BOOK);
+			break;
+	}
 	}
 
 	public void ToggleScopeScreen(bool isActive)
