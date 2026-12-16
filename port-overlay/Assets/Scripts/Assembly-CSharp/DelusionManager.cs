@@ -1211,20 +1211,15 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void TriggerSteamAchievement_OnceOnly(string achieveID, string correspondingFact)
 	{
-		var save = DelusionSave.Instance;
-		if (save == null || string.IsNullOrEmpty(correspondingFact))
+	bool done;
+	DelusionSave.Instance.Facts.GetFact(correspondingFact, out done);
+	if (!done)
+	{
+		if (TriggerSteamAchievement(achieveID))
 		{
-			TriggerSteamAchievement(achieveID);
-			return;
+			DelusionSave.Instance.Facts.SetFact(correspondingFact, true);
 		}
-		bool already;
-		if (save.Facts.GetFact(correspondingFact, out already) && already)
-		{
-			return;
-		}
-		save.Facts.SetFact(correspondingFact, true);
-		save.TriggerFactEvent();
-		TriggerSteamAchievement(achieveID);
+	}
 	}
 
 	public void TriggerSteamAchievement_AndFact(string achieveID, string correspondingFact)
@@ -1240,13 +1235,10 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public bool TriggerSteamAchievement_IfFact(string achieveID, string factToCheck, bool factValueNeeded)
 	{
-		bool condition = FactDB.ValidateFactCondition(factToCheck, factValueNeeded ? "true" : "false", EFactValueCondition.Equal, false);
-		if (!condition)
-		{
-			return false;
-		}
-		TriggerSteamAchievement(achieveID);
-		return true;
+	bool fact;
+	DelusionSave.Instance.Facts.GetFact(factToCheck, out fact);
+	if (fact != factValueNeeded) return false;
+	return TriggerSteamAchievement(achieveID);
 	}
 
 	public void TriggerAchievement(string achieveID)
