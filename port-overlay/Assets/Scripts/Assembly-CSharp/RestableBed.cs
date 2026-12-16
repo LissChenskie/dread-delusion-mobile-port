@@ -123,192 +123,189 @@ public class RestableBed : UsableBase, ISaveable
 
 	public void EnableResting()
 	{
-		var dn = DelusionDayNight.Instance;
-		if (dn != null)
-		{
-			dn.playerCannotRest = false;
-		}
-		gameObject.SetActive(true);
+	saveData.ToggleActivate(true);
+	if (barredDoor != null)
+	{
+		barredDoor.doorStats.isLocked = DoorsDelusionStats.IsLocked.Unbarred;
+		barredDoor.CalculateLock();
+	}
 	}
 
 	public void DisableResting()
 	{
-		var dn = DelusionDayNight.Instance;
-		if (dn != null)
-		{
-			dn.playerCannotRest = true;
-		}
+	saveData.ToggleActivate(false);
+	if (barredDoor != null)
+	{
+		barredDoor.doorStats.isLocked = DoorsDelusionStats.IsLocked.Barred;
+		barredDoor.CalculateLock();
+	}
 	}
 
 	private void NewDayTrig()
 	{
-		// Кровати resetsAfterDay снова доступны на следующий день.
-		if (bedRestType == BedRestType.resetsAfterDay)
-		{
-			gameObject.SetActive(true);
-		}
+	if (bedRestType == BedRestType.resetsAfterDay) DisableResting();
 	}
 
 	private void OnRestTrig()
 	{
-		UnityEngine.Debug.Log($"[RestableBed] OnRestTrig type={bedRestType} on '{name}'");
+	UnityEngine.Debug.Log("[RESTABLE BED]");
+	StartCoroutine(DelayedRestEvent());
+	waitingForRest = false;
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedRestEvent_003Ed__16))]
 	private IEnumerator DelayedRestEvent()
 	{
-		return null;
+	yield return 1;
+	switch (bedRestType)
+	{
+		case BedRestType.freeToUse:
+			DelusionBuffs.Instance.buffData.ApplyRested(600f, false);
+			break;
+		case BedRestType.resetsAfterRest:
+			DisableResting();
+			break;
+		case BedRestType.unsafeBed:
+			RollForDanger();
+			break;
+		case BedRestType.playerHouse:
+			if (!buffVierme && badSleep) ViermeDreamBad();
+			break;
+	}
 	}
 
 	public override void PlayerUse()
 	{
-		RestInBed();
+	if (bedRestType == BedRestType.ownedBed)
+	{
+		DelusionNote.Instance.StartSimpleNote("EmblemCross", "NOTE_OWNED_BED", false);
+		return;
+	}
+	if (saveData.IsActive() || bedRestType == BedRestType.freeToUse || bedRestType == BedRestType.unsafeBed || bedRestType == BedRestType.playerHouse)
+	{
+		ActivateObject();
+		return;
+	}
+	DelusionNote.Instance.StartSimpleNote("EmblemCross", "NOTE_CANT_REST", false);
 	}
 
 	public override void ActivateObject()
 	{
-		RestInBed();
+	if (DelusionPlayerActions.Instance.CheckIfPlayerInCombat())
+	{
+		DelusionNote.Instance.StartSimpleNote("UseBed", "NOTE_IN_COMBAT", false);
+		return;
+	}
+	base.ActivateObject();
+	if (bedRestType == BedRestType.playerHouse)
+	{
+		var task = DelusionTasks.Instance.GetPlayerTask("playerManor");
+		buffVierme = false;
+		if (task != null && task.activeStage != null && task.activeStage.stageID == 110)
+		{
+			buffVierme = true;
+		}
+		else if (task == null || task.activeStage == null || task.activeStage.stageID != 130)
+		{
+			badSleep = true;
+		}
+	}
+	DelusionDayNight.Instance.RootPassTime(true, badSleep);
+	waitingForRest = true;
 	}
 
-	private void RestInBed()
-	{
-		if (waitingForRest)
-		{
-			return;
-		}
-		var dn = DelusionDayNight.Instance;
-		if (dn == null)
-		{
-			UnityEngine.Debug.LogWarning("[RestableBed] PlayerUse (port): no DelusionDayNight in scene");
-			return;
-		}
-		if (dn.playerCannotRest)
-		{
-			UnityEngine.Debug.Log($"[RestableBed] cannot rest here (type={bedRestType})");
-			return;
-		}
-		waitingForRest = true;
-		RollForDanger();
-		CalculateVierme();
-		bool passed = dn.RootPassTime(true, badSleep);
-		if (passed)
-		{
-			if (badSleep)
-			{
-				ViermeDreamBad();
-			}
-			else
-			{
-				RestedBuff();
-			}
-			if (bedRestType == BedRestType.resetsAfterRest)
-			{
-				gameObject.SetActive(false);
-			}
-			var save = DelusionSave.Instance;
-			if (save != null)
-			{
-				save.Save();
-			}
-		}
-		waitingForRest = false;
-	}
 
 	private void RestedBuff()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.RestoreAllStats();
-		}
-		if (buffVierme)
-		{
-			ViermeDreamBuff();
-		}
-		UnityEngine.Debug.Log($"[RestableBed] rested buff applied type={bedRestType} on '{name}'");
+	DelusionBuffs.Instance.buffData.ApplyRested(600f, false);
 	}
 
 	private void RollForDanger()
 	{
-		badSleep = false;
-		if (bedRestType != BedRestType.unsafeBed)
-		{
-			return;
-		}
-		badSleep = UnityEngine.Random.value < 0.4f;
-		if (!badSleep)
-		{
-			return;
-		}
-		if (UnityEngine.Random.value < 0.5f)
-		{
-			PlayerMugged();
-		}
-		else
-		{
-			EnemySpawn();
-		}
+	if (DelusionInventory.Instance.CheckItemInInventory("bedBoost", ItemRarity.Poor, false)) return;
+	int roll = UnityEngine.Random.Range(1, 100);
+	UnityEngine.Debug.Log("[UNSAFE REST] roll amt:" + roll.ToString());
+	if (roll < 20) EnemySpawn();
+	else if (roll < 60) PlayerMugged();
 	}
 
 	private void PlayerMugged()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds != null && ds.characterStats != null && ds.characterStats.coin > 0)
-		{
-			int loss = Mathf.Max(1, ds.characterStats.coin / 5);
-			ds.ChangeCoin(-loss, false, false);
-			UnityEngine.Debug.Log($"[RestableBed] player mugged in sleep! lost {loss} coin");
-		}
+	UnityEngine.Debug.Log("[UNSAFE REST]: Mugged");
+	int r1 = UnityEngine.Random.Range(1, 10);
+	int r2 = UnityEngine.Random.Range(1, 10);
+	int amount = r2 > 8 ? r1 * 2 : r1;
+	UnityEngine.Debug.Log("Mugging player for coin: " + (-amount).ToString());
+	var stats = DelusionStats.Instance;
+	if (stats.characterStats.coin <= 0)
+	{
+		UnityEngine.Debug.Log("Mugging failed; Player has no coins.");
+		return;
+	}
+	int loss = Mathf.Min(amount, stats.characterStats.coin);
+	stats.ChangeCoin(-loss, true, true);
+	var title = DelusionTextFiles.Instance.GetText("MSG_REST_MUGGED_T");
+	var body = DelusionTextFiles.Instance.GetText("MSG_REST_MUGGED");
+	DelusionBooks.Instance.StartQuestNote(title, body, false, null);
 	}
 
 	private void EnemySpawn()
 	{
-		if (oldEnemy != null)
-		{
-			Destroy(oldEnemy);
-			oldEnemy = null;
-		}
-		if (enemyToSpawn != null && enemySpawnPos != null)
-		{
-			oldEnemy = Instantiate(enemyToSpawn, enemySpawnPos.position, enemySpawnPos.rotation, enemyParentObject != null ? enemyParentObject.transform : null);
-			UnityEngine.Debug.Log($"[RestableBed] enemy spawned at bed '{name}'");
-		}
-		else
-		{
-			UnityEngine.Debug.LogWarning("[RestableBed] EnemySpawn: enemyToSpawn/enemySpawnPos not assigned");
-		}
+	UnityEngine.Debug.Log("[UNSAFE REST]: EnemySpawn");
+	if (enemyToSpawn == null)
+	{
+		PlayerMugged();
+		return;
+	}
+	if (oldEnemy != null) Destroy(oldEnemy);
+	oldEnemy = Instantiate(enemyToSpawn, enemySpawnPos.position, enemySpawnPos.rotation, enemyParentObject.transform);
+	var title = DelusionTextFiles.Instance.GetText("MSG_REST_ENEMY_T");
+	var body = DelusionTextFiles.Instance.GetText("MSG_REST_ENEMY");
+	DelusionBooks.Instance.StartQuestNote(title, body, false, null);
 	}
 
 	private void CalculateVierme()
 	{
-		// Вьерме (паразитный сон-баф) — по факту касания; пока нейтрально.
-		buffVierme = false;
+	var task = DelusionTasks.Instance.GetPlayerTask("playerManor");
+	buffVierme = false;
+	if (task != null && task.activeStage != null && task.activeStage.stageID == 110)
+	{
+		buffVierme = true;
+		DelusionDayNight.Instance.RootPassTime(true, true);
+		return;
+	}
+	if (task != null && task.activeStage != null && task.activeStage.stageID == 130)
+	{
+		DelusionDayNight.Instance.RootPassTime(true, false);
+		return;
+	}
+	badSleep = true;
+	DelusionDayNight.Instance.RootPassTime(true, true);
 	}
 
 	private void ViermeDreamBad()
 	{
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
+	var task = DelusionTasks.Instance.GetPlayerTask("playerManor");
+	bool dreamsHad;
+	DelusionSave.Instance.Facts.GetFact("ManorDreamsHad", out dreamsHad);
+	if (!dreamsHad)
+	{
+		DelusionBooks.Instance.StartSimpleQuestNote("DREAM_VAMP1_TITLE", "DREAM_VAMP1", false, null);
+		if (task != null && task.activeStage != null)
 		{
-			save.Facts.SetFact("viermeDreamBad", true);
-			save.TriggerFactEvent();
+			DelusionTasks.Instance.TaskStageTrigger("playerManor", task.activeStage.stageID == 50 ? 60 : 40, false);
 		}
-		UnityEngine.Debug.Log("[RestableBed] bad sleep dream (Vierme pending)");
+	}
+	else
+	{
+		DelusionBooks.Instance.StartSimpleQuestNote("DREAM_VAMP2_TITLE", "DREAM_VAMP2", false, null);
+	}
 	}
 
 	private void ViermeDreamBuff()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.RestoreHalfStats();
-		}
-		var save = DelusionSave.Instance;
-		if (save != null && save.Facts != null)
-		{
-			save.Facts.SetFact("viermeDreamBuff", true);
-			save.TriggerFactEvent();
-		}
+	DelusionBuffs.Instance.buffData.ApplyLuck(600f, false);
+	DelusionBooks.Instance.StartSimpleQuestNote("DREAM_VAMP3_TITLE", "DREAM_VAMP3", false, null);
 	}
 
 	object ISaveable.CaptureState()
