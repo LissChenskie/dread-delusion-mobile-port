@@ -587,21 +587,27 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateAlchemy(bool animates)
 	{
-		ActivatePanel(ActiveCharacterPanel.alchemy);
+	ActivateCraft(ActiveCharacterPanel.alchemy, animates);
 	}
 
 	public void ActivatePlayerHouse(PlayerHouse playerHouseScript)
 	{
-		ActivatePanel(ActiveCharacterPanel.playerHouse);
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.playerHouse;
+	playerHousePanel.gameObject.SetActive(true);
+	coinDisplay.gameObject.SetActive(true);
+	coinDisplay.RefreshText();
+	mainTabs.SetActive(false);
+	playerHousePanel.CalculateHousePanel(playerHouseScript);
 	}
 
 	public void ActivateLibraryPanel()
 	{
-		ActivatePanel(ActiveCharacterPanel.book);
-		if (libraryBookPanel != null)
-		{
-			libraryBookPanel.gameObject.SetActive(true);
-		}
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.book;
+	libraryBookPanel.gameObject.SetActive(true);
+	mainTabs.SetActive(false);
+	libraryBookPanel.RefreshAllBookButtons();
 	}
 
 	public PlayerHousePanel GetPlayerHousePanelScript()
