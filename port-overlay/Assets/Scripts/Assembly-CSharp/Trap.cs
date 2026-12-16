@@ -187,7 +187,10 @@ public class Trap : UsableBase
 	[IteratorStateMachine(typeof(_003CDelayedDamage_003Ed__16))]
 	private IEnumerator DelayedDamage()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(damageDelayTime);
+	weaponCollider.SetActive(true);
+	wpnColliderScript.damage = trapDamage;
+	wpnColliderScript.ClearHitList();
 	}
 
 	public void TrapRetracted()

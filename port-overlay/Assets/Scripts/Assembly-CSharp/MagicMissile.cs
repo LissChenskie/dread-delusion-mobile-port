@@ -315,6 +315,7 @@ public class MagicMissile : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CWaitForAudio_003Ed__33))]
 	private IEnumerator WaitForAudio()
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(missileSFX.clip.length);
+	gameObject.SetActive(false);
 	}
 }

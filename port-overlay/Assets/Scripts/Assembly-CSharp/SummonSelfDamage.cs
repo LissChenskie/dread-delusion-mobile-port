@@ -85,7 +85,15 @@ public class SummonSelfDamage : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CTick_003Ed__5))]
 	private IEnumerator Tick()
 	{
-		return null;
+	while (true)
+	{
+		yield return new UnityEngine.WaitForSeconds(1f);
+		Stat stat;
+		if (useCharm) stat = DelusionStats.Instance.characterStats.charm;
+		else stat = DelusionStats.Instance.characterStats.casting;
+		int damage = (int)(damageVsSpellcast.Evaluate(stat.GetValue()) * multiplier);
+		stats.EnemyTakesBuffDamage(damage);
+	}
 	}
 	private float m_tickTimer;
 

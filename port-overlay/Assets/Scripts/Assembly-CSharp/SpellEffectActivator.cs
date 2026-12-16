@@ -90,7 +90,9 @@ public class SpellEffectActivator : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CSpellEffectDuration_003Ed__8))]
 	private IEnumerator SpellEffectDuration(Callback callback, float duration)
 	{
-		return null;
+	yield return new UnityEngine.WaitForSeconds(duration);
+	UnityEngine.Debug.Log("Callback complete");
+	if (callback != null) callback();
 	}
 
 	public void ActivateSpiral(float duration)

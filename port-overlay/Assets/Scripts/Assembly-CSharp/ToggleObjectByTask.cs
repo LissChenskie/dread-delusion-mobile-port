@@ -102,7 +102,8 @@ public class ToggleObjectByTask : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedTriggerCheck_003Ed__9))]
 	private IEnumerator DelayedTriggerCheck()
 	{
-		return null;
+	yield return 1;
+	CheckTask();
 	}
 
 	private void CheckTask()

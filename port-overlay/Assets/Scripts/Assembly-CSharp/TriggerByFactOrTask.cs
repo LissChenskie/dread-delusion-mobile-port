@@ -202,7 +202,8 @@ public class TriggerByFactOrTask : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedTriggerCheck_003Ed__28))]
 	private IEnumerator DelayedTriggerCheck()
 	{
-		return null;
+	yield return 1;
+	CheckTrigger_Logic(true);
 	}
 
 	public void CheckTrigger()

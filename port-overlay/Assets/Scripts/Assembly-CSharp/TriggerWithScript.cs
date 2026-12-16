@@ -191,7 +191,9 @@ public class TriggerWithScript : UsableBase, ISaveable
 	[IteratorStateMachine(typeof(_003CToggleDelay_003Ed__26))]
 	private IEnumerator ToggleDelay()
 	{
-		return null;
+	toggleDelay = true;
+	yield return new UnityEngine.WaitForSeconds(0.5f);
+	toggleDelay = false;
 	}
 
 	private void SetAnimatorValues(bool active)
