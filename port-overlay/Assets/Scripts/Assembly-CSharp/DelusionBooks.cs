@@ -228,7 +228,19 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public override void Init()
 	{
-		UnityEngine.Debug.Log("[DelusionBooks] Init (port)");
+	base.Init();
+	page1_Text.overflowMode = TextOverflowModes.Page;
+	page2_Text.overflowMode = TextOverflowModes.Page;
+	currentCharStoryStage = CharStoryStage.Inactive;
+	DelusionInput.Instance.PageLeft += BookButtonLeft;
+	DelusionInput.Instance.PanelLeft += BookButtonLeft;
+	DelusionInput.Instance.UILeftInstant += BookButtonLeft;
+	DelusionInput.Instance.PageRight += BookButtonRight;
+	DelusionInput.Instance.PanelRight += BookButtonRight;
+	DelusionInput.Instance.UIRightInstant += BookButtonRight;
+	DelusionInput.Instance.Inventory += BookButtonExit;
+	DelusionInput.Instance.Menu += BookButtonExit;
+	mapUI.CreateMapCompleteLists();
 	}
 
 	public override void OnDestroy()
