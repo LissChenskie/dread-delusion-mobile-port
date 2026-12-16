@@ -1138,8 +1138,23 @@ public class DelusionInput : MonoSingleton<DelusionInput>
 
 	public Sprite GetInputSprite(string inputName)
 	{
-		// Иконки биндингов берутся из UI-спрайтов сцены позже; на таче не нужны.
-		return null;
+	if (!isControllerOn) return null;
+	if (inputStrings == null) return null;
+	if (!inputStrings.TryGetValue(inputName, out var entry)) return null;
+	UnityEngine.InputSystem.InputDevice lastDevice = null;
+	double lastTime = 0.0;
+	var devices = playerInput.devices;
+	for (int i = 0; i < devices.Count; i++)
+	{
+		var device = devices[i];
+		if (device.lastUpdateTime > lastTime)
+		{
+			lastTime = device.lastUpdateTime;
+			lastDevice = device;
+		}
+	}
+	if (lastDevice == null) return null;
+	return DelusionPromptArt.Instance.GetSpriteForDeviceControl(lastDevice.layout, entry.controlPath);
 	}
 
 	public InputDevice GetMostRecentInputDevice()

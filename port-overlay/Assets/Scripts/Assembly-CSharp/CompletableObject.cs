@@ -95,7 +95,14 @@ public class CompletableObject : UsableBase
 	[IteratorStateMachine(typeof(_003CDelayedCalculate_003Ed__10))]
 	private IEnumerator DelayedCalculate()
 	{
-		return null;
+	yield return null;
+	if (CheckAllComponentsComplete())
+	{
+		isComplete = true;
+		gameObject.tag = "Untagged";
+		object_clipping.SetActive(false);
+		if (!string.IsNullOrEmpty(instantAnimName)) animator.Play(instantAnimName);
+	}
 	}
 
 	public override void PlayerUse()

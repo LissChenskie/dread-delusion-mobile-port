@@ -501,18 +501,53 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 	[IteratorStateMachine(typeof(_003CNoteFadeOn_003Ed__42))]
 	private IEnumerator NoteFadeOn()
 	{
-		return null;
+	noteCanvasGroup.alpha = 0f;
+	float velocity = Mathf.Abs(noteCanvasGroup.alpha - 1f) / noteFadeTime;
+	while (!Mathf.Approximately(noteCanvasGroup.alpha, 1f))
+	{
+		float delta = 1f - noteCanvasGroup.alpha;
+		float step = Time.unscaledDeltaTime * velocity;
+		if (step < Mathf.Abs(delta))
+		{
+			float coeff = delta >= 0f ? 1f : -1f;
+			noteCanvasGroup.alpha += coeff * step;
+		}
+		else noteCanvasGroup.alpha = 1f;
+		yield return null;
+	}
+	StartCoroutine(NoteStay());
 	}
 
 	[IteratorStateMachine(typeof(_003CNoteStay_003Ed__43))]
 	private IEnumerator NoteStay()
 	{
-		return null;
+	yield return new WaitForSecondsRealtime(noteStayTime);
+	StartCoroutine(NoteFadeOff());
 	}
 
 	[IteratorStateMachine(typeof(_003CNoteFadeOff_003Ed__44))]
 	private IEnumerator NoteFadeOff()
 	{
-		return null;
+	float velocity = Mathf.Abs(noteCanvasGroup.alpha - 0f) / noteFadeTime;
+	if (noteCanvasGroup == null)
+	{
+		noteIsDisplaying = false;
+		CheckQueue();
+		yield break;
+	}
+	while (!Mathf.Approximately(noteCanvasGroup.alpha, 0f))
+	{
+		float delta = -noteCanvasGroup.alpha;
+		float step = Time.unscaledDeltaTime * velocity;
+		if (step < Mathf.Abs(delta))
+		{
+			float coeff = delta >= 0f ? 1f : -1f;
+			noteCanvasGroup.alpha += coeff * step;
+		}
+		else noteCanvasGroup.alpha = 0f;
+		yield return null;
+	}
+	noteIsDisplaying = false;
+	CheckQueue();
 	}
 }

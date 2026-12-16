@@ -555,7 +555,13 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public AudioClip GetCurrentNodeAudio()
 	{
-		return null;
+	if (currentNodeAudioClips == null || currentNodeAudioClips.Length == 0) return null;
+	if (m_extendedTextID != -1)
+	{
+		if (m_extendedTextID + 1 >= currentNodeAudioClips.Length) return null;
+		return currentNodeAudioClips[m_extendedTextID + 1];
+	}
+	return currentNodeAudioClips[0];
 	}
 
 	public void TransitionToTreeChoice(int iChoice)

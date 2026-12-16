@@ -107,7 +107,18 @@ public class AirshipAnchor : UsableBase
 	[IteratorStateMachine(typeof(_003CDropAnchorAfterLoad_003Ed__15))]
 	private IEnumerator DropAnchorAfterLoad()
 	{
-		return null;
+	hitPreload = CastAnchorRay(out var hit);
+	if (hitPreload) m_hitPoint = hit.point;
+	UnityEngine.Debug.Log("ANCHOR: waiting for load end");
+	yield return new UnityEngine.WaitForSeconds(0.5f);
+	yield return new UnityEngine.WaitUntil(() => !RegionSceneManager.Instance.IsLoadingOrUnloading());
+	UnityEngine.Debug.Log("ANCHOR: dropping");
+	if (dropping != null)
+	{
+		StopCoroutine(dropping);
+		dropping = null;
+	}
+	DoDropAnchor();
 	}
 
 	public void DropAnchor()

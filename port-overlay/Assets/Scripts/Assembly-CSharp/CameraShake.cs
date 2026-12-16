@@ -177,7 +177,11 @@ public class CameraShake : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CHoldAutoOff_003Ed__22))]
 	private IEnumerator HoldAutoOff()
 	{
-		return null;
+	while (attackHold)
+	{
+		yield return new UnityEngine.WaitForSeconds(2f);
+		attackHold = false;
+	}
 	}
 
 	private void CamShake()

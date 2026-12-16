@@ -265,7 +265,8 @@ public class DelusionLift : MonoBehaviour, ISaveable
 	[IteratorStateMachine(typeof(_003CDelayedReset_003Ed__27))]
 	private IEnumerator DelayedReset()
 	{
-		return null;
+	yield return null;
+	PositionInstant(liftPosition);
 	}
 
 	public bool CheckLiftInDefaultPos()

@@ -1489,7 +1489,9 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 	[IteratorStateMachine(typeof(_003CScrollDelay_003Ed__138))]
 	public IEnumerator ScrollDelay()
 	{
-		return null;
+	scrollUpPossible = true;
+	yield return new UnityEngine.WaitForSecondsRealtime(0.3f);
+	scrollUpPossible = false;
 	}
 
 	private void CalculatePageScrollbar(List<ItemInstance> itemList)

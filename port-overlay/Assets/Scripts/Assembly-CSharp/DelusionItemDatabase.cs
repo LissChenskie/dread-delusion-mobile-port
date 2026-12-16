@@ -207,7 +207,7 @@ public class DelusionItemDatabase : MonoSingleton<DelusionItemDatabase>
 	[IteratorStateMachine(typeof(_003CDelayedParse_003Ed__27))]
 	private IEnumerator DelayedParse()
 	{
-		return null;
+	yield return null;
 	}
 
 	private void ParseLanguageData()
