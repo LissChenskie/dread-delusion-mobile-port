@@ -1567,12 +1567,16 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	public void RestartStates(string sceneName)
 	{
-		playerState = PlayerState.Idle;
-		playerIsDying = false;
-		questTransition = false;
-		isDodging = false;
-		equipmentItemUsed = EquipmentItemUsed.none;
-		UnityEngine.Debug.Log($"[DelusionPlayerActions] RestartStates '{sceneName}' (port)");
+	StopAllCoroutines();
+	playerState = PlayerState.Idle;
+	if (sceneName == "DelusionMenu") return;
+	player = DelusionManager.Instance.GetPlayer(false);
+	isCrouched = false;
+	if (player != null)
+	{
+		playerAnims = player.GetComponent<PlayerAnimations>();
+	}
+	currentPlayerParentPriority = ParentPriority.None;
 	}
 
 	internal void ParriedEnemy()
