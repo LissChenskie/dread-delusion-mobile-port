@@ -257,7 +257,9 @@ public abstract class SlotBase : MonoBehaviour, IPointerEnterHandler, IEventSyst
 	[IteratorStateMachine(typeof(_003CDelayedSetQuest_003Ed__31))]
 	private IEnumerator DelayedSetQuest()
 	{
-		return null;
+	yield return 1;
+	SetQuestData();
+	UnityEngine.Debug.Log("DELAYED SET");
 	}
 
 	private void SetQuestData()

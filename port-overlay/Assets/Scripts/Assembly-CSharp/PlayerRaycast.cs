@@ -146,7 +146,8 @@ public class PlayerRaycast : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedRaycast_003Ed__22))]
 	private IEnumerator DelayedRaycast()
 	{
-		return null;
+	yield return 1;
+	ShootRaycast();
 	}
 
 	private void ShootRaycast()

@@ -291,7 +291,8 @@ public class PlayerHousePanel : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CDelayedRefurbish_003Ed__30))]
 	private IEnumerator DelayedRefurbish()
 	{
-		return null;
+	yield return 1;
+	CurrentlyRefurbishing();
 	}
 
 	public void UpgrateBtn_Main()

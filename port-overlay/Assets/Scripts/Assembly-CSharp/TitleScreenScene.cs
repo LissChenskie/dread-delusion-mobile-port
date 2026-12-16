@@ -64,30 +64,22 @@ public class TitleScreenScene : MonoBehaviour
 
 	private void Start()
 	{
-		if (firstLoad)
-				{
-					Invoke(nameof(DelayedRefreshNow), 0.5f);
-				}
-				else
-				{
-					firstLoad = true;
-				}
-				UnityEngine.Debug.Log("[TitleScreenScene] title scene started");
+	if (firstLoad)
+	{
+		firstLoad = false;
+		return;
+	}
+	UnityEngine.Debug.Log("[CINEMATICS] TitleScreenScene.Start: currentSceneName: " + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+	DelusionGUI.Instance.Restart();
+	DelusionManager.Instance.GameReset();
+	DelusionSettings.Instance.LoadSettings();
+	StartCoroutine(DelayedRefresh());
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedRefresh_003Ed__2))]
 	private IEnumerator DelayedRefresh()
 	{
-		return null;
-	}
-	private void DelayedRefreshNow()
-	{
-		var settings = DelusionSettings.Instance;
-		if (settings != null)
-		{
-			settings.RefreshSettings();
-		}
-		var texts = FindObjectsOfType<LocalisedMenuText>();
-		UnityEngine.Debug.Log($"[TitleScreenScene] refreshed {texts.Length} localised texts");
+	yield return 1;
+	DelusionTextFiles.Instance.InvokeRefreshMenuText();
 	}
 }

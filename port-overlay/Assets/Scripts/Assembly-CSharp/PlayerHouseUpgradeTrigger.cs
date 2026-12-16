@@ -98,7 +98,8 @@ public class PlayerHouseUpgradeTrigger : UsableBase
 	[IteratorStateMachine(typeof(_003CDelayedHouseUI_003Ed__5))]
 	private IEnumerator DelayedHouseUI()
 	{
-		return null;
+	yield return 1;
+	playerHouse.ActivateHouseUI();
 	}
 
 	private void GiveDemoResources()

@@ -318,7 +318,8 @@ public class SkiffManager : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CSetActiveGroupAfterDelay_003Ed__43))]
 	private IEnumerator SetActiveGroupAfterDelay(GameObject[] toActivate)
 	{
-		return null;
+	yield return new UnityEngine.WaitForFixedUpdate();
+	SetActiveGroup(toActivate);
 	}
 
 	private void SetActiveGroup(GameObject[] toActivate)

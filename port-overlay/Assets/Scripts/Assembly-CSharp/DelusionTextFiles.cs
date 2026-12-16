@@ -48,11 +48,19 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 		[CompilerGenerated]
 		add
 		{
+			m_RefreshMenuText = (Action)System.Delegate.Combine(m_RefreshMenuText, value);
 		}
 		[CompilerGenerated]
 		remove
 		{
+			m_RefreshMenuText = (Action)System.Delegate.Remove(m_RefreshMenuText, value);
 		}
+	}
+
+	// Порт (batch280): оригинал в TitleScreenScene.DelayedRefresh напрямую инвоцирует backing-field события RefreshMenuText; здесь — публичный путь к тому же инвоуку.
+	public void InvokeRefreshMenuText()
+	{
+		m_RefreshMenuText?.Invoke();
 	}
 
 	// Порт (batch45): парсинг текстовых таблиц. Задачи (delusionTasks_allLanguages.txt, 25 колонок):
