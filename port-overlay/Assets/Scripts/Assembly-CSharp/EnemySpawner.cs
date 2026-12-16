@@ -304,46 +304,49 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	public void RespawnEnemy(bool overrideCanRespawn, Action onRespawn = null)
 	{
-		if (enemyObject == null)
-		{
-			UnityEngine.Debug.LogWarning("[EnemySpawner] RespawnEnemy: enemyObject not assigned");
-			return;
-		}
-		if (!overrideCanRespawn && !canRespawn)
-		{
-			return;
-		}
-		if (!overrideCanRespawn && respawn != null && respawn.daysUntilRespawn > 0 && maxDaysUntilRespawn > 0)
-		{
-			return;
-		}
-		if (m_spawnedInstance == null)
-		{
-			m_spawnedInstance = Instantiate(enemyObject, transform.position, transform.rotation, transform.parent);
-		}
-		m_spawnedInstance.SetActive(true);
-		m_killed = false;
-		ResetController();
-		if (respawn != null)
-		{
-			respawn.ToggleActivate(false);
-			respawn.OverrideDaysUntilSpawn(0);
-		}
-		try
-		{
-			if (onRespawn != null) onRespawn.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[EnemySpawner] onRespawn failed: {ex.Message}");
-		}
-		UnityEngine.Debug.Log($"[EnemySpawner] respawned '{m_spawnedInstance.name}' level={EffectiveLevel()}");
+	if (!canRespawn && !overrideCanRespawn) return;
+	if (difficultyMode == DifficultyMode.HardMode)
+	{
+		var dm = DelusionManager.Instance;
+		if (dm == null || !dm.CheckHardMode()) return;
+	}
+	if (summonEffect != null)
+	{
+		summonEffect.effectGfx.SetActive(true);
+		summonEffect.effectAnim.SetTrigger("activate");
+		if (!string.IsNullOrEmpty(summonEffect.animationString)) summonEffect.effectAnim.Play(summonEffect.animationString);
+		if (!string.IsNullOrEmpty(summonEffect.animationToggleBool)) summonEffect.effectAnim.SetBool(summonEffect.animationToggleBool, true);
+		if (summonEffect.explosionSFX != null) summonEffect.explosionSFX.Play();
+	}
+	if (m_spawnedInstance == null)
+	{
+		// Порт: enemyObject может быть сценовым объектом или префабом — берём сценовый как есть, префаб инстанцируем.
+		if (enemyObject != null && enemyObject.scene.IsValid()) m_spawnedInstance = enemyObject;
+		else m_spawnedInstance = Instantiate(enemyObject, transform.position, transform.rotation, transform.parent);
+	}
+	m_spawnedInstance.SetActive(true);
+	if (respawn != null) respawn.ToggleActivate(true);
+	StartCoroutine(DelayedRespawn(onRespawn));
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedRespawn_003Ed__34))]
 	private IEnumerator DelayedRespawn(Action onRespawn = null)
 	{
-		return null;
+	yield return null;
+	if (enemyController == null && m_spawnedInstance != null)
+	{
+		enemyController = m_spawnedInstance.GetComponentInChildren<EnemyController>(true);
+		if (enemyController == null) enemyController = m_spawnedInstance.GetComponent<EnemyController>();
+	}
+	if (enemyController == null) yield break;
+	if (enemyController.mySpawner == null) enemyController.mySpawner = this;
+	enemyController.Respawn();
+	if (enemyController.myAnim != null) enemyController.myAnim.ResetAnimations();
+	if (enemyController.combat != null) enemyController.combat.ResetCombat();
+	if (enemyController.myStats != null) enemyController.myStats.ResetStatsOnSpawn();
+	if (enemyController.myDetector != null) enemyController.myDetector.ResetDetectionLists();
+	enemyController.Restart();
+	if (onRespawn != null) onRespawn.Invoke();
 	}
 
 	private void ResetController()
