@@ -554,7 +554,11 @@ public class NPCBase : MonoBehaviour
 			UnityEngine.Debug.LogWarning("NPC does not have a triggerWithScript script.");
 			return;
 		}
-		// Порт: гард «уже активен» (поле @168 TriggerWithScript) не разрешён; вызываем Activate напрямую.
+		if (triggerWithScript.saveData != null && triggerWithScript.saveData.IsActive())
+		{
+			UnityEngine.Debug.Log("NPCBase: triggerWithScript is already active.");
+			return;
+		}
 		triggerWithScript.Activate(false, false);
 	}
 
