@@ -1017,15 +1017,19 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void EnableWorldCinematics(bool cinemaIsActive, bool gameSpeedFull, bool blocksRegionLoading)
 	{
-		if (cinemaIsActive)
-		{
-			UpdateState(gameSpeedFull ? GameState.CINEMATIC_FULLSPEED : GameState.CINEMATIC);
-		}
-		else
-		{
-			UpdateState(GameState.RUNNING);
-		}
-		UnityEngine.Debug.Log($"[DelusionManager] cinematics active={cinemaIsActive} fullSpeed={gameSpeedFull} blocksLoading={blocksRegionLoading}");
+	if (player == null) player = UnityEngine.GameObject.Find("DreadPlayer");
+	RegionSceneManager.Instance.AllowLoadingRegions(blocksRegionLoading == cinemaIsActive);
+	player.SetActive(!cinemaIsActive);
+	if (cinemaIsActive)
+	{
+		UpdateState(gameSpeedFull ? GameState.CINEMATIC_FULLSPEED : GameState.CINEMATIC);
+		screenshotCanvas.alpha = 0f;
+	}
+	else
+	{
+		UpdateState(GameState.RUNNING);
+		screenshotCanvas.alpha = 1f;
+	}
 	}
 
 	public void ChangeCameraFOV()
