@@ -316,6 +316,8 @@ public class DelusionBuffs : MonoSingleton<DelusionBuffs>
 
 	public override void OnDestroy()
 	{
+	base.OnDestroy();
+	CancelInvoke();
 	}
 
 	public void RestartStates(string sceneName)

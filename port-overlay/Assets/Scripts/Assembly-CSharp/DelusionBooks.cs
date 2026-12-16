@@ -233,6 +233,17 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public override void OnDestroy()
 	{
+	if (DelusionInput.Instance != null)
+	{
+		DelusionInput.Instance.PageLeft -= BookButtonLeft;
+		DelusionInput.Instance.PanelLeft -= BookButtonLeft;
+		DelusionInput.Instance.UILeftInstant -= BookButtonLeft;
+		DelusionInput.Instance.PageRight -= BookButtonRight;
+		DelusionInput.Instance.PanelRight -= BookButtonRight;
+		DelusionInput.Instance.UIRightInstant -= BookButtonRight;
+		DelusionInput.Instance.Inventory -= BookButtonExit;
+		DelusionInput.Instance.Menu -= BookButtonExit;
+	}
 	}
 
 	public bool StartSimpleQuestNote(string titleREF, string contentREF, bool isLarge, string spriteID)

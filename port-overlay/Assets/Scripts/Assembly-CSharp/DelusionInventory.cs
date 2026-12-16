@@ -343,6 +343,12 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	public override void OnDestroy()
 	{
+	base.OnDestroy();
+	if (DelusionInput.Instance != null)
+	{
+		DelusionInput.Instance.ScrollDown -= ScrollDownList;
+		DelusionInput.Instance.ScrollUp -= ScrollUpList;
+	}
 	}
 
 	public void CheckInventoryForAchievements()

@@ -172,6 +172,11 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public override void OnDestroy()
 	{
+	base.OnDestroy();
+	if (DelusionInput.Instance != null)
+	{
+		DelusionInput.Instance.Map -= OpenMap;
+	}
 	}
 
 	public override void Init()

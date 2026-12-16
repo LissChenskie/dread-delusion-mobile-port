@@ -174,6 +174,7 @@ public class DelusionEquipment : MonoSingleton<DelusionEquipment>
 
 	public override void OnDestroy()
 	{
+	base.OnDestroy();
 	}
 
 	public void EquipItem(ItemInstance itemInst, EquippedSlot equippedSlot)

@@ -288,6 +288,10 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public override void OnDestroy()
 	{
+	if (DelusionInput.Instance != null)
+	{
+		DelusionInput.Instance.DebugSave -= DebugSave;
+	}
 	}
 
 	public void ReturnToTitle()
