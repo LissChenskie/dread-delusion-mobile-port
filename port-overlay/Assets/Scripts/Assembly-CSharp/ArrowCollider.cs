@@ -39,7 +39,15 @@ public class ArrowCollider : WeaponColliderBase
 
 	private void CombatDummy(Collider other)
 	{
-		UnityEngine.Debug.Log($"[ArrowCollider] combat dummy hit '{other.gameObject.name}'");
+	var dummy = other.gameObject.GetComponent<CombatDummy>();
+	if (dummy != null)
+	{
+		dummy.ApplyDamage(damage);
+		if (weaponOwner == WeaponOwner.Player)
+		{
+			DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.weaponClash);
+		}
+	}
 	}
 
 	private void EnemyHit(Collider other)
@@ -71,7 +79,8 @@ public class ArrowCollider : WeaponColliderBase
 
 	private void SmashableHit(Collider other)
 	{
-		UnityEngine.Debug.Log($"[ArrowCollider] smashable hit '{other.gameObject.name}' owner={weaponOwner}");
+	other.transform.SendMessage("SmashMissile");
+	ArrowContact(other, true);
 	}
 
 	private void PlayerDamage(Collider other)

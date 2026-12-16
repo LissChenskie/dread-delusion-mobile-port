@@ -880,12 +880,14 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void DisablePlayerDamageTrig()
 	{
-		UnityEngine.Debug.Log("[DelusionManager] player damage triggers disabled (port)");
+	if (player == null) player = GetPlayer();
+	playerMove.TogglePlayerDamageTrig(false);
 	}
 
 	public void EnablePlayerDamageTrig()
 	{
-		UnityEngine.Debug.Log("[DelusionManager] player damage triggers enabled (port)");
+	if (player == null) player = GetPlayer();
+	playerMove.TogglePlayerDamageTrig(true);
 	}
 
 	public void RepositionPlayer(Transform newPos, bool lockPlayerDuringLoad = false)

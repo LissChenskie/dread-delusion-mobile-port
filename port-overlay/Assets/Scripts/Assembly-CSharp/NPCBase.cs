@@ -813,7 +813,7 @@ public class NPCBase : MonoBehaviour
 
 	public void CheckCharts()
 	{
-		UnityEngine.Debug.Log($"[NPCBase] CheckCharts on '{NPCTag}' (pending)");
+	DelusionBooks.Instance.ChartHandIn();
 	}
 
 	private void SetPortalFact(string portalEnum)
