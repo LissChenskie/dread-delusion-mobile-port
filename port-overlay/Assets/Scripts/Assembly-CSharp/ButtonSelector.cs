@@ -74,17 +74,31 @@ public class ButtonSelector : MonoBehaviour
 
 	private void Start()
 	{
-		GUIChanged();
+	DelusionInput.Instance.GamepadDirectionsMoved += SelectMe;
 	}
 
 	private void OnEnable()
 	{
-		GUIChanged();
+	DelusionInput.Instance.GamepadDirectionsMoved += SelectMe;
+	DelusionGUI.Instance.OnGUIChange += GUIChanged;
+	if (useItemDialogWorkaround)
+	{
+		itemDialogWorkaroundCancel = false;
+		StartCoroutine(ItemDialogWorkaround());
+	}
 	}
 
 	private void OnDisable()
 	{
-		
+	if (DelusionInput.Instance != null)
+	{
+		DelusionInput.Instance.GamepadDirectionsMoved -= SelectMe;
+	}
+	if (DelusionGUI.Instance != null)
+	{
+		DelusionGUI.Instance.OnGUIChange -= GUIChanged;
+	}
+	itemDialogWorkaroundCancel = true;
 	}
 
 	private bool CheckIfApplicable()
@@ -131,10 +145,10 @@ public class ButtonSelector : MonoBehaviour
 	[IteratorStateMachine(typeof(_003CItemDialogWorkaround_003Ed__10))]
 	private IEnumerator ItemDialogWorkaround()
 	{
-	// Выдержка [0x181DAFC68] не разрешена; принята 0.1f.
-	yield return new WaitForSecondsRealtime(0.05f);
-	if (itemDialogWorkaroundCancel) yield break;
-	var input = DelusionInput.Instance;
-	if (input != null && input.CheckGamepadActive()) SelectMe();
+	yield return new UnityEngine.WaitForSecondsRealtime(0.05f);
+	if (!itemDialogWorkaroundCancel && DelusionInput.Instance.CheckGamepadActive())
+	{
+		SelectMe();
+	}
 	}
 }

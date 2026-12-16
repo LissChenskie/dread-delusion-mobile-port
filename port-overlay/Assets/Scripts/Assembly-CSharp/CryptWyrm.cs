@@ -19,7 +19,10 @@ public class CryptWyrm : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		
+	if (DelusionTasks.Instance != null)
+	{
+		DelusionTasks.Instance.OnTaskUpdated -= RefreshStatus;
+	}
 	}
 
 	private void OnTriggerEnter(Collider other)

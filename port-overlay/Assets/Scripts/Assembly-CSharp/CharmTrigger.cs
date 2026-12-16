@@ -73,6 +73,10 @@ public class CharmTrigger : UsableBase
 
 	public void OnDestroy()
 	{
+	if (!recheckFactOnStartOnly && DelusionSave.Instance != null)
+	{
+		DelusionSave.Instance.OnFactChange -= Callback_FactIsTrue;
+	}
 	}
 
 	public void Callback_FactIsTrue()

@@ -13,6 +13,10 @@ public class CoinDisplaySeperate : MonoBehaviour
 
 	private void OnDestroy()
 	{
+	if (DelusionGUI.instance != null)
+	{
+		DelusionGUI.instance.OnGUIChange -= RefreshText;
+	}
 	}
 
 	public void RefreshText()

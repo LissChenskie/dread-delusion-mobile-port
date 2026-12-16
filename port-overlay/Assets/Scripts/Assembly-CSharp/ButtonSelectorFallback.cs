@@ -12,17 +12,26 @@ public class ButtonSelectorFallback : MonoBehaviour
 
 	private void Start()
 	{
-		GUIChanged();
+	DelusionInput.Instance.GamepadDirectionsMoved += SelectMe;
+	DelusionGUI.Instance.OnGUIChange += GUIChanged;
 	}
 
 	private void OnEnable()
 	{
-		GUIChanged();
+	DelusionInput.Instance.GamepadDirectionsMoved += SelectMe;
+	DelusionGUI.Instance.OnGUIChange += GUIChanged;
 	}
 
 	private void OnDisable()
 	{
-		
+	if (DelusionInput.Instance != null)
+	{
+		DelusionInput.Instance.GamepadDirectionsMoved -= SelectMe;
+	}
+	if (DelusionGUI.Instance != null)
+	{
+		DelusionGUI.Instance.OnGUIChange -= GUIChanged;
+	}
 	}
 
 	private void Update()
