@@ -580,42 +580,42 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	private void CalculateBookData()
 	{
-		m_pages.Clear();
-		currentBookPage = 0;
-		nextBookPage = 0;
-		if (currentBookData == null || string.IsNullOrEmpty(currentBookData.bookText))
-		{
-			currentPagesTotal = 1;
-			m_pages.Add("");
-			return;
-		}
-		string text = currentBookData.bookText;
-		bool isDouble = currentBookState == BookState.DoubleText || currentBookState == BookState.DoubleImage;
-		int charsPerPage = isDouble ? 700 : 900;
-		int index = 0;
-		while (index < text.Length)
-		{
-			int take = Mathf.Min(charsPerPage, text.Length - index);
-			if (index + take < text.Length)
-			{
-				int lastSpace = text.LastIndexOf(' ', index + take);
-				if (lastSpace > index)
-				{
-					take = lastSpace - index;
-				}
-			}
-			m_pages.Add(text.Substring(index, take).Trim());
-			index += take;
-			while (index < text.Length && text[index] == ' ')
-			{
-				index++;
-			}
-		}
-		if (isDouble && m_pages.Count % 2 == 1)
-		{
-			// Двойной разворот: последняя страница парная.
-		}
-		currentPagesTotal = Mathf.Max(1, m_pages.Count);
+	switch (currentBookState)
+	{
+		case BookState.SingleText:
+			doublePages = false;
+			hasImage = false;
+			break;
+		case BookState.SingleImage:
+			doublePages = false;
+			hasImage = true;
+			break;
+		case BookState.DoubleText:
+			doublePages = true;
+			hasImage = false;
+			break;
+		case BookState.DoubleImage:
+			doublePages = true;
+			hasImage = true;
+			break;
+	}
+	currentBookPage = hasImage ? 0 : 1;
+	string text = currentBookData.bookText;
+	if (text == null && !string.IsNullOrEmpty(currentBookData.bookTitle))
+	{
+		text = "<b>" + currentBookData.bookTitle + "</b><br><br>" + currentBookData.bookText;
+	}
+	UnityEngine.Debug.Log("book state: " + currentBookState.ToString());
+	UnityEngine.Debug.Log("SETTING BOOK CURRENT PAGE TO: " + currentBookPage.ToString());
+	if (currentBookData.hasSprite)
+	{
+		bookImage.sprite = DelusionItemDatabase.Instance.ReturnSprite(currentBookData.bookSpriteID);
+	}
+	titleText.text = currentBookData.bookTitle;
+	titleAndImagePage.SetActive(true);
+	page1_Text.text = text;
+	page2_Text.text = text;
+	StartCoroutine(DelayedPageCheck());
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedPageCheck_003Ed__63))]
