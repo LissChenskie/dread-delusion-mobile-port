@@ -225,8 +225,6 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 	private readonly Queue<string> m_consoleStrings = new Queue<string>();
 	private readonly Queue<string> m_consoleFactStrings = new Queue<string>();
 	private readonly Queue<string> m_consoleErrorStrings = new Queue<string>();
-	private int m_notePhase;
-	private float m_noteTimer;
 
 	public bool ConsoleVisible
 	{
@@ -264,49 +262,7 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 		UnityEngine.Debug.Log("[DelusionNote] Init (port)");
 	}
 
-	private void Update()
-	{
-		if (!noteIsDisplaying || noteCanvasGroup == null)
-		{
-			return;
-		}
-		float fadeTime = noteFadeTime > 0f ? noteFadeTime : 0.4f;
-		float stayTime = noteStayTime > 0f ? noteStayTime : 2.5f;
-		m_noteTimer += Time.unscaledDeltaTime;
-		switch (m_notePhase)
-		{
-			case 1:
-				noteCanvasGroup.alpha = Mathf.Clamp01(m_noteTimer / fadeTime);
-				if (m_noteTimer >= fadeTime)
-				{
-					m_notePhase = 2;
-					m_noteTimer = 0f;
-					noteCanvasGroup.alpha = 1f;
-				}
-				break;
-			case 2:
-				if (m_noteTimer >= stayTime)
-				{
-					m_notePhase = 3;
-					m_noteTimer = 0f;
-				}
-				break;
-			case 3:
-				noteCanvasGroup.alpha = 1f - Mathf.Clamp01(m_noteTimer / fadeTime);
-				if (m_noteTimer >= fadeTime)
-				{
-					m_notePhase = 0;
-					m_noteTimer = 0f;
-					noteIsDisplaying = false;
-					if (noteObject != null)
-					{
-						noteObject.SetActive(false);
-					}
-					CheckQueue();
-				}
-				break;
-		}
-	}
+
 
 	public void DebugLine(string logString, string stackTrace, LogType type)
 	{
@@ -390,21 +346,7 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 
 	public void CancelQueue()
 	{
-		if (noteQueue != null)
-		{
-			noteQueue.Clear();
-		}
-		noteIsDisplaying = false;
-		m_notePhase = 0;
-		m_noteTimer = 0f;
-		if (noteCanvasGroup != null)
-		{
-			noteCanvasGroup.alpha = 0f;
-		}
-		if (noteObject != null)
-		{
-			noteObject.SetActive(false);
-		}
+	if (noteQueue != null) noteQueue.Clear();
 	}
 
 	public void SetCharmInt(int charmNeeded)
@@ -472,30 +414,12 @@ public class DelusionNote : MonoSingleton<DelusionNote>
 
 	private void DisplayNotification(Notification note)
 	{
-		if (note == null)
-		{
-			return;
-		}
-		noteIsDisplaying = true;
-		m_notePhase = 1;
-		m_noteTimer = 0f;
-		if (noteObject != null)
-		{
-			noteObject.SetActive(true);
-		}
-		if (noteCanvasGroup != null)
-		{
-			noteCanvasGroup.alpha = 0f;
-		}
-		if (displaySprite != null)
-		{
-			displaySprite.sprite = note.noteSprite;
-			displaySprite.enabled = note.noteSprite != null;
-		}
-		if (displayText != null)
-		{
-			displayText.text = note.noteText;
-		}
+	StopAllCoroutines();
+	noteObject.SetActive(true);
+	noteIsDisplaying = true;
+	displaySprite.sprite = note.noteSprite;
+	displayText.text = note.noteText;
+	StartCoroutine(NoteFadeOn());
 	}
 
 	[IteratorStateMachine(typeof(_003CNoteFadeOn_003Ed__42))]
