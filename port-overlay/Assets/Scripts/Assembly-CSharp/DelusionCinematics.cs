@@ -608,7 +608,6 @@ public class DelusionCinematics : MonoSingleton<DelusionCinematics>
 				WorldCinematicEnded();
 				break;
 			case CinemaState.DialogueCinematic:
-				EndDialogueCinematic();
 				break;
 			case CinemaState.CreditsCinematic:
 				EndCredits();
