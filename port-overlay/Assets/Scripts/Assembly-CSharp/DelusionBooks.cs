@@ -996,24 +996,107 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public string GetActiveSkillStory(CharBackstoryStat typeToReturn, bool isTitle)
 	{
-		return isTitle ? typeToReturn + " Active" : typeToReturn + " active skill.";
+	string[] arr = new string[4];
+	switch (DelusionStats.Instance.characterStats.charStoryYouth)
+	{
+		case CharBackstoryStat.Might:
+			arr[0] = "CHAR_Might_DAM";
+			arr[1] = "CHAR_Might_PICK";
+			arr[2] = "CHAR_Might_LORE";
+			arr[3] = "CHAR_Might_CHARM";
+			break;
+		case CharBackstoryStat.Guile:
+			arr[0] = "CHAR_Guile_DAM";
+			arr[1] = "CHAR_Guile_PICK";
+			arr[2] = "CHAR_Guile_LORE";
+			arr[3] = "CHAR_Guile_CHARM";
+			break;
+		case CharBackstoryStat.Wisdom:
+			arr[0] = "CHAR_Wisdom_DAM";
+			arr[1] = "CHAR_Wisdom_PICK";
+			arr[2] = "CHAR_Wisdom_LORE";
+			arr[3] = "CHAR_Wisdom_CHARM";
+			break;
+		case CharBackstoryStat.Persona:
+			arr[0] = "CHAR_Persona_DAM";
+			arr[1] = "CHAR_Persona_PICK";
+			arr[2] = "CHAR_Persona_LORE";
+			arr[3] = "CHAR_Persona_CHARM";
+			break;
+		default:
+			arr[0] = "CHAR_YOUTH_NULL";
+			break;
+	}
+	if (isTitle)
+	{
+		for (int i = 0; i < arr.Length; i++) arr[i] += "_T";
+	}
+	switch (typeToReturn)
+	{
+		case CharBackstoryStat.Guile: return arr[1];
+		case CharBackstoryStat.Wisdom: return arr[2];
+		case CharBackstoryStat.Persona: return arr[3];
+		default: return arr[0];
+	}
 	}
 
 	public string GetPassiveSkillStory(CharBackstoryStat typeToReturn, bool isTitle)
 	{
-		return isTitle ? typeToReturn + " Passive" : typeToReturn + " passive skill.";
+	string[] arr = new string[4];
+	switch (DelusionStats.Instance.characterStats.charStoryYouth)
+	{
+		case CharBackstoryStat.Might:
+			arr[0] = "CHAR_Might_DEF";
+			arr[1] = "CHAR_Might_AGI";
+			arr[2] = "CHAR_Might_CAST";
+			arr[3] = "CHAR_Might_BARTER";
+			break;
+		case CharBackstoryStat.Guile:
+			arr[0] = "CHAR_Guile_DEF";
+			arr[1] = "CHAR_Guile_AGI";
+			arr[2] = "CHAR_Guile_CAST";
+			arr[3] = "CHAR_Guile_BARTER";
+			break;
+		case CharBackstoryStat.Wisdom:
+			arr[0] = "CHAR_Wisdom_DEF";
+			arr[1] = "CHAR_Wisdom_AGI";
+			arr[2] = "CHAR_Wisdom_CAST";
+			arr[3] = "CHAR_Wisdom_BARTER";
+			break;
+		case CharBackstoryStat.Persona:
+			arr[0] = "CHAR_Persona_DEF";
+			arr[1] = "CHAR_Persona_AGI";
+			arr[2] = "CHAR_Persona_CAST";
+			arr[3] = "CHAR_Persona_BARTER";
+			break;
+		default:
+			arr[0] = "CHAR_YOUTH_NULL";
+			arr[1] = "CHAR_YOUTH_NULL";
+			arr[2] = "CHAR_YOUTH_NULL";
+			arr[3] = "CHAR_YOUTH_NULL";
+			break;
+	}
+	if (isTitle)
+	{
+		for (int i = 0; i < arr.Length; i++) arr[i] += "_T";
+	}
+	switch (typeToReturn)
+	{
+		case CharBackstoryStat.Guile: return arr[1];
+		case CharBackstoryStat.Wisdom: return arr[2];
+		case CharBackstoryStat.Persona: return arr[3];
+		default: return arr[0];
+	}
 	}
 
 	private void CreateButton(ButtonCharCreation button, string storyTitle, string storyText, string statTitle, string statText, string spriteRef)
 	{
-		if (button == null)
-		{
-			return;
-		}
-		button.UpdateText(storyTitle, storyText, statTitle, statText);
-		var db = DelusionItemDatabase.Instance;
-		button.UpdateImage(db != null ? db.ReturnSprite(spriteRef) : null);
-		button.gameObject.SetActive(true);
+	var titleText = DelusionTextFiles.Instance.GetText(storyTitle);
+	var storyTextLocalized = DelusionTextFiles.Instance.GetText(storyText);
+	var statTitleText = DelusionTextFiles.Instance.GetText(statTitle);
+	var sprite = DelusionItemDatabase.Instance.ReturnSprite(spriteRef);
+	button.UpdateImage(sprite);
+	button.UpdateText(titleText, storyTextLocalized, statTitleText, statText);
 	}
 
 	public void CharStoryBackBtn()
