@@ -246,8 +246,6 @@ public class PlayerAnimations : MonoBehaviour
 	private float weaponLayerTimer;
 
 	private Animator currentActiveAnimator;
-	// Оригинал: хранимый кватернион для Slerp в WeaponMovement.
-	private UnityEngine.Quaternion OLD_ROT;
 
 	private Quaternion OLD_ROT;
 

@@ -253,6 +253,10 @@ public class ItemChest : UsableBase, ISaveable
 	}
 
 
+	private void CollectItem()
+	{
+	}
+
 	[IteratorStateMachine(typeof(_003COpenChest_003Ed__20))]
 	private IEnumerator OpenChest()
 	{
