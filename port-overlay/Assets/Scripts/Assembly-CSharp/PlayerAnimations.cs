@@ -317,6 +317,10 @@ public class PlayerAnimations : MonoBehaviour
 
 	private void OnDestroy()
 	{
+	foreach (var material in viewMaterials.Values)
+	{
+		Destroy(material);
+	}
 	}
 
 	private void Update()

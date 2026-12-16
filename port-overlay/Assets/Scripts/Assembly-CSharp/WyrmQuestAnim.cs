@@ -22,6 +22,7 @@ public class WyrmQuestAnim : StateMachineBehaviour
 
 	public override void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
 	{
-		
+	var wyrm = animator.transform.parent.GetComponent<CryptWyrm>();
+	if (wyrm != null) wyrm.WyrmFlying();
 	}
 }

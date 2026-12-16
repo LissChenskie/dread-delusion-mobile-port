@@ -262,12 +262,21 @@ public class DoorsUltimate : MonoBehaviour, ISaveable
 
 	public void Start()
 	{
+		// Оригинал (batch294, ISIL Start): подписка на изменение фактов при unlockableByFact (отписка в OnDestroy).
+		if (unlockableByFact)
+		{
+			DelusionSave.Instance.OnFactChange += Callback_FactIsTrue;
+		}
 		Initialize();
 		CheckTriggers();
 	}
 
 	public void OnDestroy()
 	{
+	if (DelusionSave.Instance != null && unlockableByFact)
+	{
+		DelusionSave.Instance.OnFactChange -= Callback_FactIsTrue;
+	}
 	}
 
 	public void Callback_FactIsTrue()
