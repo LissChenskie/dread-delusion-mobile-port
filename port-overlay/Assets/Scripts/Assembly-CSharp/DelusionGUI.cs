@@ -516,14 +516,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void GUIChangeEvent()
 	{
-		try
-		{
-			m_OnGUIChange?.Invoke();
-		}
-		catch (Exception ex)
-		{
-			UnityEngine.Debug.LogWarning($"[DelusionGUI] OnGUIChange failed: {ex.Message}");
-		}
+	if (m_OnGUIChange != null) m_OnGUIChange();
 	}
 
 	public void DelayedGUIChangeEvent()
@@ -540,20 +533,9 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void DeactivateGUI()
 	{
-		menuState = MenuState.inactive;
-		gamePanelState = GamePanelState.inactive;
-		if (menuCanvas != null)
-		{
-			menuCanvas.SetActive(false);
-		}
-		if (gamePanelCanvas != null)
-		{
-			gamePanelCanvas.SetActive(false);
-		}
-		if (hudCanvas != null)
-		{
-			hudCanvas.SetActive(true);
-		}
+	if (m_OnGUIExit != null) m_OnGUIExit();
+	DelusionManager.Instance.CancelPlayerForcedLook();
+	if (gamePanelState != GamePanelState.cinematic) ToggleCharPanelCanvas(GamePanelState.inactive);
 	}
 
 	public void OpenMap()
