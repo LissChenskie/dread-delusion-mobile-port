@@ -901,12 +901,16 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void SetDeathFacts()
 	{
-		var ds = DelusionStats.Instance;
-		if (ds != null)
-		{
-			ds.IncreaseDeathCount();
-		}
-		SetFactInt("timesDied", FactInt("timesDied") + 1);
+	int total;
+	DelusionSave.Instance.Facts.GetFact("totalPlayerDeaths", out total);
+	DelusionSave.Instance.Facts.SetFact("PlayerNoDeaths", false);
+	DelusionSave.Instance.Facts.SetFact("PlayerFewDeaths", false);
+	DelusionSave.Instance.Facts.SetFact("PlayerModerateDeaths", false);
+	DelusionSave.Instance.Facts.SetFact("PlayerLotsaDeaths", false);
+	if (total <= 0) DelusionSave.Instance.Facts.SetFact("PlayerNoDeaths", true);
+	else if (total <= 10) DelusionSave.Instance.Facts.SetFact("PlayerFewDeaths", true);
+	else if (total <= 40) DelusionSave.Instance.Facts.SetFact("PlayerModerateDeaths", true);
+	else DelusionSave.Instance.Facts.SetFact("PlayerLotsaDeaths", true);
 	}
 
 	public void SetEnticeFact()
