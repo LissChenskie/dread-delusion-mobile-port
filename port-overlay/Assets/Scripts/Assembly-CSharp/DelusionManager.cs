@@ -810,25 +810,17 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void StartGame(string sceneName)
 	{
-		// Оригинал (batch114): LoadSettings; ToggleMenuCanvas(inactive); FadeAndLoadScene(sceneName); PlayAudio; [quickStart: LoadAdditiveScene]; ToggleScopeScreen(false); pending-флаги.
-		// Порт: загрузку сцен ведёт PortBootstrap — FadeAndLoadScene/LoadAdditive не дублируем, остальное как в оригинале.
-		var settings = DelusionSettings.Instance;
-		if (settings != null)
-		{
-			settings.LoadSettings();
-		}
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, false);
-			gui.ToggleScopeScreen(false);
-		}
-		var audio = DelusionAudio.Instance;
-		if (audio != null) audio.PlayAudio(audio.menuSelect);
-		gameStartedPending = true;
-		waitingForGameToStart = true;
-		currentGameState = GameState.RUNNING;
-		UnityEngine.Debug.Log($"[DelusionManager] StartGame (port) scene='{sceneName}' state=RUNNING");
+	DelusionSettings.Instance.LoadSettings();
+	DelusionGUI.instance.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, false);
+	DelusionSceneControl.Instance.FadeAndLoadScene(sceneName);
+	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.gameStart);
+	if (debugMode)
+	{
+		DelusionSceneControl.Instance.LoadAdditiveScene(DelusionSceneControl.Instance.additiveDebugScene);
+	}
+	DelusionGUI.instance.ToggleScopeScreen(false);
+	gameStartedPending = true;
+	waitingForGameToStart = true;
 	}
 
 	public void StartGame_AfterLoad()
