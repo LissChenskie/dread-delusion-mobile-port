@@ -10,7 +10,10 @@ public class LocalisedMenuText : MonoBehaviour
 
 	private void Start()
 	{
-		RefreshText();
+	if (DelusionTextFiles.Instance != null)
+	{
+		DelusionTextFiles.Instance.RefreshMenuText += RefreshText;
+	}
 	}
 
 	private void OnEnable()
@@ -20,30 +23,19 @@ public class LocalisedMenuText : MonoBehaviour
 
 	private void OnDestroy()
 	{
-		
+	if (DelusionTextFiles.Instance != null)
+	{
+		DelusionTextFiles.Instance.RefreshMenuText -= RefreshText;
+	}
 	}
 
 	private void RefreshText()
 	{
-		var txt = GetComponent<UnityEngine.UI.Text>();
-				if (txt == null)
-				{
-					txt = GetComponentInChildren<UnityEngine.UI.Text>(true);
-				}
-				if (txt == null || string.IsNullOrEmpty(key))
-				{
-					return;
-				}
-				var tf = DelusionTextFiles.Instance;
-				string value = tf != null ? tf.GetText(key) : key;
-				if (string.IsNullOrEmpty(value))
-				{
-					value = key;
-				}
-				if (forceUpperCase)
-				{
-					value = value.ToUpperInvariant();
-				}
-				txt.text = useBrackets ? $"[{value}]" : value;
+	var txt = GetComponent<UnityEngine.UI.Text>();
+	string text = DelusionTextFiles.Instance.GetText(key);
+	if (text == null) return;
+	if (forceUpperCase) text = text.ToUpperInvariant();
+	if (useBrackets) text = "[" + text + "]";
+	txt.text = text;
 	}
 }
