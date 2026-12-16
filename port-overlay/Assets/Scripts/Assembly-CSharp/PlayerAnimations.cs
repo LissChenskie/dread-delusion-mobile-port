@@ -584,24 +584,16 @@ public class PlayerAnimations : MonoBehaviour
 
 	private void TriggerWeaponDamage(GameObject weaponClip, int damage, int staggerLevel, bool staminaDepleted = false)
 	{
-		if (weaponClip == null)
-		{
-			return;
-		}
-		weaponClip.SetActive(true);
-		var col = weaponClip.GetComponent<WeaponCollider>();
-		if (col != null)
-		{
-			col.damage = damage;
-			col.staggerLevel = staggerLevel;
-			col.ClearHitList();
-			var collider = col.GetComponent<Collider>();
-			if (collider != null)
-			{
-				collider.enabled = true;
-			}
-		}
-		UnityEngine.Debug.Log($"[PlayerAnimations] weapon clip '{weaponClip.name}' dmg={damage} stagger={staggerLevel} stamDep={staminaDepleted}");
+	if (weaponClip == null) return;
+	var col = weaponClip.GetComponent<WeaponCollider>();
+	weaponClip.SetActive(true);
+	if (col != null)
+	{
+		col.damage = damage;
+		col.staggerLevel = staminaDepleted ? 0 : staggerLevel;
+		col.ClearHitList();
+	}
+	ImpactEffects(false);
 	}
 
 	public void ImpactEffects(bool Jumped)
@@ -615,29 +607,25 @@ public class PlayerAnimations : MonoBehaviour
 
 	public void EnableWeaponEffects(int damage, bool isPower, bool staminaDepleted = false)
 	{
-		GameObject clip = null;
-		int stagger = 0;
-		bool clockwork = activeWeaponRarity == ItemRarity.Clockwork;
-		switch (activeWeaponType)
-		{
-			case ActiveWeaponType.Bow:
-				clip = bowCwkCLIP;
-				stagger = STAGGER_LEVEL_BOW;
-				break;
-			case ActiveWeaponType.Dagger:
-				clip = daggerCLIP;
-				stagger = isPower ? STAGGER_LEVEL_DAGGER_POWER : STAGGER_LEVEL_DAGGER;
-				break;
-			case ActiveWeaponType.Greatsword:
-				clip = gswordCLIP;
-				stagger = isPower ? STAGGER_LEVEL_GREATSWORD_POWER : STAGGER_LEVEL_GREATSWORD;
-				break;
-			default:
-				clip = clockwork ? swordCwkCLIP : swordCLIP;
-				stagger = isPower ? STAGGER_LEVEL_SWORD_POWER : STAGGER_LEVEL_SWORD;
-				break;
-		}
-		TriggerWeaponDamage(clip, damage, stagger, staminaDepleted);
+	switch (activeWeaponType)
+	{
+		case ActiveWeaponType.Bow:
+			arrowPool.SelectNextArrow(activeWeaponRarity, damage);
+			return;
+		case ActiveWeaponType.Dagger:
+			TriggerWeaponDamage(daggerCLIP, damage, isPower ? STAGGER_LEVEL_DAGGER_POWER : STAGGER_LEVEL_DAGGER, staminaDepleted);
+			daggerParticles.Play();
+			return;
+		case ActiveWeaponType.Greatsword:
+			TriggerWeaponDamage(gswordCLIP, damage, isPower ? STAGGER_LEVEL_GREATSWORD_POWER : STAGGER_LEVEL_GREATSWORD, staminaDepleted);
+			gswordParticles.Play();
+			return;
+		default:
+			TriggerWeaponDamage(swordCLIP, damage, isPower ? STAGGER_LEVEL_SWORD_POWER : STAGGER_LEVEL_SWORD, staminaDepleted);
+			var particles = (activeWeaponRarity == ItemRarity.Void || activeWeaponRarity == ItemRarity.Shroomweave) ? swordParticlesBlue : swordParticles;
+			particles.Play();
+			return;
+	}
 	}
 
 	public void Throw(int which, Quaternion ROT)

@@ -15,46 +15,38 @@ public class WeaponCollider : WeaponColliderBase
 
 	private void CompareTags(Collider other)
 	{
-		if (other == null)
+	if (objectsHit == null) objectsHit = new System.Collections.Generic.List<GameObject>();
+	if (other.CompareTag("Combatant"))
+	{
+		if (!objectsHit.Contains(other.gameObject)) EnemyHit(other);
+	}
+	if (other.CompareTag("Smashable"))
+	{
+		if (!objectsHit.Contains(other.gameObject) && weaponOwner == WeaponOwner.Player)
 		{
-			return;
+			UnityEngine.Debug.Log("SmashHit");
+			objectsHit.Add(other.gameObject);
+			other.transform.SendMessage("Smash");
+			DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.weaponClash);
 		}
-		if (objectsHit == null)
+	}
+	if (other.CompareTag("CombatDummy"))
+	{
+		if (!objectsHit.Contains(other.gameObject))
 		{
-			objectsHit = new System.Collections.Generic.List<GameObject>();
-		}
-		var root = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
-		if (objectsHit.Contains(root))
-		{
-			return;
-		}
-		var pm = PlayerMove.instance;
-		bool isPlayer = pm != null && (other.transform == pm.transform || other.transform.IsChildOf(pm.transform));
-		if (isPlayer)
-		{
-			if (pm != null && other.transform.IsChildOf(pm.transform) && weaponOwner == WeaponOwner.Player)
+			var dummy = other.gameObject.GetComponent<CombatDummy>();
+			if (dummy != null)
 			{
-				return;
+				dummy.ApplyDamage(damage);
+				if (weaponOwner == WeaponOwner.Player) DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.weaponClash);
 			}
-			PlayerHit(other);
-			objectsHit.Add(root);
-			return;
 		}
-		if (other.GetComponentInParent<EnemyStats>() != null)
-		{
-			EnemyHit(other);
-			objectsHit.Add(root);
-			return;
-		}
-		if (other.gameObject.name.IndexOf("Dummy", System.StringComparison.OrdinalIgnoreCase) >= 0)
-		{
-			CombatDummy(other);
-			objectsHit.Add(root);
-		}
-		else if (other.gameObject.name.IndexOf("Smash", System.StringComparison.OrdinalIgnoreCase) >= 0)
-		{
-			SmashHit(other);
-		}
+	}
+	if (other.CompareTag("PlayerDamage"))
+	{
+		if (!objectsHit.Contains(other.gameObject) && friendlyFire) PlayerHit(other);
+	}
+	objectsHit.Add(other.gameObject);
 	}
 
 	private void EnemyHit(Collider other)
