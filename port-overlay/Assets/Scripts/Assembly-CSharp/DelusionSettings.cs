@@ -188,14 +188,25 @@ public class DelusionSettings : MonoSingleton<DelusionSettings>
 	UnityEngine.Debug.Log("OnMenuEnabled");
 	GetPlayerPrefsData();
 	RefreshSettings();
-	ResolutionStartup();
+	if (resolutions == null) ResolutionStartup();
+	if (resolutions.Length < 1) ResolutionStartup();
+	UnityEngine.Resolution current = default(UnityEngine.Resolution);
+	for (int i = 0; i < resolutions.Length; i++)
+	{
+		current = resolutions[i];
+		if (current.width == UnityEngine.Screen.width && current.height == UnityEngine.Screen.height) break;
+	}
+	resMenuButton.resolution = current;
+	resMenuButton.GenerateText();
+	DelusionTextFiles.Instance.RefreshText();
+	SetMenuLayout(DelusionGUI.instance.menuState, DelusionGUI.UseConsoleLayout);
 	}
 
 	private void SetMenuLayout(DelusionGUI.MenuState menuState, bool console)
 	{
 	languageParent.SetActive(false);
-	screenOptionsParent.SetActive(!console);
-	if (menuState != DelusionGUI.MenuState.inactive)
+	screenOptionsParent.SetActive(console);
+	if (console)
 	{
 		vSynchTextLabel.key = "CAPFRAMERATE";
 	}
