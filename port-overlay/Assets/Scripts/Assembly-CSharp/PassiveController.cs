@@ -240,7 +240,7 @@ public class PassiveController : MonoBehaviour
 
 	public bool ReturnHostile()
 	{
-		return false;
+	return followingPlayer;
 	}
 
 	public void TriggerAnimation()

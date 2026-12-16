@@ -1351,7 +1351,18 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 
 	private bool ItemInSellList(SellCategory sellCat, SellCategory[] sellCatsToCheck)
 	{
-		return false;
+	if (sellCatsToCheck != null && sellCatsToCheck.Length >= 1)
+	{
+		for (int i = 0; i < sellCatsToCheck.Length; i++)
+		{
+			if (sellCatsToCheck[i] == sellCat)
+			{
+				UnityEngine.Debug.Log("[SELL] Sell Category Match: " + sellCat.ToString() + " and " + sellCatsToCheck[i].ToString());
+				return true;
+			}
+		}
+	}
+	return false;
 	}
 
 	public void RefreshInventory()

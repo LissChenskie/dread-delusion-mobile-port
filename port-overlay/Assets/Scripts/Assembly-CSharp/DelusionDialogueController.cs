@@ -273,7 +273,7 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public int GetCurrentTextCharacterCnt()
 	{
-		return 0;
+	return m_curTxtCharProgression;
 	}
 
 	public List<string> GetCurrentChoicesText()

@@ -55,6 +55,7 @@ public class InfoContextual : MonoBehaviour
 
 	private void OnEnable()
 	{
+	HideTooltip();
 	}
 
 	public void ShowTooltip(ItemInstance itemInst)
