@@ -913,12 +913,112 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	private void ScrollPageLeft()
 	{
-		ScrollPanelLeft();
+	if (!CheckCanScrollPage()) return;
+	switch (activeCharPanel)
+	{
+		case ActiveCharacterPanel.inventory:
+		{
+			int sub = (int)inventorySubCat - 1;
+			if (sub < 0) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.character:
+		{
+			int sub = (int)characterSubCat - 1;
+			if (sub < 0) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.equipment:
+		{
+			int sub = (int)equipmentSubCat - 1;
+			if (sub < 0) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.quest:
+		{
+			int sub = (int)questSubCat - 1;
+			if (sub < 0) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.shop:
+			if (DelusionInventory.Instance.activeSelectionMode != DelusionInventory.SelectionMode.Sell) return;
+			PlayAudioPageTurn();
+			DelusionInventory.Instance.SwitchToBuy();
+			EnableSubcatSelected(SubCatType.tab1);
+			break;
+		case ActiveCharacterPanel.craft:
+			if (DelusionInventory.Instance.lastUsedCraftMode != CraftType.Weave) return;
+			PlayAudioPageTurn();
+			DelusionInventory.Instance.StartCraft();
+			EnableSubcatSelected(SubCatType.tab1);
+			break;
+		default:
+			SelectSubCatOne(true);
+			break;
+	}
 	}
 
 	private void ScrollPageRight()
 	{
-		ScrollPanelRight();
+	if (!CheckCanScrollPage()) return;
+	switch (activeCharPanel)
+	{
+		case ActiveCharacterPanel.inventory:
+		{
+			int sub = (int)inventorySubCat + 1;
+			if (sub >= 5) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.character:
+		{
+			int sub = (int)characterSubCat + 1;
+			if (sub >= 4) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.equipment:
+		{
+			int sub = (int)equipmentSubCat + 1;
+			if (sub >= 3) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.quest:
+		{
+			int sub = (int)questSubCat + 1;
+			if (sub >= 3) return;
+			PlayAudioPageTurn();
+			ChangeSubCategory((SubCatType)sub, true);
+			break;
+		}
+		case ActiveCharacterPanel.shop:
+			if (DelusionInventory.Instance.activeSelectionMode != DelusionInventory.SelectionMode.Buy) return;
+			PlayAudioPageTurn();
+			DelusionInventory.Instance.SwitchToSell();
+			EnableSubcatSelected(SubCatType.tab2);
+			break;
+		case ActiveCharacterPanel.craft:
+			if (DelusionInventory.Instance.lastUsedCraftMode != CraftType.Craft) return;
+			PlayAudioPageTurn();
+			DelusionInventory.Instance.StartWeave();
+			EnableSubcatSelected(SubCatType.tab2);
+			break;
+		default:
+			SelectSubCatOne(true);
+			break;
+	}
 	}
 
 	private void AnimatePanels()
