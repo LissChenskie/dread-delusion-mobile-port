@@ -52,6 +52,7 @@ public class DialogueGraphNode : Node
 
 	public void UpdateTitle()
 	{
+	name = "DialogueNode: " + Title;
 	}
 
 	public override object GetValue(NodePort port)
@@ -61,6 +62,7 @@ public class DialogueGraphNode : Node
 
 	private void RefreshType()
 	{
+	if (Choices.Count > 1) Type = EDialogueTransitionType.Branch;
 	}
 
 	[ContextMenu("Dialogue Input/Add")]

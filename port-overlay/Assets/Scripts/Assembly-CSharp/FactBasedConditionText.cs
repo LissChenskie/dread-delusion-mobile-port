@@ -17,19 +17,30 @@ public class FactBasedConditionText : IEquatable<FactBasedConditionText>
 
 	public FactBasedConditionText()
 	{
-		
+	Text = "";
+	ExtendedText = new List<string>();
+	FactKey = "";
+	FactValue = "";
 	}
 
 	public FactBasedConditionText(FactBasedConditionText copyFrom)
 	{
-		if (copyFrom != null)
-				{
-					Text = copyFrom.Text;
-					ExtendedText = copyFrom.ExtendedText != null ? new List<string>(copyFrom.ExtendedText) : null;
-					FactKey = copyFrom.FactKey;
-					FactValue = copyFrom.FactValue;
-					Condition = copyFrom.Condition;
-				}
+	Text = "";
+	ExtendedText = new List<string>();
+	FactKey = "";
+	FactValue = "";
+	if (copyFrom != null)
+	{
+		Text = copyFrom.Text;
+		ExtendedText.Clear();
+		for (int i = 0; i < copyFrom.ExtendedText.Count; i++)
+		{
+			ExtendedText.Add(copyFrom.ExtendedText[i]);
+		}
+		FactKey = copyFrom.FactKey;
+		FactValue = copyFrom.FactValue;
+		Condition = copyFrom.Condition;
+	}
 	}
 
 	public override bool Equals(object obj)
