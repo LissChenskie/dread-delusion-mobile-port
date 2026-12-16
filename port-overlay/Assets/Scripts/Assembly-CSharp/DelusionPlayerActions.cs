@@ -1934,32 +1934,32 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private void UseCompass()
 	{
-		if (playerAnims != null)
-		{
-			playerAnims.EnableItemCamera(true);
-			if (playerAnims.compass != null)
-			{
-				playerAnims.compass.SetActive(true);
-				currentEquipmentObj = playerAnims.compass;
-			}
-		}
-		UnityEngine.Debug.Log("[DelusionPlayerActions] UseCompass (port)");
+	equipmentItemUsed = EquipmentItemUsed.compass;
+	playerState = PlayerState.UsingItem;
+	playerAnims.TriggerUseAnimation(playerAnims.compass, null);
+	currentEquipmentObj = playerAnims.compass;
+	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.inventory);
+	DelusionManager.Instance.TriggerSteamAchievement_AndFact("36_COMPASS", "UsedCompass");
 	}
 
 	private void UseScope()
 	{
-		ScopeEffects(true, 2f);
-		UnityEngine.Debug.Log("[DelusionPlayerActions] UseScope (port)");
+	equipmentItemUsed = EquipmentItemUsed.scope;
+	playerState = PlayerState.UsingItem;
+	playerAnims.TriggerUseAnimation(playerAnims.scope, null);
+	currentEquipmentObj = playerAnims.scope;
+	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.inventory);
+	DelusionManager.Instance.TriggerSteamAchievement_AndFact("35_SCOPE", "UsedScope");
 	}
 
 	private void UseMap()
 	{
-		var gui = DelusionGUI.instance;
-		if (gui != null)
-		{
-			gui.OpenMap();
-		}
-		UnityEngine.Debug.Log("[DelusionPlayerActions] UseMap (port)");
+	if (!DelusionBooks.Instance.AddMapMarker()) return;
+	equipmentItemUsed = EquipmentItemUsed.map;
+	playerState = PlayerState.UsingItem;
+	playerAnims.TriggerUseAnimation(playerAnims.map, null);
+	currentEquipmentObj = playerAnims.map;
+	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.inventory);
 	}
 
 	private void ScopeEffects(bool isActive, float multiplier)

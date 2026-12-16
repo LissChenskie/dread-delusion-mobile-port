@@ -325,15 +325,22 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public bool AddMapMarker()
 	{
-		var ds = DelusionStats.Instance;
-		string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-		if (ds != null)
+	if (DelusionRegions.Instance.playerNearMapLandmark)
+	{
+		string landmark = DelusionRegions.Instance.currentMapLandmark;
+		if (!DelusionStats.Instance.CheckMapList(landmark))
 		{
-			ds.AddToMapList(sceneName);
+			DelusionStats.Instance.AddToMapList(landmark);
+			DelusionNote.Instance.StartSimpleNote("IconMap", "NOTE_MAP_UPDATED", true);
+			AddChartItem(DelusionRegions.Instance.mapIsLandmark);
+			mapUI.RefreshData();
+			CheckHallowCharts();
+			DelusionManager.Instance.TriggerSteamAchievement_AndFact("33_MAP_1", "FirstMapMarker");
+			return true;
 		}
-		AddChartItem(false);
-		UnityEngine.Debug.Log($"[DelusionBooks] AddMapMarker '{sceneName}' charts={FactInt("chartsCollected")}");
-		return true;
+	}
+	DelusionNote.Instance.StartSimpleNote("EmblemCross", "NOTE_MAP_NO", false);
+	return false;
 	}
 
 	private void AddChartItem(bool isLandmark)
