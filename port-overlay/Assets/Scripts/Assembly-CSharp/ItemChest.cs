@@ -195,26 +195,35 @@ public class ItemChest : UsableBase, ISaveable
 	[IteratorStateMachine(typeof(_003CNullifyChest_003Ed__15))]
 	private IEnumerator NullifyChest(bool instant)
 	{
-		return null;
+	chestAnim.enabled = true;
+	chestAnim.SetBool("isOpen", true);
+	lockStats.isLocked = false;
+	saveData.ToggleActivate(true);
+	if (trigger != null) trigger.enabled = false;
+	foreach (var go in chestEffects) go.SetActive(false);
+	if (!instant)
+	{
+		yield return new UnityEngine.WaitForSeconds(3f);
+	}
+	else
+	{
+		chestAnim.SetTrigger("instantOpen");
+		chestAnim.Update(0.3f);
+	}
+	chestAnim.enabled = false;
 	}
 
 	public override void PlayerUse()
 	{
-		if (isOpening)
-		{
-			return;
-		}
-		if (saveData != null && saveData.IsActive())
-		{
-			UnityEngine.Debug.Log($"[ItemChest] '{name}' already looted");
-			return;
-		}
-		if (lockStats != null && lockStats.isLocked)
-		{
-			StartUnlock();
-			return;
-		}
-		StartOpenChest();
+	if (saveData.IsActive()) return;
+	if (isOpening) return;
+	if (!lockStats.isLocked)
+	{
+		StopAllCoroutines();
+		StartCoroutine(OpenChest());
+		return;
+	}
+	StartUnlock();
 	}
 
 	public override void ActivateObject()
@@ -224,119 +233,68 @@ public class ItemChest : UsableBase, ISaveable
 
 	private void StartUnlock()
 	{
-		var ds = DelusionStats.Instance;
-		int lockpick = ds != null && ds.characterStats != null && ds.characterStats.lockpick != null ? ds.characterStats.lockpick.GetValue() : 0;
-		int threshold = ds != null ? ds.CheckLoreManaNeeded(lockStats.skillDifficulty) : 10;
-		bool success = lockpick * 2 >= threshold;
-		OnRollComplete(success);
+	var dice = DelusionDiceRoll.Instance;
+	if (!dice.StartLockpickRoll(lockStats.skillDifficulty)) return;
+	StopAllCoroutines();
+	DelusionManager.Instance.PlayerForcedLook(lookTarget);
+	dice.OnDiceRollComplete.AddListener(OnRollComplete);
 	}
 
 	private void OnRollComplete(bool isSuccess)
 	{
-		if (isSuccess)
-		{
-			if (lockStats != null)
-			{
-				lockStats.isLocked = false;
-			}
-			StartOpenChest();
-		}
-		else
-		{
-			var note = DelusionNote.Instance;
-			if (note != null)
-			{
-				note.StartSimpleNote(null, "LOCKPICK_FAIL", false);
-			}
-			UnityEngine.Debug.LogWarning($"[ItemChest] lockpick failed on '{name}'");
-		}
+	DelusionDiceRoll.Instance.OnDiceRollComplete.RemoveAllListeners();
+	StopAllCoroutines();
+	if (!isSuccess)
+	{
+		DelusionManager.Instance.CancelPlayerForcedLook();
+		return;
+	}
+	StartCoroutine(OpenChest());
 	}
 
-	private void StartOpenChest()
-	{
-		isOpening = true;
-		chestOpenTime = longOpenAnim ? CHEST_OPEN_TIME * 1.5f : CHEST_OPEN_TIME;
-		if (chestAnim != null && chestAnim.runtimeAnimatorController != null)
-		{
-			foreach (var p in chestAnim.parameters)
-			{
-				if (p.name == "Open" && p.type == AnimatorControllerParameterType.Trigger)
-				{
-					chestAnim.SetTrigger("Open");
-					break;
-				}
-			}
-		}
-		if (chestOpenSound != null)
-		{
-			chestOpenSound.Play();
-		}
-		if (chestEffects != null)
-		{
-			foreach (var go in chestEffects)
-			{
-				if (go != null) go.SetActive(true);
-			}
-		}
-		if (lookTarget != null)
-		{
-			var dm = DelusionManager.Instance;
-			if (dm != null)
-			{
-				dm.PlayerForcedLook(lookTarget);
-			}
-		}
-		Invoke(nameof(CollectItem), chestOpenTime);
-	}
 
 	[IteratorStateMachine(typeof(_003COpenChest_003Ed__20))]
 	private IEnumerator OpenChest()
 	{
-		return null;
-	}
-
-	private void CollectItem()
+	UnityEngine.Debug.Log("OpenChest!");
+	chestAnim.enabled = true;
+	isOpening = true;
+	if (!longOpenAnim)
 	{
-		var inv = DelusionInventory.Instance;
-		if (randomItemInstances != null)
+		chestAnim.SetTrigger("openShortTrig");
+		chestOpenTime = 2.2f;
+	}
+	else
+	{
+		chestAnim.SetTrigger("openLongTrig");
+		chestOpenTime = 2.5f;
+	}
+	chestAnim.SetBool("isOpen", true);
+	chestOpenSound.PlayDelayed(0f);
+	DelusionManager.Instance.UpdateState(DelusionManager.GameState.SPEECH);
+	DelusionManager.Instance.PlayerForcedLook(lookTarget);
+	yield return new UnityEngine.WaitForSecondsRealtime(chestOpenTime);
+	DelusionManager.Instance.CancelPlayerForcedLook();
+	DelusionManager.Instance.UpdateState(DelusionManager.GameState.RUNNING);
+	QuestObjectRef.CallUsed();
+	UnityEngine.Debug.Log("CollectItem!");
+	if (!isAdding)
+	{
+		isAdding = true;
+		int index = UnityEngine.Random.Range(0, randomItemInstances.Length);
+		if (index < randomItemInstances.Length)
 		{
-			foreach (var template in randomItemInstances)
+			if (DelusionInventory.Instance.StoreItem(randomItemInstances[index], ItemPopupMode.ForcePopup, 0))
 			{
-				if (template == null || template.item == null)
-				{
-					continue;
-				}
-				if (inv != null)
-				{
-					inv.StoreItem(template.CloneItem(), ItemPopupMode.PopupIfNew, template.amount, true);
-				}
-				else
-				{
-					UnityEngine.Debug.Log($"[ItemChest] collected '{template.ReturnItemName()}' x{template.amount} (no inventory instance)");
-				}
+				StartCoroutine(NullifyChest(false));
 			}
 		}
-		if (saveData == null)
-		{
-			saveData = new SaveData();
-		}
-		saveData.ToggleActivate(true);
-		if (trigger != null)
-		{
-			trigger.enabled = false;
-		}
-		var dm = DelusionManager.Instance;
-		if (dm != null)
-		{
-			dm.CancelPlayerForcedLook();
-		}
-		if (QuestObjectRef != null)
-		{
-			QuestObjectRef.CallUsed();
-		}
-		isOpening = false;
-		UnityEngine.Debug.Log($"[ItemChest] '{name}' looted");
+		isAdding = false;
 	}
+	yield return new UnityEngine.WaitForSeconds(0.2f);
+	chestAnim.enabled = false;
+	}
+
 
 	object ISaveable.CaptureState()
 	{
