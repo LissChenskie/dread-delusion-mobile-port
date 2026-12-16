@@ -23,16 +23,31 @@ public class HideChoiceCondition : IEquatable<HideChoiceCondition>
 
 	public override bool Equals(object obj)
 	{
-		return false;
+	var other = obj as HideChoiceCondition;
+	if (other == null) return false;
+	return Equals(other);
 	}
 
 	public bool Equals(HideChoiceCondition other)
 	{
-		return false;
+	if (other == null) return false;
+	return FactKey == other.FactKey
+		&& FactValue == other.FactValue
+		&& Condition == other.Condition
+		&& IfFactIsNull == other.IfFactIsNull
+		&& hideIfSelectedOnce == other.hideIfSelectedOnce;
 	}
 
 	public override int GetHashCode()
 	{
-		return 0;
+	unchecked
+	{
+		int hFactKey = EqualityComparer<object>.Default.GetHashCode(FactKey);
+		int hFactValue = EqualityComparer<object>.Default.GetHashCode(FactValue);
+		int hCondition = Condition.GetHashCode();
+		int hIfFactIsNull = IfFactIsNull.GetHashCode();
+		int hHide = hideIfSelectedOnce.GetHashCode();
+		return hHide + 0xDF2A5F31 + (hFactValue * 0x325D7C39 - hIfFactIsNull * 0x5AAAAAD7 + hFactKey * 0x1724D221 - hCondition * 0x7C71BF6F);
+	}
 	}
 }
