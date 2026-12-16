@@ -744,8 +744,14 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 
 	public void ActivateEquipmentSelect()
 	{
-		ActivatePanel(ActiveCharacterPanel.equipment);
-		UnityEngine.Debug.Log("[DelusionCharPanels] ActivateEquipmentSelect (port): equip-select flow pending");
+	DisableAllPanels();
+	activeCharPanel = ActiveCharacterPanel.inventory;
+	journalContainer.SetActive(true);
+	mainPanel.SetActive(true);
+	itemAcceptButton.SetActive(false);
+	inventoryPanel.SetActive(true);
+	itemPanel.SetActive(true);
+	closePanelsTab.SetActive(true);
 	}
 
 	public void DisableAllPanels()
