@@ -195,6 +195,7 @@ public class PlayerMove : MonoBehaviour
 
 	private void OnEnable()
 	{
+	if (!hasBeenInitialized) SetControls();
 	}
 
 	private void SetControls()
@@ -206,6 +207,8 @@ public class PlayerMove : MonoBehaviour
 
 	private void OnDisable()
 	{
+	delusionControls.Disable();
+	CancelInvoke("VerySlowUpdate");
 	}
 
 	private void OnDestroy()
@@ -431,7 +434,8 @@ public class PlayerMove : MonoBehaviour
 
 	private bool CheckBlock()
 	{
-		return false;
+	if (DelusionPlayerSpell.Instance.spellShieldActive) return true;
+	return DelusionPlayerWeapons.Instance.CheckIsBlocking();
 	}
 
 	public Vector3 DirectionCalculation(float multiplier)
@@ -570,7 +574,13 @@ public class PlayerMove : MonoBehaviour
 
 	private int GetLayerMask()
 	{
-		return 0;
+	int mask = 0;
+	int layer = gameObject.layer;
+	for (int i = 0; i < 32; i++)
+	{
+		if (!UnityEngine.Physics.GetIgnoreLayerCollision(layer, i)) mask |= 1 << i;
+	}
+	return mask;
 	}
 
 	private bool CheckSlopeLimit(Vector3 normal)

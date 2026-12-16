@@ -556,6 +556,11 @@ public class EnemyController : Agent
 
 	private void OnDisable()
 	{
+	wasPerformingAction = false;
+	CancelInvoke();
+	StopAllCoroutines();
+	ongoingSlowUpdate = null;
+	ongoingAIUpdate = null;
 	}
 
 	private void SetGraphAuto()

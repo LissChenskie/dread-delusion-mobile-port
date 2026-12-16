@@ -172,6 +172,7 @@ public class ItemChest : UsableBase, ISaveable
 
 	private void OnEnable()
 	{
+	if (saveData.IsActive()) StartCoroutine(NullifyChest(true));
 	}
 
 	private void NullifyChestInstant()

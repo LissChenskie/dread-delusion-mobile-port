@@ -88,6 +88,18 @@ public class PlayerLook : MonoBehaviour
 
 	private void CrouchCalculate()
 	{
+	if (isCrouchCamMoving)
+	{
+		float t = Mathf.Clamp01(Time.deltaTime * crouchCamMoveSpeed);
+		if (DelusionPlayerActions.Instance.isCrouched)
+		{
+			transform.position = Vector3.Lerp(transform.position, crouchPos.position, t);
+		}
+		else
+		{
+			transform.position = Vector3.Lerp(transform.position, defaultPos.position, t);
+		}
+	}
 	}
 
 	private IEnumerator CrouchCamTimer()
