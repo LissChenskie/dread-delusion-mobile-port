@@ -956,29 +956,116 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public string GetStatImage(CharStoryStage storyStage, CharBackstoryStat statType)
 	{
-		return (storyStage.ToString() + "_" + statType.ToString()).ToLowerInvariant();
+	string[] arr = new string[3] { "", "", "" };
+	switch (statType)
+	{
+		case CharBackstoryStat.Might:
+			arr[0] = "IconMight";
+			arr[1] = "IconDamage";
+			arr[2] = "IconArmour";
+			break;
+		case CharBackstoryStat.Guile:
+			arr[0] = "IconGuile";
+			arr[1] = "IconLockpicks";
+			arr[2] = "IconAgility";
+			break;
+		case CharBackstoryStat.Wisdom:
+			arr[0] = "IconMind";
+			arr[1] = "IconLore";
+			arr[2] = "IconCasting";
+			break;
+		case CharBackstoryStat.Persona:
+			arr[0] = "IconPersona";
+			arr[1] = "IconCharm";
+			arr[2] = "IconBuy";
+			break;
+		default:
+			break;
+	}
+	switch (storyStage)
+	{
+		case CharStoryStage.Youth: return arr[0];
+		case CharStoryStage.Career: return arr[1];
+		case CharStoryStage.Downfall: return arr[2];
+		default: return "";
+	}
 	}
 
 	public string GetStatTitle(CharStoryStage storyStage, CharBackstoryStat statType)
 	{
-		if (statType == CharBackstoryStat.None)
-		{
-			switch (storyStage)
-			{
-				case CharStoryStage.Youth: return "Youth";
-				case CharStoryStage.Career: return "Career";
-				case CharStoryStage.Downfall: return "Downfall";
-				case CharStoryStage.Prelude: return "Prelude";
-				default: return "Character Creation";
-			}
-		}
-		return statType.ToString();
+	string[] arr = new string[3] { "", "", "" };
+	switch (statType)
+	{
+		case CharBackstoryStat.Might:
+			arr[0] = "MIGHT";
+			arr[1] = "ATTACK";
+			arr[2] = "DEFENCE";
+			break;
+		case CharBackstoryStat.Guile:
+			arr[0] = "GUILE";
+			arr[1] = "LOCKPICK";
+			arr[2] = "AGILITY";
+			break;
+		case CharBackstoryStat.Wisdom:
+			arr[0] = "WISDOM";
+			arr[1] = "LORE";
+			arr[2] = "SPELLCAST";
+			break;
+		case CharBackstoryStat.Persona:
+			arr[0] = "PERSONA";
+			arr[1] = "CHARM";
+			arr[2] = "BARTER";
+			break;
+		default:
+			break;
+	}
+	switch (storyStage)
+	{
+		case CharStoryStage.Youth: return statMod + DelusionTextFiles.Instance.GetText(arr[0]);
+		case CharStoryStage.Career: return skillMod + DelusionTextFiles.Instance.GetText(arr[1]);
+		case CharStoryStage.Downfall: return skillMod + DelusionTextFiles.Instance.GetText(arr[2]);
+		default: return "";
+	}
 	}
 
 	public string GetStatDescription(CharStoryStage storyStage, CharBackstoryStat statType)
 	{
-		// Тексты бэкстори — из текстовых таблиц позже; пока конструктор-строка.
-		return storyStage + " — " + statType + " path.";
+	string[] arr = new string[3] { "", "", "" };
+	switch (statType)
+	{
+		case CharBackstoryStat.Might:
+			arr[0] = "STAT_MIGHT";
+			arr[1] = "SKILL_ATTACK";
+			arr[2] = "SKILL_DEFENCE";
+			break;
+		case CharBackstoryStat.Guile:
+			arr[0] = "STAT_GUILE";
+			arr[1] = "SKILL_LOCKPICK";
+			arr[2] = "SKILL_AGILITY";
+			break;
+		case CharBackstoryStat.Wisdom:
+			arr[0] = "STAT_WISDOM";
+			arr[1] = "SKILL_LORE";
+			arr[2] = "SKILL_SPELLCAST";
+			break;
+		case CharBackstoryStat.Persona:
+			arr[0] = "STAT_PERSONA";
+			arr[1] = "SKILL_CHARM";
+			arr[2] = "SKILL_BARTER";
+			break;
+		default:
+			arr[0] = "CHAR_YOUTH_NULL";
+			arr[1] = "CHAR_CAREER_NULL";
+			arr[2] = "CHAR_DOWNFALL_NULL";
+			break;
+	}
+	switch (storyStage)
+	{
+		case CharStoryStage.Youth: return arr[0];
+		case CharStoryStage.Career: return arr[1];
+		case CharStoryStage.Downfall: return arr[2];
+		default: return "";
+	}
 	}
 
 	public string GetCoreStatStory(CharBackstoryStat typeToReturn, bool isTitle)
