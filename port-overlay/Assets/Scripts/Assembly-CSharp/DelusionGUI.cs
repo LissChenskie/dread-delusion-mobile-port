@@ -528,15 +528,14 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void DelayedGUIChangeEvent()
 	{
-		// DelayedGUIChange — заглушка-итератор базы; событие шлём сразу.
-		GUIChangeEvent();
+	StartCoroutine(DelayedGUIChange(5));
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedGUIChange_003Ed__47))]
 	private IEnumerator DelayedGUIChange(int delayFrames)
 	{
-	yield return null;
-	GUIChangeEvent();
+	yield return delayFrames;
+	if (m_OnGUIChange != null) m_OnGUIChange();
 	}
 
 	public void DeactivateGUI()
