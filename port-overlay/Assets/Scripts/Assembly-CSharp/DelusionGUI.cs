@@ -226,8 +226,57 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private void CancelInput()
 	{
-		// Отмена ввода — сброс залипших осей тача (SimpleInput/PortTouchUI на стороне PortBootstrap).
-		UnityEngine.Debug.Log("[DelusionGUI] CancelInput (port)");
+	if (DelusionMenu.Instance.confirmScreenActive)
+	{
+		DelusionMenu.Instance.CancelConfirmScreen();
+		return;
+	}
+	if (menuState != MenuState.inactive)
+	{
+		DelusionMenu.Instance.CancelMenuInput();
+		return;
+	}
+	var inv = DelusionInventory.Instance;
+	if (inv.activeSelectionMode == SelectionMode.EquipmentSelect)
+	{
+		inv.ReturnToEquipmentScreen();
+		return;
+	}
+	if (inv.activeSelectionMode == SelectionMode.UpgradeSelect)
+	{
+		inv.ReturnToCraftingScreen();
+		return;
+	}
+	if (inv.activeSelectionMode == SelectionMode.AlchemySelect)
+	{
+		inv.ReturnToAlchemyScreen();
+		return;
+	}
+	if (inv.activeSelectionMode == SelectionMode.AirshipEquipSelect)
+	{
+		inv.ReturnToAirshipScreen();
+		return;
+	}
+	switch (gamePanelState)
+	{
+		case GamePanelState.activePanel:
+		case GamePanelState.activeShop:
+		case GamePanelState.activeCraft:
+		case GamePanelState.playerHouse:
+			PlayAudioJournalClose();
+			DeactivateGUI();
+			break;
+		case GamePanelState.activeRest:
+		case GamePanelState.activeBook:
+			DeactivateGUI();
+			break;
+		case GamePanelState.activeQuestNote:
+			DelusionBooks.Instance.BookButtonExit();
+			break;
+		case GamePanelState.activeCharCreation:
+			DelusionBooks.Instance.CharStoryBackBtn();
+			break;
+	}
 	}
 
 	private bool TryCloseConfirmScreen()
