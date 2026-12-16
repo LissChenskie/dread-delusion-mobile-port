@@ -237,22 +237,22 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		return;
 	}
 	var inv = DelusionInventory.Instance;
-	if (inv.activeSelectionMode == SelectionMode.EquipmentSelect)
+	if (inv.activeSelectionMode == DelusionInventory.SelectionMode.EquipmentSelect)
 	{
 		inv.ReturnToEquipmentScreen();
 		return;
 	}
-	if (inv.activeSelectionMode == SelectionMode.UpgradeSelect)
+	if (inv.activeSelectionMode == DelusionInventory.SelectionMode.UpgradeSelect)
 	{
 		inv.ReturnToCraftingScreen();
 		return;
 	}
-	if (inv.activeSelectionMode == SelectionMode.AlchemySelect)
+	if (inv.activeSelectionMode == DelusionInventory.SelectionMode.AlchemySelect)
 	{
 		inv.ReturnToAlchemyScreen();
 		return;
 	}
-	if (inv.activeSelectionMode == SelectionMode.AirshipEquipSelect)
+	if (inv.activeSelectionMode == DelusionInventory.SelectionMode.AirshipEquipSelect)
 	{
 		inv.ReturnToAirshipScreen();
 		return;

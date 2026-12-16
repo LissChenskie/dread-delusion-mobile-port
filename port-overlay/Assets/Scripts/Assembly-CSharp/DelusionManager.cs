@@ -880,13 +880,13 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void DisablePlayerDamageTrig()
 	{
-	if (player == null) player = GetPlayer();
+	if (player == null) player = GetPlayer(false);
 	playerMove.TogglePlayerDamageTrig(false);
 	}
 
 	public void EnablePlayerDamageTrig()
 	{
-	if (player == null) player = GetPlayer();
+	if (player == null) player = GetPlayer(false);
 	playerMove.TogglePlayerDamageTrig(true);
 	}
 
