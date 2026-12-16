@@ -419,70 +419,32 @@ public class DoorsUltimate : MonoBehaviour, ISaveable
 
 	private void SmashDoor(bool makeRubble)
 	{
-		if (st8 == DoorState.smashed)
-		{
-			return;
-		}
-		st8 = DoorState.smashed;
-		if (doorBasic != null)
-		{
-			foreach (var go in doorBasic)
-			{
-				if (go != null) go.SetActive(false);
-			}
-		}
-		if (doorSmashable != null)
-		{
-			foreach (var go in doorSmashable)
-			{
-				if (go != null) go.SetActive(false);
-			}
-		}
-		if (doorSmashableRubble != null)
-		{
-			doorSmashableRubble.SetActive(true);
-			m_rubbleCleared = false;
-			Invoke(nameof(ClearRubble), rubbleClearTime);
-		}
-		if (disableOnSmash != null)
-		{
-			foreach (var go in disableOnSmash)
-			{
-				if (go != null) go.SetActive(false);
-			}
-		}
-		if (enableOnSmash != null)
-		{
-			foreach (var go in enableOnSmash)
-			{
-				if (go != null) go.SetActive(true);
-			}
-		}
+	SetFactIfNotAlreadySet();
+	st8 = DoorState.smashed;
+	UpdateLockObject();
+	DelusionManager.Instance.ToggleObjectArray(doorSmashable, false);
+	DelusionManager.Instance.ToggleObjectArray(doorBasic, false);
+	foreach (var go in disableOnSmash) go.SetActive(false);
+	foreach (var go in enableOnSmash) go.SetActive(true);
+	if (makeRubble)
+	{
 		PlaySFX(sfxSmash);
-		SetDoorUSaveData(true, true);
-		SetFactIfNotAlreadySet();
-		UpdateLockObject();
-		RefreshNavLink();
-		UnityEngine.Debug.Log($"[DoorsUltimate] smashed '{name}' rubble={makeRubble}");
+		if (doorSmashableRubble != null) StartCoroutine(MakeRubble());
+	}
 	}
 
-	private void ClearRubble()
-	{
-		if (m_rubbleCleared)
-		{
-			return;
-		}
-		m_rubbleCleared = true;
-		if (doorSmashableRubble != null)
-		{
-			doorSmashableRubble.SetActive(false);
-		}
-	}
 
 	[IteratorStateMachine(typeof(_003CMakeRubble_003Ed__59))]
 	private IEnumerator MakeRubble()
 	{
-		return null;
+	if (doorSmashable != null && doorSmashable.Length >= 1)
+	{
+		doorSmashableRubble.transform.position = doorSmashable[0].transform.position;
+		doorSmashableRubble.transform.rotation = doorSmashable[0].transform.rotation;
+	}
+	doorSmashableRubble.SetActive(true);
+	yield return new UnityEngine.WaitForSeconds(2.5f);
+	Destroy(doorSmashableRubble);
 	}
 
 	public void OpenDoor(Transform user = null, bool playSound = false)
@@ -588,17 +550,26 @@ public class DoorsUltimate : MonoBehaviour, ISaveable
 
 	public void UnlockDoor(bool alsoOpen, bool fromSave)
 	{
-		bool wasSmashed = st8 == DoorState.smashed;
+	if (saveData != null) saveData.ToggleActivate(true);
+	SetFactIfNotAlreadySet();
+	if (!fromSave) PlaySFX(sfxUnlock);
+	if (st8 == DoorState.locked || st8 == DoorState.midPick)
+	{
 		st8 = DoorState.unlocked;
 		UpdateLockObject();
-		SetDoorUSaveData(true, wasSmashed);
-		SetFactIfNotAlreadySet();
-		RefreshNavLink();
-		if (alsoOpen)
-		{
-			OpenDoor(null, false);
-		}
-		UnityEngine.Debug.Log($"[DoorsUltimate] unlocked '{name}' fromSave={fromSave}");
+	}
+	if (alsoOpen) OpenDoor(null, !fromSave);
+	if (!fromSave)
+	{
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.unlock);
+	}
+	foreach (var lt in loreTriggers)
+	{
+		if (lt.loreStats != null) lt.loreStats.isSealed = false;
+		lt.loreObjAnim.SetTrigger("activate");
+		lt.loreSpecsEffect.SetActive(false);
+	}
 	}
 
 	private bool TryUseItem()
@@ -703,22 +674,11 @@ public class DoorsUltimate : MonoBehaviour, ISaveable
 
 	private void SetFactIfNotAlreadySet()
 	{
-		if (string.IsNullOrEmpty(factToSet))
-		{
-			return;
-		}
-		var save = DelusionSave.Instance;
-		if (save == null || save.Facts == null)
-		{
-			return;
-		}
-		bool already;
-		if (save.Facts.GetFact(factToSet, out already) && already)
-		{
-			return;
-		}
-		save.Facts.SetFact(factToSet, true);
-		save.TriggerFactEvent();
+	if (factIsSet) return;
+	if (string.IsNullOrEmpty(factToSet)) return;
+	factIsSet = true;
+	var save = DelusionSave.Instance;
+	if (save != null && save.Facts != null) save.Facts.SetFact(factToSet, true);
 	}
 
 	object ISaveable.CaptureState()
