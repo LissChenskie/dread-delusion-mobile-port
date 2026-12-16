@@ -161,30 +161,10 @@ public class EnemyWpnCollider : MonoBehaviour
 
 	private void CalculateHit(Collider other)
 	{
-		if (other == null)
-		{
-			return;
-		}
-		if (objectsHit == null)
-		{
-			objectsHit = new List<GameObject>();
-		}
-		var root = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
-		if (objectsHit.Contains(root))
-		{
-			return;
-		}
-		objectsHit.Add(root);
-		var pm = PlayerMove.instance;
-		bool isPlayer = pm != null && (other.transform == pm.transform || other.transform.IsChildOf(pm.transform));
-		if (isPlayer || other.CompareTag("Player"))
-		{
-			PlayerHit(other);
-		}
-		else
-		{
-			EnemyHit(other);
-		}
+	if (objectsHit == null) objectsHit = new List<GameObject>();
+	if (other.CompareTag("PlayerDamage") && !objectsHit.Contains(other.gameObject)) PlayerHit(other);
+	if (other.CompareTag("Combatant") && !objectsHit.Contains(other.gameObject)) EnemyHit(other);
+	if (!objectsHit.Contains(other.gameObject)) objectsHit.Add(other.gameObject);
 	}
 
 	private void PlayerHit(Collider other)
