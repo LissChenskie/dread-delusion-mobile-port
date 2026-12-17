@@ -227,8 +227,96 @@ public class PortBootstrap : MonoBehaviour
 		}
 	}
 
+	// Диагностика заглавного экрана (до начала игры): при изменении набора активных канвасов/UI-модуля/сцен —
+	// строка [PortDiag]; при каждом касании — что лежит под пальцем (какие UI-объекты и кто обработает клик).
+	private float diagNextTime;
+
+	private string diagLastSignature = "";
+
+	private void MenuDiag()
+	{
+		if (Time.realtimeSinceStartup >= diagNextTime)
+		{
+			diagNextTime = Time.realtimeSinceStartup + 1f;
+			var sb = new System.Text.StringBuilder();
+			foreach (var c in FindObjectsOfType<Canvas>())
+			{
+				if (c.rootCanvas != c || !c.isActiveAndEnabled)
+				{
+					continue;
+				}
+				sb.Append(c.gameObject.name).Append('(').Append(c.renderMode);
+				if (c.worldCamera != null)
+				{
+					sb.Append("/cam=").Append(c.worldCamera.name).Append(c.worldCamera.enabled ? "+" : "-");
+				}
+				sb.Append(",order=").Append(c.sortingOrder).Append(") ");
+			}
+			var es = EventSystem.current;
+			sb.Append("| ES=");
+			if (es == null)
+			{
+				sb.Append("none");
+			}
+			else
+			{
+				sb.Append(es.gameObject.name).Append('/').Append(es.currentInputModule != null ? es.currentInputModule.GetType().Name : "noModule");
+			}
+			sb.Append(" | scenes=");
+			for (int i = 0; i < SceneManager.sceneCount; i++)
+			{
+				Scene sc = SceneManager.GetSceneAt(i);
+				sb.Append(sc.name);
+				if (sc == SceneManager.GetActiveScene())
+				{
+					sb.Append('*');
+				}
+				sb.Append(' ');
+			}
+			var mgr = DelusionManager.Instance;
+			if (mgr != null)
+			{
+				sb.Append("| state=").Append(mgr.CurrentGameState);
+			}
+			string sig = sb.ToString();
+			if (sig != diagLastSignature)
+			{
+				diagLastSignature = sig;
+				Debug.Log("[PortDiag] " + sig);
+			}
+		}
+	#if ENABLE_INPUT_SYSTEM
+		var ts = UnityEngine.InputSystem.Touchscreen.current;
+		if (ts != null && ts.primaryTouch.press.wasPressedThisFrame)
+		{
+			Vector2 pos = ts.primaryTouch.position.ReadValue();
+			var es2 = EventSystem.current;
+			if (es2 == null)
+			{
+				Debug.Log($"[PortDiag] touch at {pos}: NO EventSystem");
+			}
+			else
+			{
+				var results = new System.Collections.Generic.List<RaycastResult>();
+				es2.RaycastAll(new PointerEventData(es2) { position = pos }, results);
+				var tb = new System.Text.StringBuilder();
+				for (int i = 0; i < results.Count && i < 4; i++)
+				{
+					GameObject handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(results[i].gameObject);
+					tb.Append(results[i].gameObject.name).Append(handler != null ? "[click->" + handler.name + "] " : " ");
+				}
+				Debug.Log($"[PortDiag] touch at {pos}: hits={results.Count} {tb}");
+			}
+		}
+	#endif
+	}
+
 	private void Update()
 	{
+		if (!MainReady && PortFlags.FaithfulBoot)
+		{
+			MenuDiag();
+		}
 		// Batch23: Attack — смена оружия + взмах рига; Interact — рейкаст вперёд.
 		if (MainReady)
 		{

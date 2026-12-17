@@ -305,8 +305,11 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void ReturnToTitle()
 	{
-	DelusionSceneControl.Instance.FadeAndLoadScene(DelusionSceneControl.Instance.bootScene);
-	GameReset();
+		// ISIL ReturnToTitle: FadeAndLoadScene([sceneControl+72]) = menuScene (заглавная сцена), а не bootScene.
+		// В оригинальном потоке Boot всегда загружен — повторная аддитивная загрузка дала бы дубли менеджеров/UI.
+		var sc = DelusionSceneControl.Instance;
+		sc.FadeAndLoadScene(PortFlags.FaithfulBoot ? sc.menuScene : sc.bootScene);
+		GameReset();
 	}
 
 	public void GameReset()

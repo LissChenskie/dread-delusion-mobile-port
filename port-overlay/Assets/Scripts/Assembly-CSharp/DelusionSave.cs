@@ -259,18 +259,17 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void ResetGameSave()
 	{
-		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
-		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
-		UnityEngine.PlayerPrefs.DeleteKey("PortSaveTasks");
+		// ISIL ResetGameSave: только состояние в ПАМЯТИ (loadedState = new Dictionary). Раньше порт удалял
+		// сохранение из PlayerPrefs — а GameReset вызывается при возврате в меню и в TitleScreenScene.Start,
+		// т.е. прогресс стирался при каждом запуске. Удаление данных с диска — только EraseData(slot).
+		loadedState = new Dictionary<string, object>();
 		var tasksReset = DelusionTasks.Instance;
 		if (tasksReset != null)
 		{
 			tasksReset.Restart();
 		}
-		PortPositionStore.Clear();
-		UnityEngine.PlayerPrefs.Save();
 		Facts.ResetFacts();
-		UnityEngine.Debug.Log("[DelusionSave] ResetGameSave (port)");
+		UnityEngine.Debug.LogWarning("Resetting game data.");
 	}
 
 	public void DebugTestSave()

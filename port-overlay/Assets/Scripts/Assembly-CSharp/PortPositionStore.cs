@@ -71,7 +71,8 @@ public static class PortPositionStore
 	public static bool TryLoad(out Vector3 pos)
 	{
 		pos = default(Vector3);
-		if (!HasSaved)
+		// Позиция относится к сохранению: без сохранения (новая игра) восстанавливать нечего.
+		if (!HasSaved || !PlayerPrefs.HasKey("PortSaveFacts"))
 		{
 			return false;
 		}
