@@ -241,20 +241,46 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 		if (_loadOperations.Contains(ao))
 		{
 			_loadOperations.Remove(ao);
-			SceneManager.SetActiveScene(SceneManager.GetSceneAt(SceneManager.sceneCount - 1));
-			if (currentSceneName == bootScene)
+			// Порт: оригинал берёт «последнюю сцену по индексу», но рядом аддитивно грузится аудио-сцена — индекс может
+			// указать на не загруженную сцену, а исключение здесь обрывало метод до AfterLoadAndFade (fader навсегда = 1,
+			// активной оставалась Boot). Ищем только что загруженную сцену по имени; каждый шаг защищён.
+			try
 			{
-				DelusionManager.Instance.UpdateState(DelusionManager.GameState.PREGAME);
-				dummyCamera.gameObject.SetActive(true);
+				Scene target = SceneManager.GetSceneByName(currentSceneName);
+				if (!target.IsValid() || !target.isLoaded)
+				{
+					target = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
+				}
+				SceneManager.SetActiveScene(target);
+				Debug.Log($"[SceneControl] active scene -> '{target.name}'");
 			}
-			else
+			catch (System.Exception ex)
 			{
-				DelusionManager.Instance.UpdateState(DelusionManager.GameState.RUNNING);
-				dummyCamera.gameObject.SetActive(false);
+				Debug.LogError("[SceneControl] SetActiveScene failed: " + ex.Message);
+			}
+			try
+			{
+				bool bootNow = currentSceneName == bootScene;
+				DelusionManager.Instance.UpdateState(bootNow ? DelusionManager.GameState.PREGAME : DelusionManager.GameState.RUNNING);
+				if (dummyCamera != null)
+				{
+					dummyCamera.gameObject.SetActive(bootNow);
+				}
+			}
+			catch (System.Exception ex)
+			{
+				Debug.LogError("[SceneControl] state update failed: " + ex.Message);
 			}
 			StartCoroutine(AfterLoadAndFade());
 		}
-		DelusionManager.Instance.StartGame_AfterLoad();
+		try
+		{
+			DelusionManager.Instance.StartGame_AfterLoad();
+		}
+		catch (System.Exception ex)
+		{
+			Debug.LogError("[SceneControl] StartGame_AfterLoad failed: " + ex);
+		}
 		Debug.Log("Load Complete.");
 	}
 

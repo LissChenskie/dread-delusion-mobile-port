@@ -170,6 +170,10 @@ public class PortBootstrap : MonoBehaviour
 
 	private static void OnLogMessage(string msg, string stack, LogType type)
 	{
+		if (msg.Contains("Ran out of virtual channels"))
+		{
+			return;
+		}
 		bool interesting = type != LogType.Log
 			|| msg.StartsWith("[Port") || msg.StartsWith("[SceneControl]") || msg.StartsWith("[DelusionTextFiles]")
 			|| msg.StartsWith("ToggleMenuCanvas") || msg.StartsWith("[CINEMATICS]") || msg.StartsWith("DeactivatingMenu");
@@ -708,6 +712,50 @@ public class PortBootstrap : MonoBehaviour
 			}
 		}
 		Debug.Log($"[PortGuard] menu scene loaded={SceneManager.GetSceneByName(menuName).isLoaded}");
+		yield return new WaitForSecondsRealtime(3f);
+		// 1) Активная сцена должна быть сценой меню (освещение/скайбокс берутся из активной сцены).
+		try
+		{
+			Scene menuScn = SceneManager.GetSceneByName(menuName);
+			if (menuScn.IsValid() && menuScn.isLoaded && SceneManager.GetActiveScene() != menuScn)
+			{
+				SceneManager.SetActiveScene(menuScn);
+				Debug.LogWarning($"[PortGuard] active scene was not the menu -> set '{menuName}'");
+			}
+		}
+		catch (Exception ex)
+		{
+			Debug.LogError("[PortGuard] SetActiveScene threw: " + ex.Message);
+		}
+		// 2) У EventSystem должен быть рабочий input-модуль (иначе кнопки меню не получают касаний).
+		try
+		{
+			var esNow = EventSystem.current;
+			if (esNow != null && esNow.currentInputModule == null)
+			{
+		#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+				var ism = esNow.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+				if (ism == null)
+				{
+					ism = esNow.gameObject.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+				}
+				ism.enabled = true;
+				ism.AssignDefaultActions();
+		#else
+				var std = esNow.GetComponent<StandaloneInputModule>();
+				if (std == null)
+				{
+					std = esNow.gameObject.AddComponent<StandaloneInputModule>();
+				}
+				std.enabled = true;
+		#endif
+				Debug.LogWarning("[PortGuard] EventSystem had no input module -> repaired");
+			}
+		}
+		catch (Exception ex)
+		{
+			Debug.LogError("[PortGuard] module repair threw: " + ex.Message);
+		}
 		for (int attempt = 1; attempt <= 3 && !MainReady; attempt++)
 		{
 			yield return new WaitForSecondsRealtime(2f);
@@ -721,11 +769,13 @@ public class PortBootstrap : MonoBehaviour
 			if (titleShown)
 			{
 				Debug.Log($"[PortGuard] title screen is visible (attempt {attempt})");
+				ReleaseStuckFader();
 				yield break;
 			}
 			Debug.LogError($"[PortGuard] title NOT visible (attempt {attempt}): DelusionMenu={(dm != null)} DelusionGUI={(gui != null)} " +
 				$"EventSystem={(EventSystem.current != null)} menuState={(gui != null ? gui.menuState.ToString() : "n/a")} " +
 				$"menuCanvasActive={(gui != null && gui.menuCanvas != null && gui.menuCanvas.activeInHierarchy)}");
+			ReleaseStuckFader();
 			if (EventSystem.current == null)
 			{
 				// Без EventSystem падает ActivateMenu -> DisableAllPanels -> ClearSelectedObject (NRE) и заглавный экран не включается.
@@ -776,6 +826,23 @@ public class PortBootstrap : MonoBehaviour
 				}
 			}
 		}
+	}
+
+	// Если fade-in заглавной сцены не отработал (fader навсегда = 1), снимаем чёрную заливку и загрузочный UI.
+	private static void ReleaseStuckFader()
+	{
+		var sc = DelusionSceneControl.Instance;
+		if (sc == null)
+		{
+			return;
+		}
+		if (sc.faderCanvasGroup != null && sc.faderCanvasGroup.alpha > 0.9f)
+		{
+			sc.faderCanvasGroup.alpha = 0f;
+			Debug.LogWarning("[PortGuard] fader was stuck at 1 -> released");
+		}
+		if (sc.rotatingIcon != null) sc.rotatingIcon.SetActive(false);
+		if (sc.loadScreenCanvas != null) sc.loadScreenCanvas.SetActive(false);
 	}
 
 	private IEnumerator MainRoutine()
