@@ -153,9 +153,54 @@ public class PortBootstrap : MonoBehaviour
 
 	private GUIStyle fallbackStyle;
 
+	// Экранный лог (до начала игры): последние важные строки Unity-лога видны на скриншоте — adb не нужен.
+	private static readonly System.Collections.Generic.List<string> screenLog = new System.Collections.Generic.List<string>();
+
+	private static readonly object screenLogLock = new object();
+
+	private static string screenLogLast = "";
+
+	private static int screenLogRepeat;
+
+	private string diagLatest = "";
+
+	private bool logVisible = true;
+
+	private GUIStyle logStyle;
+
+	private static void OnLogMessage(string msg, string stack, LogType type)
+	{
+		bool interesting = type != LogType.Log
+			|| msg.StartsWith("[Port") || msg.StartsWith("[SceneControl]") || msg.StartsWith("[DelusionTextFiles]")
+			|| msg.StartsWith("ToggleMenuCanvas") || msg.StartsWith("[CINEMATICS]") || msg.StartsWith("DeactivatingMenu");
+		if (!interesting)
+		{
+			return;
+		}
+		string head = type == LogType.Log ? "" : type.ToString().Substring(0, 1) + ": ";
+		string line = head + (msg.Length > 170 ? msg.Substring(0, 170) : msg).Replace("\n", " ").Replace("\r", " ");
+		lock (screenLogLock)
+		{
+			if (line == screenLogLast && screenLog.Count > 0)
+			{
+				screenLogRepeat++;
+				screenLog[screenLog.Count - 1] = line + "  (x" + (screenLogRepeat + 1) + ")";
+				return;
+			}
+			screenLogLast = line;
+			screenLogRepeat = 0;
+			screenLog.Add(line);
+			if (screenLog.Count > 16)
+			{
+				screenLog.RemoveAt(0);
+			}
+		}
+	}
+
 	private void Awake()
 	{
 		launchTime = Time.realtimeSinceStartup;
+		Application.logMessageReceivedThreaded += OnLogMessage;
 		SceneManager.sceneLoaded += OnSceneLoaded;
 		// Legacy Input отключён в проекте (только InputSystem) — не даём провайдеру спамить исключениями.
 		SimpleInput.TrackUnityInput = false;
@@ -168,6 +213,40 @@ public class PortBootstrap : MonoBehaviour
 	// Аварийный переключатель режима запуска (IMGUI рисуется поверх всего, в т.ч. на чёрном экране).
 	// Пока игра не началась (MainReady=false): в режиме FaithfulBoot (оригинальное меню) — кнопка «классический
 	// старт», если меню не реагирует; в классическом режиме — кнопка вернуться к оригинальному меню (первые 25 с).
+	private void DrawScreenLog(float scale)
+	{
+		GUI.depth = -1001;
+		float bx = 12f * scale;
+		float by = Screen.height - 46f * scale;
+		if (logStyle == null)
+		{
+			logStyle = new GUIStyle(GUI.skin.box);
+			logStyle.alignment = TextAnchor.UpperLeft;
+			logStyle.wordWrap = true;
+			logStyle.normal.textColor = Color.white;
+			logStyle.padding = new RectOffset(6, 6, 4, 4);
+		}
+		if (GUI.Button(new Rect(bx, by, 150f * scale, 38f * scale), logVisible ? "Hide log" : "Show log"))
+		{
+			logVisible = !logVisible;
+		}
+		if (!logVisible)
+		{
+			return;
+		}
+		string text;
+		lock (screenLogLock)
+		{
+			text = string.Join("\n", screenLog.ToArray());
+		}
+		logStyle.fontSize = Mathf.RoundToInt(10f * scale);
+		float w = Screen.width * 0.64f;
+		float h = Mathf.Min(Screen.height * 0.5f, 230f * scale);
+		GUI.color = new Color(1f, 1f, 1f, 0.92f);
+		GUI.Box(new Rect(bx, by - h - 4f * scale, w, h), diagLatest + "\n" + text, logStyle);
+		GUI.color = Color.white;
+	}
+
 	private void OnGUI()
 	{
 		if (MainReady)
@@ -176,11 +255,15 @@ public class PortBootstrap : MonoBehaviour
 		}
 		float elapsed = Time.realtimeSinceStartup - launchTime;
 		bool faithful = PortFlags.FaithfulBoot;
+		float scale = Mathf.Max(1f, Screen.dpi / 160f);
+		if (elapsed >= 1f)
+		{
+			DrawScreenLog(scale);
+		}
 		if (elapsed < 5f || (!faithful && elapsed > 25f))
 		{
 			return;
 		}
-		float scale = Mathf.Max(1f, Screen.dpi / 160f);
 		if (fallbackStyle == null)
 		{
 			fallbackStyle = new GUIStyle(GUI.skin.button);
@@ -278,7 +361,13 @@ public class PortBootstrap : MonoBehaviour
 			{
 				sb.Append("| state=").Append(mgr.CurrentGameState);
 			}
+			var scCtl = DelusionSceneControl.Instance;
+			sb.Append(" | fader=").Append(scCtl != null && scCtl.faderCanvasGroup != null ? scCtl.faderCanvasGroup.alpha.ToString("0.0") : "n/a");
+			var menuObj = FindObjectOfType<DelusionMenu>(true);
+			sb.Append(" | title=").Append(menuObj != null && menuObj.titleScreen != null ? (menuObj.titleScreen.activeInHierarchy ? "ON" : "off") : "n/a");
+			sb.Append(" | faithful=").Append(PortFlags.FaithfulBoot);
 			string sig = sb.ToString();
+			diagLatest = sig;
 			if (sig != diagLastSignature)
 			{
 				diagLastSignature = sig;
