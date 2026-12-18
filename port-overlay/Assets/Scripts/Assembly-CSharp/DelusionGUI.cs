@@ -777,6 +777,22 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		{
 			InventoryInput();
 		}
+		#if ENABLE_INPUT_SYSTEM
+		// Системная кнопка «Назад» Android (Escape в Input System): в игре — пауза, в меню/панелях — шаг назад.
+		var backKb = UnityEngine.InputSystem.Keyboard.current;
+		if (backKb != null && backKb.escapeKey.wasPressedThisFrame)
+		{
+			bool confirmOpen = DelusionMenu.Instance != null && DelusionMenu.Instance.confirmScreenActive;
+			if (menuState == MenuState.inactive && gamePanelState == GamePanelState.inactive && !confirmOpen)
+			{
+				MenuInput();
+			}
+			else
+			{
+				CancelInput();
+			}
+		}
+		#endif
 	}
 
 	public void UpdateMainGameState()

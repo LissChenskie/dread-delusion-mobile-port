@@ -580,10 +580,112 @@ public class PortBootstrap : MonoBehaviour
 		{
 			Debug.Log("[PortBoot] calling BootGame");
 			sc.BootGame();
-		}
+			if (PortFlags.FaithfulBoot)
+			{
+				StartCoroutine(TitleGuard());
+			}
+			}
 		else
 		{
 			Debug.LogWarning("[PortBoot] DelusionSceneControl.Instance is null after ensure");
+		}
+	}
+
+	// Страж заглавного экрана (FaithfulBoot). Если в сцене Boot видны только «Options» (их включённое по умолчанию
+	// состояние), значит ActivateMenu/Restart не отработали. Страж ждёт загрузки сцены меню, проверяет Title_Root и,
+	// если он не показан, пишет причину в лог и принудительно показывает заглавный экран.
+	private IEnumerator TitleGuard()
+	{
+		var sc = DelusionSceneControl.Instance;
+		string menuName = sc != null && !string.IsNullOrEmpty(sc.menuScene) ? sc.menuScene : "DelusionMenu";
+		float waited = 0f;
+		while (waited < 20f && !SceneManager.GetSceneByName(menuName).isLoaded)
+		{
+			waited += Time.unscaledDeltaTime;
+			yield return null;
+		}
+		if (!SceneManager.GetSceneByName(menuName).isLoaded)
+		{
+			Debug.LogError($"[PortGuard] menu scene '{menuName}' NOT loaded after 20s (active scene: {SceneManager.GetActiveScene().name}) -> forcing load");
+			if (sc != null)
+			{
+				sc.LoadSceneAndSetActive(menuName);
+			}
+			waited = 0f;
+			while (waited < 20f && !SceneManager.GetSceneByName(menuName).isLoaded)
+			{
+				waited += Time.unscaledDeltaTime;
+				yield return null;
+			}
+		}
+		Debug.Log($"[PortGuard] menu scene loaded={SceneManager.GetSceneByName(menuName).isLoaded}");
+		for (int attempt = 1; attempt <= 3 && !MainReady; attempt++)
+		{
+			yield return new WaitForSecondsRealtime(2f);
+			if (MainReady)
+			{
+				yield break;
+			}
+			var dm = FindObjectOfType<DelusionMenu>(true);
+			var gui = DelusionGUI.Instance;
+			bool titleShown = dm != null && dm.titleScreen != null && dm.titleScreen.activeInHierarchy;
+			if (titleShown)
+			{
+				Debug.Log($"[PortGuard] title screen is visible (attempt {attempt})");
+				yield break;
+			}
+			Debug.LogError($"[PortGuard] title NOT visible (attempt {attempt}): DelusionMenu={(dm != null)} DelusionGUI={(gui != null)} " +
+				$"EventSystem={(EventSystem.current != null)} menuState={(gui != null ? gui.menuState.ToString() : "n/a")} " +
+				$"menuCanvasActive={(gui != null && gui.menuCanvas != null && gui.menuCanvas.activeInHierarchy)}");
+			if (EventSystem.current == null)
+			{
+				// Без EventSystem падает ActivateMenu -> DisableAllPanels -> ClearSelectedObject (NRE) и заглавный экран не включается.
+				var esGo = new GameObject("PortGuardEventSystem");
+				DontDestroyOnLoad(esGo);
+				esGo.AddComponent<EventSystem>();
+	#if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
+				var mod = esGo.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+				mod.AssignDefaultActions();
+	#else
+				esGo.AddComponent<StandaloneInputModule>();
+	#endif
+				Debug.LogWarning("[PortGuard] EventSystem was missing -> created one");
+			}
+			try
+			{
+				if (gui != null)
+				{
+					gui.Restart();
+				}
+			}
+			catch (Exception ex)
+			{
+				Debug.LogError("[PortGuard] DelusionGUI.Restart threw: " + ex);
+				// Ручной показ: выключить все панели и включить Title_Root.
+				try
+				{
+					if (dm != null)
+					{
+						dm.DisableAllPanels();
+					}
+				}
+				catch (Exception ex2)
+				{
+					Debug.LogWarning("[PortGuard] DisableAllPanels threw: " + ex2.Message);
+				}
+				if (gui != null)
+				{
+					gui.menuState = DelusionGUI.MenuState.title;
+					if (gui.menuCanvas != null)
+					{
+						gui.menuCanvas.SetActive(true);
+					}
+				}
+				if (dm != null && dm.titleScreen != null)
+				{
+					dm.titleScreen.SetActive(true);
+				}
+			}
 		}
 	}
 
@@ -1480,6 +1582,9 @@ public static class PortTouchUI
 		// AUDIT-017: Sprint/Dodge читает PlayerMove, кнопок не было.
 		MakeButton(uiRoot, "Sprint", new Vector2(-660f, 190f), 110f, new Color(0.9f, 0.9f, 0.3f, 0.9f), "Sprint");
 		MakeButton(uiRoot, "Dodge", new Vector2(-620f, 430f), 120f, new Color(0.7f, 0.4f, 0.95f, 0.9f), "Dodge");
+		// Пауза и инвентарь (DelusionGUI.Update читает SimpleInput "Pause"/"Inventory"): раньше экранных кнопок не было.
+		MakeTopButton(uiRoot, "Pause", new Vector2(-80f, -80f), 100f, new Color(0.85f, 0.85f, 0.85f, 0.85f), "Pause", "II");
+		MakeTopButton(uiRoot, "Inventory", new Vector2(-200f, -80f), 100f, new Color(0.9f, 0.75f, 0.4f, 0.85f), "Inventory", "INV");
 
 		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
 	}
@@ -1596,6 +1701,44 @@ public static class PortTouchUI
 			go.SetActive(false);
 		}
 		return go;
+	}
+
+	private static void MakeTopButton(Transform parent, string name, Vector2 anchoredPos, float size, Color color, string simpleButtonName, string label)
+	{
+		var go = MakeUiObject(name, parent, false);
+		var rt = (RectTransform)go.transform;
+		rt.anchorMin = new Vector2(1f, 1f);
+		rt.anchorMax = new Vector2(1f, 1f);
+		rt.pivot = new Vector2(0.5f, 0.5f);
+		rt.anchoredPosition = anchoredPos;
+		rt.sizeDelta = new Vector2(size, size);
+		var img = go.AddComponent<Image>();
+		img.color = color;
+		img.raycastTarget = true;
+		var btn = go.AddComponent<ButtonInputUI>();
+		btn.button = new SimpleInput.ButtonInput(simpleButtonName);
+		try
+		{
+			var textGo = MakeUiObject(name + "Label", go.transform, false);
+			var trt = (RectTransform)textGo.transform;
+			trt.anchorMin = Vector2.zero;
+			trt.anchorMax = Vector2.one;
+			trt.offsetMin = Vector2.zero;
+			trt.offsetMax = Vector2.zero;
+			var text = textGo.AddComponent<Text>();
+			text.text = label;
+			text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+			text.fontSize = 36;
+			text.alignment = TextAnchor.MiddleCenter;
+			text.color = Color.black;
+			text.raycastTarget = false;
+			textGo.SetActive(true);
+		}
+		catch (System.Exception ex)
+		{
+			Debug.LogWarning("[PortBoot] button label failed: " + ex.Message);
+		}
+		go.SetActive(true);
 	}
 
 	private static void MakeButton(Transform parent, string name, Vector2 anchoredPos, float size, Color color, string simpleButtonName)
