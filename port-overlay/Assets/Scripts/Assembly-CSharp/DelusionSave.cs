@@ -116,8 +116,18 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 	{
 	}
 
+	// Защита от повторного входа: обработчики OnFactChange (DelusionCharPanels.RefreshStats, DelusionMenu.RefreshSaveButtons)
+	// сами вызывают DelusionStats.RefreshStats -> FactDB.SetFact -> TriggerFactEvent. Без защиты это бесконечная рекурсия,
+	// которая на заглавном экране заканчивалась переполнением стека (лог устройства: тысячи вложенных вызовов за одну мс).
+	private bool inFactEvent;
+
 	public void TriggerFactEvent()
 	{
+		if (inFactEvent)
+		{
+			return;
+		}
+		inFactEvent = true;
 		try
 		{
 			OnFactChange?.Invoke();
@@ -125,6 +135,10 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		catch (Exception ex)
 		{
 			UnityEngine.Debug.LogWarning($"[DelusionSave] OnFactChange failed: {ex.Message}");
+		}
+		finally
+		{
+			inFactEvent = false;
 		}
 	}
 

@@ -9,6 +9,12 @@ public class InputSystemUiInputModuleInverter : MonoBehaviour
 
 	private void Awake()
 	{
+		// FaithfulBoot: оригинальное меню/HUD управляются через UI-модуль Input System — не выключаем его
+		// (при выключенных модулях у EventSystem «noModule» и кнопки не получают касаний).
+		if (PortFlags.FaithfulBoot)
+		{
+			return;
+		}
 		if (inputSystemUiInputModules == null || inputSystemUiInputModules.Count == 0)
 				{
 					inputSystemUiInputModules = new System.Collections.Generic.List<UnityEngine.InputSystem.UI.InputSystemUIInputModule>(FindObjectsOfType<UnityEngine.InputSystem.UI.InputSystemUIInputModule>());
