@@ -87,6 +87,23 @@ public static class Program
 		Eq(18, PortStoryCore.TablePaths.Count, "18 table prefixes");
 		Check(PortStoryCore.TablePaths["cwk"].EndsWith("Dialogue_Clockwork"), "cwk path");
 
+		// --- ключи сохранений по слотам (PortSaveKeys)
+		Eq("PortSaveFacts", PortSaveKeys.Compose("PortSaveFacts", 1), "slot 1 keeps legacy key (existing saves stay valid)");
+		Eq("PortSaveFacts_S2", PortSaveKeys.Compose("PortSaveFacts", 2), "slot 2 suffix");
+		Eq("PortSaveFacts_S3", PortSaveKeys.Compose("PortSaveFacts", 3), "slot 3 suffix");
+		Eq("PortSaveFacts", PortSaveKeys.Compose("PortSaveFacts", 0), "slot 0 falls back to slot 1");
+		Eq("PortSaveFacts", PortSaveKeys.Compose("PortSaveFacts", 99), "unknown slot falls back to slot 1");
+		var seenKeys = new HashSet<string>();
+		string[] bases = { "PortSaveFacts", "PortSaveFactsBak", "PortSaveInventory", "PortSaveTasks", "PortSaveableIds", "PortSaveable_chest1", "PortPlayerPosX", "PortPlayerPosY", "PortPlayerPosZ" };
+		for (int s = PortSaveKeys.MinSlot; s <= PortSaveKeys.MaxSlot; s++)
+		{
+			foreach (string baseKey in bases)
+			{
+				Check(seenKeys.Add(PortSaveKeys.Compose(baseKey, s)), "slot key collision: " + baseKey + " slot " + s);
+			}
+		}
+		Eq(bases.Length * 3, seenKeys.Count, "all slot keys distinct");
+
 		if (failures == 0)
 		{
 			Console.WriteLine("StoryCore: all tests passed");

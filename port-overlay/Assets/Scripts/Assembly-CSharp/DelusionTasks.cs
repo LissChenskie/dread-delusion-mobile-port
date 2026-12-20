@@ -75,7 +75,7 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 
 	public override void Init()
 	{
-		if (UnityEngine.PlayerPrefs.HasKey("PortSaveTasks"))
+		if (UnityEngine.PlayerPrefs.HasKey(PortSaveSlots.Key("PortSaveTasks")))
 		{
 			LoadTasksFromPrefs();
 		}
@@ -872,13 +872,13 @@ public class DelusionTasks : MonoSingleton<DelusionTasks>
 	public void SaveTasksToPrefs()
 	{
 		var data = GetPersistentTaskData();
-		UnityEngine.PlayerPrefs.SetString("PortSaveTasks", UnityEngine.JsonUtility.ToJson(data));
+		UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveTasks"), UnityEngine.JsonUtility.ToJson(data));
 		UnityEngine.PlayerPrefs.Save();
 	}
 
 	public void LoadTasksFromPrefs()
 	{
-		string json = UnityEngine.PlayerPrefs.GetString("PortSaveTasks", null);
+		string json = UnityEngine.PlayerPrefs.GetString(PortSaveSlots.Key("PortSaveTasks"), null);
 		if (string.IsNullOrEmpty(json))
 		{
 			UnityEngine.Debug.Log("[DelusionTasks] LoadTasks (port): no saved tasks");

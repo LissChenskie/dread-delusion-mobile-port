@@ -155,8 +155,12 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 	public override void Init()
 	{
 	controls = new DelusionInputAsset();
-	DelusionInput.Instance.PageLeft += CheckScrollType_Left;
-	DelusionInput.Instance.PageRight += CheckScrollType_Right;
+	var menuInput = DelusionInput.Instance;
+	if (menuInput != null)
+	{
+		menuInput.PageLeft += CheckScrollType_Left;
+		menuInput.PageRight += CheckScrollType_Right;
+	}
 	InitLayout();
 	UnityEngine.Debug.Log("Delusion Menu Init!");
 	}
@@ -292,9 +296,15 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void AfterRefreshSaveButtons()
 	{
-	if (DelusionManager.Instance.demoMode) demoLoadScreen.SetActive(true);
-	else loadScreen.SetActive(true);
-	DelusionGUI.Instance.GUIChangeEvent();
+	// Порт: экран загрузки открывает только ActivateLoadScreen. RefreshSaveButtons подписан на OnFactChange и
+	// вызывается при любом изменении фактов — раньше это принудительно показывало экран загрузки поверх игры/паузы.
+	bool loadOpen = (loadScreen != null && loadScreen.activeInHierarchy) || (demoLoadScreen != null && demoLoadScreen.activeInHierarchy);
+	if (!loadOpen)
+	{
+		return;
+	}
+	var gui = DelusionGUI.Instance;
+	if (gui != null) gui.GUIChangeEvent();
 	}
 
 	public void ActivateOptionsScreen()
@@ -593,6 +603,5 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 		{
 			quickStartButtons[arrayNum].SetActive(saveDataExists && !corruptData);
 		}
-		UnityEngine.Debug.Log($"[DelusionMenu] slot {slot} exists={saveDataExists} corrupt={corruptData} label='{label}'");
 	}
 }

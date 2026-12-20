@@ -14,6 +14,25 @@ namespace PortBuild
 {
     public static class AndroidBuild
     {
+        // PORT_RELEASE=1 (переменная окружения) или аргумент "-portRelease 1" (его передаёт workflow через customParameters:
+        // game-ci/unity-builder не пробрасывает произвольные переменные окружения внутрь docker-контейнера).
+        private static bool IsReleaseRequested()
+        {
+            if (Environment.GetEnvironmentVariable("PORT_RELEASE") == "1")
+            {
+                return true;
+            }
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == "-portRelease" && args[i + 1] == "1")
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private const string AndroidIdentifier = "com.lovelyhellplace.dreaddelusionport";
         private const string ApkFileName = "DreadDelusionPort-smoke.apk";
 
@@ -556,7 +575,7 @@ namespace PortBuild
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
                 // PORT_RELEASE=1 — сборка без Development (без профайлера/скрипт-дебага).
-                options = Environment.GetEnvironmentVariable("PORT_RELEASE") == "1"
+                options = IsReleaseRequested()
                     ? BuildOptions.None
                     : BuildOptions.Development,
             };

@@ -294,7 +294,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 	public string itemToUseFromJournalNote;
 
 	// Порт (batch42): минимальное рабочее хранение на InventoryData.inventoryDataList (SO сцены).
-	// UI-отображение (Refresh/Fill/Scroll...) остаётся заглушкой до порта CharPanels.
+	// UI-отображение (Refresh/Fill/Scroll...) реализовано в DelusionCharPanels (порт batch58+).
 	private List<ItemInstance> InvList()
 	{
 		if (inventoryData == null)
@@ -334,7 +334,7 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		{
 			list.Clear();
 		}
-		else if (list.Count == 0 && UnityEngine.PlayerPrefs.HasKey("PortSaveInventory"))
+		else if (list.Count == 0 && UnityEngine.PlayerPrefs.HasKey(PortSaveSlots.Key("PortSaveInventory")))
 		{
 			LoadInventoryFromPrefs();
 		}
@@ -759,13 +759,23 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 				equipped = it.isEquipped
 			});
 		}
-		UnityEngine.PlayerPrefs.SetString("PortSaveInventory", UnityEngine.JsonUtility.ToJson(data));
+		UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveInventory"), UnityEngine.JsonUtility.ToJson(data));
 		UnityEngine.PlayerPrefs.Save();
+	}
+
+	// Порт: очистка инвентаря в памяти при переключении на другой/пустой слот сохранения.
+	public void ResetInventoryForNewSlot()
+	{
+		var list = InvList();
+		if (list != null)
+		{
+			list.Clear();
+		}
 	}
 
 	public void LoadInventoryFromPrefs()
 	{
-		string json = UnityEngine.PlayerPrefs.GetString("PortSaveInventory", null);
+		string json = UnityEngine.PlayerPrefs.GetString(PortSaveSlots.Key("PortSaveInventory"), null);
 		if (string.IsNullOrEmpty(json))
 		{
 			UnityEngine.Debug.Log("[DelusionInventory] LoadInventory (port): no saved inventory");

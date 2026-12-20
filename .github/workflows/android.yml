@@ -7,6 +7,11 @@ name: Android APK (smoke)
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Release-сборка (без Development: без профайлера/script debugging, Debug.Log подавлен). Для диагностики по logcat оставьте выключенным."
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -25,20 +30,6 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-latest
     steps:
-      - name: Free disk space (Unity docker image + 2.85GB project + Library import need room)
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: false
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
-
-      - name: Disk space after cleanup
-        run: df -h | head -5
-
       - name: Checkout repo (код, overlay, workflow)
         uses: actions/checkout@v4
 
@@ -57,6 +48,20 @@ jobs:
         env:
           DOTNET_NOLOGO: "1"
           DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+      - name: Free disk space (Unity docker image + 2.85GB project + Library import need room)
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Disk space after cleanup
+        run: df -h | head -5
 
       - name: Ignore generated project in git status (builder dirty-check)
         run: |
@@ -142,6 +147,7 @@ jobs:
           androidKeyaliasPass: android
           allowDirtyBuild: true
           cacheKey: ddmp-smoke-v1
+          customParameters: ${{ inputs.release && '-portRelease 1' || '' }}
 
       - name: Upload APK artifact
         if: always()

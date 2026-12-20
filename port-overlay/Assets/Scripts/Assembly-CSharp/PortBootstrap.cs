@@ -17,6 +17,12 @@ public class PortBootstrap : MonoBehaviour
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
 	private static void Init()
 	{
+		// Порт: в сборке без Development подавляем Debug.Log (оставляем Warning/Error) — на мобильном каждое сообщение
+		// уходит в logcat и крадёт кадры; в проекте ~750 вызовов Log/LogWarning. Development-сборки пишут всё, как раньше.
+		if (!Debug.isDebugBuild)
+		{
+			Debug.unityLogger.filterLogType = LogType.Warning;
+		}
 		var go = new GameObject("PortBootstrap");
 		DontDestroyOnLoad(go);
 		go.AddComponent<PortBootstrap>();
@@ -289,8 +295,9 @@ public class PortBootstrap : MonoBehaviour
 	// при возврате логируем (сейвы появятся с портом DelusionSave).
 	private void OnApplicationQuit()
 	{
+		// Порт: на титульном экране сохранять нечего — иначе свернули/закрыли игру в меню и «пустой» слот получил фантомный сейв.
 		var save = DelusionSave.Instance;
-		if (save != null)
+		if (save != null && MainReady)
 		{
 			save.Save();
 		}
@@ -307,7 +314,7 @@ public class PortBootstrap : MonoBehaviour
 				PortPositionStore.TrySave(PlayerMove.instance);
 			}
 			var save = DelusionSave.Instance;
-			if (save != null)
+			if (save != null && MainReady)
 			{
 				save.Save();
 			}

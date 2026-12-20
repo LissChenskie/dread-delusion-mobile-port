@@ -19,16 +19,24 @@ public static class PortPositionStore
 	{
 		get
 		{
-			return PlayerPrefs.HasKey(KeyX) && PlayerPrefs.HasKey(KeyY) && PlayerPrefs.HasKey(KeyZ);
+			return PlayerPrefs.HasKey(PortSaveSlots.Key(KeyX)) && PlayerPrefs.HasKey(PortSaveSlots.Key(KeyY)) && PlayerPrefs.HasKey(PortSaveSlots.Key(KeyZ));
 		}
 	}
 
 	public static void Clear()
 	{
-		PlayerPrefs.DeleteKey(KeyX);
-		PlayerPrefs.DeleteKey(KeyY);
-		PlayerPrefs.DeleteKey(KeyZ);
+		PlayerPrefs.DeleteKey(PortSaveSlots.Key(KeyX));
+		PlayerPrefs.DeleteKey(PortSaveSlots.Key(KeyY));
+		PlayerPrefs.DeleteKey(PortSaveSlots.Key(KeyZ));
 		PlayerPrefs.Save();
+	}
+
+	// Порт: удаление позиции конкретного слота (стирание сейва в меню, пока активен другой слот).
+	public static void Clear(SaveSlot slot)
+	{
+		PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortPlayerPosX", slot));
+		PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortPlayerPosY", slot));
+		PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortPlayerPosZ", slot));
 	}
 
 	// Сохраняет позицию только если игрок стоит на земле и координаты конечны.
@@ -43,9 +51,9 @@ public static class PortPositionStore
 		{
 			return false;
 		}
-		PlayerPrefs.SetFloat(KeyX, p.x);
-		PlayerPrefs.SetFloat(KeyY, p.y);
-		PlayerPrefs.SetFloat(KeyZ, p.z);
+		PlayerPrefs.SetFloat(PortSaveSlots.Key(KeyX), p.x);
+		PlayerPrefs.SetFloat(PortSaveSlots.Key(KeyY), p.y);
+		PlayerPrefs.SetFloat(PortSaveSlots.Key(KeyZ), p.z);
 		if (flush)
 		{
 			PlayerPrefs.Save();
@@ -60,9 +68,9 @@ public static class PortPositionStore
 		{
 			return false;
 		}
-		PlayerPrefs.SetFloat(KeyX, p.x);
-		PlayerPrefs.SetFloat(KeyY, p.y);
-		PlayerPrefs.SetFloat(KeyZ, p.z);
+		PlayerPrefs.SetFloat(PortSaveSlots.Key(KeyX), p.x);
+		PlayerPrefs.SetFloat(PortSaveSlots.Key(KeyY), p.y);
+		PlayerPrefs.SetFloat(PortSaveSlots.Key(KeyZ), p.z);
 		PlayerPrefs.Save();
 		return true;
 	}
@@ -72,11 +80,11 @@ public static class PortPositionStore
 	{
 		pos = default(Vector3);
 		// Позиция относится к сохранению: без сохранения (новая игра) восстанавливать нечего.
-		if (!HasSaved || !PlayerPrefs.HasKey("PortSaveFacts"))
+		if (!HasSaved || !PlayerPrefs.HasKey(PortSaveSlots.Key("PortSaveFacts")))
 		{
 			return false;
 		}
-		Vector3 p = new Vector3(PlayerPrefs.GetFloat(KeyX), PlayerPrefs.GetFloat(KeyY), PlayerPrefs.GetFloat(KeyZ));
+		Vector3 p = new Vector3(PlayerPrefs.GetFloat(PortSaveSlots.Key(KeyX)), PlayerPrefs.GetFloat(PortSaveSlots.Key(KeyY)), PlayerPrefs.GetFloat(PortSaveSlots.Key(KeyZ)));
 		if (!IsSane(p))
 		{
 			Debug.LogWarning($"[PosStore] saved position {p} is invalid, discarding");

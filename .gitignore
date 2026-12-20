@@ -14,6 +14,7 @@ level[0-9]*
 /Builds/
 /Logs/
 *.csproj
+!port-overlay/ci/StoryCoreTests/*.csproj
 *.sln
 UserSettings/
 MemoryCaptures/
@@ -48,3 +49,6 @@ Desktop.ini
 .vs/
 .idea/
 .vscode/
+# Сборочные артефакты unit-тестов CI
+port-overlay/ci/StoryCoreTests/bin/
+port-overlay/ci/StoryCoreTests/obj/

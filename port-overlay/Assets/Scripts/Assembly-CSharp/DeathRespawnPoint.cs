@@ -43,9 +43,9 @@ public class DeathRespawnPoint : MonoBehaviour, ISaveable
 			var target = spawnPointTransform != null ? spawnPointTransform.position : transform.position;
 			if (float.IsFinite(target.x) && float.IsFinite(target.y) && float.IsFinite(target.z) && target.magnitude < 10000f)
 			{
-				PlayerPrefs.SetFloat("PortPlayerPosX", target.x);
-				PlayerPrefs.SetFloat("PortPlayerPosY", target.y);
-				PlayerPrefs.SetFloat("PortPlayerPosZ", target.z);
+				PlayerPrefs.SetFloat(PortSaveSlots.Key("PortPlayerPosX"), target.x);
+				PlayerPrefs.SetFloat(PortSaveSlots.Key("PortPlayerPosY"), target.y);
+				PlayerPrefs.SetFloat(PortSaveSlots.Key("PortPlayerPosZ"), target.z);
 				PlayerPrefs.Save();
 				Debug.Log($"[DeathRespawn] point '{spawnPointName}' activated at {target}");
 			}

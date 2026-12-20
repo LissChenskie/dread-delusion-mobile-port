@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <!-- Только чистая логика без UnityEngine: компилируем исходники порта напрямую. -->
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Assets/Scripts/Assembly-CSharp/PortStoryCore.cs" Link="PortStoryCore.cs" />
+    <Compile Include="../../Assets/Scripts/Assembly-CSharp/PortSaveKeys.cs" Link="PortSaveKeys.cs" />
+  </ItemGroup>
+
+</Project>

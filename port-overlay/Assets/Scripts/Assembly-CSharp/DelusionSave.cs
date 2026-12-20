@@ -75,6 +75,9 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	private Dictionary<string, object> loadedState;
 
+	// Порт: слот, чьё состояние сейчас лежит в памяти. Нужен, чтобы при смене слота не тащить чужой прогресс в пустой слот.
+	private SaveSlot loadedSlot = SaveSlot.Save1;
+
 	private FactDB m_facts;
 
 	public Action OnFactChange;
@@ -105,7 +108,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		{
 			m_facts = new FactDB();
 		}
-		if (UnityEngine.PlayerPrefs.HasKey("PortSaveFacts"))
+		loadedSlot = saveSlot;
+		if (UnityEngine.PlayerPrefs.HasKey(PortSaveSlots.Key("PortSaveFacts")))
 		{
 			Load();
 		}
@@ -292,14 +296,20 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void Save()
 	{
+		// Порт: слот сменился, а Load() ещё не вызывался — в памяти состояние ДРУГОГО слота. Не перезаписываем им выбранный слот.
+		if (loadedSlot != saveSlot)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionSave] Save skipped: in-memory state belongs to {loadedSlot}, selected slot is {saveSlot} (Load() not called yet)");
+			return;
+		}
 		string json = UnityEngine.JsonUtility.ToJson(Facts.GetFactsSaveData());
 		// Резервная копия предыдущего сейва: если новый окажется повреждённым, Load() откатится на неё.
-		string previous = UnityEngine.PlayerPrefs.GetString("PortSaveFacts", null);
+		string previous = UnityEngine.PlayerPrefs.GetString(PortSaveSlots.Key("PortSaveFacts"), null);
 		if (!string.IsNullOrEmpty(previous))
 		{
-			UnityEngine.PlayerPrefs.SetString("PortSaveFactsBak", previous);
+			UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveFactsBak"), previous);
 		}
-		UnityEngine.PlayerPrefs.SetString("PortSaveFacts", json);
+		UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveFacts"), json);
 		// Batch42: инвентарь — отдельным ключом PortSaveInventory (DelusionInventory).
 		var invSave = DelusionInventory.Instance;
 		if (invSave != null)
@@ -322,9 +332,17 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void Load()
 	{
+		// Порт: слот сменился с момента последнего Load/Save — в памяти состояние другого слота.
+		// Сбрасываем, иначе пустой слот стартует с чужими фактами/инвентарём/задачами, а сохранение перезапишет свой слот чужими данными.
+		if (loadedSlot != saveSlot)
+		{
+			UnityEngine.Debug.Log($"[DelusionSave] slot changed {loadedSlot} -> {saveSlot}: reset in-memory state");
+			loadedSlot = saveSlot;
+			ResetInMemoryState();
+		}
 		// Основной сейв, затем резервная копия. Раньше повреждённый JSON молча оставался навсегда,
 		// а пустой/некорректный объект мог тихо обнулить факты.
-		string[] keys = new string[2] { "PortSaveFacts", "PortSaveFactsBak" };
+		string[] keys = new string[2] { PortSaveSlots.Key("PortSaveFacts"), PortSaveSlots.Key("PortSaveFactsBak") };
 		bool loaded = false;
 		for (int i = 0; i < keys.Length && !loaded; i++)
 		{
@@ -345,7 +363,7 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 				if (i > 0)
 				{
 					UnityEngine.Debug.LogWarning("[DelusionSave] primary save unreadable, restored from backup");
-					UnityEngine.PlayerPrefs.SetString("PortSaveFacts", json);
+					UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveFacts"), json);
 					UnityEngine.PlayerPrefs.Save();
 				}
 			}
@@ -394,9 +412,59 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		return null;
 	}
 
+	// Порт: сейв считается повреждённым, только если запись есть, но НИ основной JSON, НИ резервная копия не читаются.
+	// (Если читается хотя бы резерв — Load() откатится на него.)
 	public bool CheckDataIsCorrupt_Error(SaveSlot slot)
 	{
-		return false;
+		string[] baseKeys = new string[2] { "PortSaveFacts", "PortSaveFactsBak" };
+		bool anyPresent = false;
+		foreach (string baseKey in baseKeys)
+		{
+			string key = PortSaveSlots.Key(baseKey, slot);
+			if (!UnityEngine.PlayerPrefs.HasKey(key))
+			{
+				continue;
+			}
+			anyPresent = true;
+			if (IsReadableFactsJson(UnityEngine.PlayerPrefs.GetString(key, null)))
+			{
+				return false;
+			}
+		}
+		return anyPresent;
+	}
+
+	private static bool IsReadableFactsJson(string json)
+	{
+		if (string.IsNullOrEmpty(json))
+		{
+			return false;
+		}
+		try
+		{
+			return UnityEngine.JsonUtility.FromJson<FactSaveData>(json) != null;
+		}
+		catch (Exception)
+		{
+			return false;
+		}
+	}
+
+	// Порт: полный сброс состояния в памяти (факты, задачи, инвентарь, снимок saveables) под новый/другой слот.
+	private void ResetInMemoryState()
+	{
+		loadedState = new Dictionary<string, object>();
+		var tasksReset = DelusionTasks.Instance;
+		if (tasksReset != null)
+		{
+			tasksReset.Restart();
+		}
+		var invReset = DelusionInventory.Instance;
+		if (invReset != null)
+		{
+			invReset.ResetInventoryForNewSlot();
+		}
+		Facts.ResetFacts();
 	}
 
 	private void CaptureState(Dictionary<string, object> state)
@@ -539,16 +607,16 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 			{
 				continue;
 			}
-			UnityEngine.PlayerPrefs.SetString("PortSaveable_" + pair.Key, typeName + "\n" + payload);
+			UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveable_" + pair.Key), typeName + "\n" + payload);
 			ids.Add(pair.Key);
 		}
-		UnityEngine.PlayerPrefs.SetString("PortSaveableIds", string.Join(";", ids));
+		UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveableIds"), string.Join(";", ids));
 		UnityEngine.Debug.Log($"[DelusionSave] captured {ids.Count} saveable states to prefs");
 	}
 
 	private void RestoreSaveablesFromPrefs()
 	{
-		string idsCsv = UnityEngine.PlayerPrefs.GetString("PortSaveableIds", "");
+		string idsCsv = UnityEngine.PlayerPrefs.GetString(PortSaveSlots.Key("PortSaveableIds"), "");
 		if (string.IsNullOrEmpty(idsCsv))
 		{
 			return;
@@ -564,7 +632,7 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 			{
 				continue;
 			}
-			string raw = UnityEngine.PlayerPrefs.GetString("PortSaveable_" + id, null);
+			string raw = UnityEngine.PlayerPrefs.GetString(PortSaveSlots.Key("PortSaveable_" + id), null);
 			if (string.IsNullOrEmpty(raw))
 			{
 				continue;
@@ -690,26 +758,37 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void DeleteAllDemoSaves()
 	{
-	// Оригинал удаляет файлы Slot1..3.hell; порт хранит сейвы в PlayerPrefs-ключах PortSave*.
-	UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
-	UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
-	UnityEngine.PlayerPrefs.DeleteKey("PortSaveTasks");
-	UnityEngine.PlayerPrefs.DeleteKey("PortSaveInventory");
-	string idsCsv = UnityEngine.PlayerPrefs.GetString("PortSaveableIds", "");
-	if (!string.IsNullOrEmpty(idsCsv))
-	{
-		foreach (var id in idsCsv.Split(';'))
-		{
-			if (!string.IsNullOrEmpty(id)) UnityEngine.PlayerPrefs.DeleteKey("PortSaveable_" + id);
-		}
+		// Оригинал удаляет файлы Slot1..3.hell; порт хранит сейвы в PlayerPrefs-ключах PortSave* (по слотам).
+		DeleteSlotKeys(SaveSlot.Save1);
+		DeleteSlotKeys(SaveSlot.Save2);
+		DeleteSlotKeys(SaveSlot.Save3);
+		UnityEngine.PlayerPrefs.Save();
 	}
-	UnityEngine.PlayerPrefs.DeleteKey("PortSaveableIds");
-	UnityEngine.PlayerPrefs.Save();
+
+	// Порт: удаляет ВСЕ ключи одного слота (факты+резерв, инвентарь, задачи, saveables, позиция).
+	// Раньше «стереть данные» не трогало инвентарь/задачи/saveables — после стирания «новая игра» подхватывала старый инвентарь.
+	private void DeleteSlotKeys(SaveSlot slot)
+	{
+		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveFacts", slot));
+		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveFactsBak", slot));
+		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveTasks", slot));
+		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveInventory", slot));
+		string idsKey = PortSaveSlots.Key("PortSaveableIds", slot);
+		string idsCsv = UnityEngine.PlayerPrefs.GetString(idsKey, "");
+		if (!string.IsNullOrEmpty(idsCsv))
+		{
+			foreach (var id in idsCsv.Split(';'))
+			{
+				if (!string.IsNullOrEmpty(id)) UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveable_" + id, slot));
+			}
+		}
+		UnityEngine.PlayerPrefs.DeleteKey(idsKey);
+		PortPositionStore.Clear(slot);
 	}
 
 	public bool CheckFile(SaveSlot slot)
 	{
-		return UnityEngine.PlayerPrefs.HasKey("PortSaveFacts");
+		return UnityEngine.PlayerPrefs.HasKey(PortSaveSlots.Key("PortSaveFacts", slot));
 	}
 
 	private bool FileExists(string path)
@@ -724,10 +803,13 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 
 	public void EraseData(SaveSlot eraseSlot)
 	{
-		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFacts");
-		UnityEngine.PlayerPrefs.DeleteKey("PortSaveFactsBak");
-		PortPositionStore.Clear();
+		DeleteSlotKeys(eraseSlot);
 		UnityEngine.PlayerPrefs.Save();
+		// Если стёрли слот, чьё состояние сейчас в памяти, сбрасываем его, иначе следующий Save() воскресит стёртые данные.
+		if (eraseSlot == loadedSlot)
+		{
+			ResetInMemoryState();
+		}
 	}
 
 	private void GatherComponentIdentifiers()
