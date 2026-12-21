@@ -339,7 +339,11 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 			rsm.ResetRegions();
 			rsm.AllowLoadingRegions(true);
 		}
-		DelusionInventory.Instance.inventoryData.inventoryDataList.Clear();
+		var invClear = DelusionInventory.Instance;
+		if (invClear != null && invClear.inventoryData != null && invClear.inventoryData.inventoryDataList != null)
+		{
+			invClear.inventoryData.inventoryDataList.Clear();
+		}
 		var airship = AirshipUpgradeSystem.Instance;
 		if (airship != null)
 		{
@@ -817,15 +821,21 @@ public class DelusionManager : MonoSingleton<DelusionManager>
 
 	public void StartGame(string sceneName)
 	{
-	DelusionSettings.Instance.LoadSettings();
-	DelusionGUI.instance.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, false);
-	DelusionSceneControl.Instance.FadeAndLoadScene(sceneName);
-	DelusionAudio.Instance.PlayAudio(DelusionAudio.Instance.gameStart);
-	if (debugMode)
+	// ISIL StartGame: LoadSettings -> ToggleMenuCanvas(inactive) -> FadeAndLoadScene -> звук старта -> (debug) доп. сцена -> ToggleScopeScreen(false).
+	// Порт: каждый вызов защищён от null, чтобы отсутствующий синглтон не обрывал запуск игры посреди цепочки.
+	var startSettings = DelusionSettings.Instance;
+	if (startSettings != null) startSettings.LoadSettings();
+	var startGui = DelusionGUI.instance;
+	if (startGui != null) startGui.ToggleMenuCanvas(DelusionGUI.MenuState.inactive, false);
+	var startScenes = DelusionSceneControl.Instance;
+	if (startScenes != null) startScenes.FadeAndLoadScene(sceneName);
+	var startAudio = DelusionAudio.Instance;
+	if (startAudio != null) startAudio.PlayAudio(startAudio.gameStart);
+	if (debugMode && startScenes != null)
 	{
-		DelusionSceneControl.Instance.LoadAdditiveScene(DelusionSceneControl.Instance.additiveDebugScene);
+		startScenes.LoadAdditiveScene(startScenes.additiveDebugScene);
 	}
-	DelusionGUI.instance.ToggleScopeScreen(false);
+	if (startGui != null) startGui.ToggleScopeScreen(false);
 	gameStartedPending = true;
 	waitingForGameToStart = true;
 	}

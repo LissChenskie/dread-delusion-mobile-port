@@ -177,5 +177,18 @@ public class WorldStartScript : MonoBehaviour
 	// Выдержка [0x181DAFC6C] не разрешена; принята 0.5f.
 	yield return new WaitForSeconds(0.5f);
 	if (questEssentials != null) questEssentials.CheckQuests();
+	// ISIL (DelayedCheckQuests): после проверки квестов выставляются факты персонажа и убийств, затем PlayerEnticeLevel.
+	var booksFacts = DelusionBooks.Instance;
+	if (booksFacts != null)
+	{
+		booksFacts.SetCharacterFacts();
+		booksFacts.SetKillFacts();
+	}
+	var saveFacts = DelusionSave.Instance;
+	var spellFacts = DelusionPlayerSpell.Instance;
+	if (saveFacts != null && saveFacts.Facts != null && spellFacts != null)
+	{
+		saveFacts.Facts.SetFact("PlayerEnticeLevel", spellFacts.EnticePower());
+	}
 	}
 }

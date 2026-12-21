@@ -378,32 +378,36 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
 	}
 
+	// ISIL ToggleMenuCanvas: состояние меню -> menuCanvas/ActivateMenu/hudCanvas -> UpdateMainGameState -> ChangeControlInput -> сброс выделения.
+	// Порт: все обращения к синглтонам/канвасам защищены от null — иначе одно отсутствующее звено обрывало показ заглавного экрана.
 	public void ToggleMenuCanvas(MenuState newMenuState, bool hasSound)
 	{
 	UnityEngine.Debug.Log(string.Format("ToggleMenuCanvas called : {0}", newMenuState));
+	var menu = DelusionMenu.Instance;
 	if (newMenuState == MenuState.inactive)
 	{
 		menuState = MenuState.inactive;
-		menuCanvas.SetActive(false);
-		hudCanvas.SetActive(true);
+		if (menuCanvas != null) menuCanvas.SetActive(false);
+		if (hudCanvas != null) hudCanvas.SetActive(true);
 	}
 	else if (newMenuState == MenuState.pause)
 	{
 		menuState = MenuState.pause;
-		menuCanvas.SetActive(true);
-		DelusionMenu.Instance.ActivateMenu(hasSound);
-		if (DelusionPlayerActions.Instance.equipmentItemUsed != (DelusionPlayerActions.EquipmentItemUsed)2) hudCanvas.SetActive(false);
+		if (menuCanvas != null) menuCanvas.SetActive(true);
+		if (menu != null) menu.ActivateMenu(hasSound);
+		var actions = DelusionPlayerActions.Instance;
+		if (hudCanvas != null && (actions == null || actions.equipmentItemUsed != (DelusionPlayerActions.EquipmentItemUsed)2)) hudCanvas.SetActive(false);
 	}
 	else if (newMenuState == MenuState.title)
 	{
 		menuState = MenuState.title;
-		menuCanvas.SetActive(true);
-		DelusionMenu.Instance.ActivateMenu(hasSound);
-		hudCanvas.SetActive(false);
+		if (menuCanvas != null) menuCanvas.SetActive(true);
+		if (menu != null) menu.ActivateMenu(hasSound);
+		if (hudCanvas != null) hudCanvas.SetActive(false);
 	}
 	UpdateMainGameState();
 	ChangeControlInput();
-	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+	ClearSelectedObject();
 	}
 
 	public void ShowHUDWhileOnAirship(bool show)
@@ -699,21 +703,26 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void ClearSelectedObject()
 	{
-	UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+	// Порт: без EventSystem (например, во время загрузки) ClearSelectedObject роняло ActivateMenu/DisableAllPanels и заглавный экран не включался.
+	var es = UnityEngine.EventSystems.EventSystem.current;
+	if (es != null) es.SetSelectedGameObject(null);
 	}
 
 	public void ChangeControlInput()
 	{
+	if (DelusionInput.Instance == null) return;
 	if (menuState == MenuState.inactive)
 	{
 		if (gamePanelState == GamePanelState.inactive)
 		{
 			if (DelusionInput.Instance != null)
 			{
-				DelusionInput.ActionMapState map = DelusionPlayerActions.Instance.CheckAirshipActive() ? DelusionInput.ActionMapState.Airship : DelusionInput.ActionMapState.Player;
+				var actionsForMap = DelusionPlayerActions.Instance;
+				DelusionInput.ActionMapState map = actionsForMap != null && actionsForMap.CheckAirshipActive() ? DelusionInput.ActionMapState.Airship : DelusionInput.ActionMapState.Player;
 				DelusionInput.Instance.SwitchActionMap(map);
 			}
-			cursorEnabled = DelusionCharPanels.Instance.playerHousePanel.gameObject.activeInHierarchy;
+			var charPanelsForCursor = DelusionCharPanels.Instance;
+			cursorEnabled = charPanelsForCursor != null && charPanelsForCursor.playerHousePanel != null && charPanelsForCursor.playerHousePanel.gameObject.activeInHierarchy;
 		}
 		else if (gamePanelState == GamePanelState.activeSpeech)
 		{
@@ -797,6 +806,7 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	public void UpdateMainGameState()
 	{
+	if (DelusionManager.Instance == null) return;
 	switch (menuState)
 	{
 		case MenuState.pause:

@@ -91,13 +91,24 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 		StartCoroutine(FadeAndSwitchScenes(target));
 	}
 
+	// ISIL DelayedAudioAdd: если аудио-сцена ещё не загружена — лог и аддитивная загрузка.
 	private IEnumerator DelayedAudioAdd()
 	{
+		if (!string.IsNullOrEmpty(audioScene) && !SceneManager.GetSceneByName(audioScene).isLoaded)
+		{
+			Debug.Log("No audio scene loaded");
+			SceneManager.LoadSceneAsync(audioScene, LoadSceneMode.Additive);
+		}
 		yield break;
 	}
 
 	public void LoadAdditiveScene(string sceneName)
 	{
+		// ISIL: сцена грузится, только если имя задано и она ещё не загружена (иначе дубли менеджеров/объектов).
+		if (string.IsNullOrEmpty(sceneName) || SceneManager.GetSceneByName(sceneName).isLoaded)
+		{
+			return;
+		}
 		EnsureOps();
 		var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
 		if (op != null)
@@ -228,6 +239,10 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 			}
 		}
 		var op = SceneManager.LoadSceneAsync(levelName, PortFlags.FaithfulBoot ? LoadSceneMode.Additive : LoadSceneMode.Single);
+		if (op == null)
+		{
+			Debug.LogError("[SceneControl] Unable to load level " + levelName);
+		}
 		lastSingleLoad = op;
 		if (op != null)
 		{
@@ -327,6 +342,12 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 			yield break;
 		}
 		isFading = true;
+		// ISIL Fade: на время затемнения включается загрузочный канвас, а fader блокирует касания (blocksRaycasts).
+		if (loadScreenCanvas != null)
+		{
+			loadScreenCanvas.SetActive(true);
+		}
+		faderCanvasGroup.blocksRaycasts = true;
 		float start = faderCanvasGroup.alpha;
 		float t = 0f;
 		float dur = Mathf.Max(fadeDuration, 0.01f);
@@ -353,6 +374,8 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 			try
 			{
 				faderCanvasGroup.alpha = finalAlpha;
+				// ISIL: по окончании любого фейда касания снова проходят (иначе прозрачный fader глушит меню).
+				faderCanvasGroup.blocksRaycasts = false;
 			}
 			catch (MissingReferenceException)
 			{
