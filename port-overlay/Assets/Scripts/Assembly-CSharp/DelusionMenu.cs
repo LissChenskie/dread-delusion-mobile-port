@@ -181,42 +181,90 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 	if (airshipBindingPanel_2 != null) airshipBindingPanel_2.SetLayout(guiPresent);
 	}
 
+	// ISIL CheckScrollType_Left/Right: не привязано к геймпаду. На панели controls (и при активном меню) листает панели привязок
+	// по кругу (menus->movement->actions->selection->airship1->airship2) со звуком; на остальных панелях при открытом экране выбора количества
+	// двигает слайдер на 10 (OverrideAmountSlider(value -/+ 10)).
 	private void CheckScrollType_Left()
 	{
-		var input = DelusionInput.Instance;
-		if (input != null && input.CheckGamepadActive())
-		{
-			ScrollControlsLeft();
-		}
+		ScrollType(-1);
 	}
 
 	private void CheckScrollType_Right()
 	{
-		var input = DelusionInput.Instance;
-		if (input != null && input.CheckGamepadActive())
+		ScrollType(1);
+	}
+
+	private void ScrollType(int dir)
+	{
+		if (activeMenuPanel != ActiveMenuPanel.controls)
+		{
+			if (confirmAmtScreen != null && confirmAmtScreen.activeInHierarchy && confirmAmtSlider != null)
+			{
+				OverrideAmountSlider((int)confirmAmtSlider.value + dir * 10);
+			}
+			return;
+		}
+		var gui = DelusionGUI.Instance;
+		if (gui == null || gui.menuState == DelusionGUI.MenuState.inactive)
+		{
+			return;
+		}
+		if (dir < 0)
+		{
+			ScrollControlsLeft();
+		}
+		else
 		{
 			ScrollControlsRight();
 		}
+		var audio = DelusionAudio.Instance;
+		if (audio != null)
+		{
+			audio.PlayAudio(audio.contextUpdate);
+		}
 	}
 
+	// ISIL CancelMenuInput: работает только при активном вводе и открытом меню; при открытом confirm — DeactivateConfirmScreen;
+	// root закрывает меню ТОЛЬКО в паузе (на титульном экране «назад» ничего не делает — раньше прятало заглавное меню);
+	// load/options/controls/difficulty -> ActivateMenu(true); resolution -> назад в options со звуком.
 	public void CancelMenuInput()
 	{
+		var input = DelusionInput.Instance;
+		if (input != null && !input.CheckInputActive())
+		{
+			return;
+		}
+		var gui = DelusionGUI.Instance;
+		if (gui == null || gui.menuState == DelusionGUI.MenuState.inactive)
+		{
+			return;
+		}
 		if (confirmScreenActive)
 		{
-			CancelConfirmScreen();
+			DeactivateConfirmScreen();
 			return;
 		}
 		switch (activeMenuPanel)
 		{
-			case ActiveMenuPanel.load:
-			case ActiveMenuPanel.options:
-			case ActiveMenuPanel.controls:
+			case ActiveMenuPanel.root:
+				if (gui.menuState == DelusionGUI.MenuState.pause)
+				{
+					DeactivateMenu();
+				}
+				break;
 			case ActiveMenuPanel.resolution:
-			case ActiveMenuPanel.difficulty:
-				ActivateMenu(false);
+				DisableAllPanels();
+				activeMenuPanel = ActiveMenuPanel.options;
+				if (optionsScreen != null) optionsScreen.SetActive(true);
+				if (optionsRoot != null) optionsRoot.SetActive(true);
+				var settings = DelusionSettings.Instance;
+				if (settings != null) settings.OnMenuEnabled();
+				gui.GUIChangeEvent();
+				var audio = DelusionAudio.Instance;
+				if (audio != null) audio.PlayAudio(audio.menuSelect);
 				break;
 			default:
-				DeactivateMenu();
+				ActivateMenu(true);
 				break;
 		}
 	}
