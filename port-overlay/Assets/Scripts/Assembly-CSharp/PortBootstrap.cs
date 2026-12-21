@@ -1774,7 +1774,7 @@ public static class PortTouchUI
 		MakeButton(uiMenuGroup, "PageLeft", new Vector2(-1520f, 120f), 110f, new Color(0.7f, 0.7f, 0.9f, 0.9f), "PageLeft", "<<");
 		MakeButton(uiMenuGroup, "PageRight", new Vector2(-1650f, 120f), 110f, new Color(0.7f, 0.7f, 0.9f, 0.9f), "PageRight", ">>");
 		MakeButton(uiMenuGroup, "ToggleLandmarks", new Vector2(-1780f, 120f), 110f, new Color(0.6f, 0.9f, 0.8f, 0.9f), "ToggleLandmarks", "LMK");
-		uiMenuGroup.SetActive(false);
+		uiMenuGroup.gameObject.SetActive(false);
 		shipGroup = MakeGroup("ShipButtons", uiRoot);
 		MakeButton(shipGroup, "ShipBoost", new Vector2(-1000f, 300f), 110f, new Color(0.95f, 0.6f, 0.3f, 0.9f), "ShipBoost", "BST");
 		MakeButton(shipGroup, "ShipReverse", new Vector2(-1130f, 300f), 110f, new Color(0.8f, 0.5f, 0.5f, 0.9f), "ShipReverse", "REV");
@@ -1784,7 +1784,7 @@ public static class PortTouchUI
 		MakeButton(shipGroup, "Descend", new Vector2(-1130f, 430f), 110f, new Color(0.5f, 0.7f, 0.9f, 0.9f), "Descend", "DN");
 		MakeButton(shipGroup, "TiltUp", new Vector2(-1260f, 430f), 110f, new Color(0.8f, 0.9f, 0.5f, 0.9f), "TiltUp", "T+");
 		MakeButton(shipGroup, "TiltDown", new Vector2(-1390f, 430f), 110f, new Color(0.8f, 0.9f, 0.5f, 0.9f), "TiltDown", "T-");
-		shipGroup.SetActive(false);
+		shipGroup.gameObject.SetActive(false);
 
 		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
 	}
