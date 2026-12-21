@@ -324,6 +324,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		}
 		// Позиция — только безопасная (на земле, конечные координаты); иначе остаётся прошлая.
 		PortPositionStore.TrySave(PlayerMove.instance, false);
+		// Статы персонажа (statsAsJSON оригинала) — отдельным ключом PortSaveStats.
+		SaveStatsToPrefs();
 		// Batch93: общее ISaveable-состояние всех SaveableObject сцены — в PlayerPrefs.
 		CaptureSaveablesToPrefs();
 		UnityEngine.PlayerPrefs.Save();
@@ -390,6 +392,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		{
 			tasksLoad.LoadTasksFromPrefs();
 		}
+		// Статы персонажа (если в слоте есть PortSaveStats).
+		LoadStatsFromPrefs();
 		// Batch93: восстановить общее ISaveable-состояние SaveableObject сцены.
 		RestoreSaveablesFromPrefs();
 		try
@@ -463,6 +467,12 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		if (invReset != null)
 		{
 			invReset.ResetInventoryForNewSlot();
+		}
+		// Статы предыдущего слота не должны перетекать в пустой/другой слот.
+		var statsReset = DelusionStats.Instance;
+		if (statsReset != null && statsReset.characterStats != null)
+		{
+			statsReset.characterStats.ResetStats();
 		}
 		Facts.ResetFacts();
 	}
@@ -773,6 +783,7 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveFactsBak", slot));
 		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveTasks", slot));
 		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveInventory", slot));
+		UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveStats", slot));
 		string idsKey = PortSaveSlots.Key("PortSaveableIds", slot);
 		string idsCsv = UnityEngine.PlayerPrefs.GetString(idsKey, "");
 		if (!string.IsNullOrEmpty(idsCsv))
@@ -796,9 +807,63 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		return false;
 	}
 
+	// ISIL CheckComplete: читает statsAsJSON слота в CharacterStats и возвращает (totalDelusions, charHardMode).
+	// Порт хранит JSON статов в PlayerPrefs ("PortSaveStats" по слотам). Нет записи — (0, false).
 	public (int, bool) CheckComplete(SaveSlot slot)
 	{
-		return default;
+		try
+		{
+			string json = UnityEngine.PlayerPrefs.GetString(PortSaveSlots.Key("PortSaveStats", slot), null);
+			if (string.IsNullOrEmpty(json))
+			{
+				return (0, false);
+			}
+			var summary = UnityEngine.JsonUtility.FromJson<PortStatsSummary>(json);
+			return summary == null ? (0, false) : (summary.totalDelusions, summary.charHardMode);
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionSave] CheckComplete({slot}) failed: {ex.Message}");
+			return (0, false);
+		}
+	}
+
+	// Порт: JSON статов персонажа (оригинал кладёт его в состояние под ключом "statsAsJSON").
+	// Раньше порт не сохранял CharacterStats вообще: здоровье, монеты, атрибуты, делюзии и сложность терялись при перезапуске.
+	private void SaveStatsToPrefs()
+	{
+		try
+		{
+			var ds = DelusionStats.Instance;
+			if (ds == null || ds.characterStats == null)
+			{
+				return;
+			}
+			UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveStats"), UnityEngine.JsonUtility.ToJson(ds.characterStats));
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionSave] SaveStats failed: {ex.Message}");
+		}
+	}
+
+	private void LoadStatsFromPrefs()
+	{
+		try
+		{
+			string json = UnityEngine.PlayerPrefs.GetString(PortSaveSlots.Key("PortSaveStats"), null);
+			var ds = DelusionStats.Instance;
+			if (string.IsNullOrEmpty(json) || ds == null || ds.characterStats == null)
+			{
+				return;
+			}
+			UnityEngine.JsonUtility.FromJsonOverwrite(json, ds.characterStats);
+			ds.RefreshStats();
+		}
+		catch (Exception ex)
+		{
+			UnityEngine.Debug.LogWarning($"[DelusionSave] LoadStats failed: {ex.Message}");
+		}
 	}
 
 	public void EraseData(SaveSlot eraseSlot)
@@ -815,4 +880,13 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 	private void GatherComponentIdentifiers()
 	{
 	}
+}
+
+// Порт: минимальный срез CharacterStats для списка слотов (JsonUtility игнорирует остальные поля).
+[Serializable]
+public class PortStatsSummary
+{
+	public int totalDelusions;
+
+	public bool charHardMode;
 }

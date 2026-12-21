@@ -1,8 +1,9 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// Порт: минимальная реализация PreBoot (Android): после инициализации платформы
-// асинхронно грузит nextScene (в сцене значение "DelusionBoot").
+// Восстановлено по ISIL: Start сразу запускает LoadSceneAsync(nextScene) с allowSceneActivation=false,
+// инициализация платформы переводит state в Initialized, Update переводит в Complete и разрешает активацию сцены.
+// На Android платформа (Steam/консоли) отсутствует, поэтому Platform_OnInitialized вызывается сразу из Start.
 public class DelusionPreBoot : MonoBehaviour
 {
 	private enum State
@@ -34,27 +35,27 @@ public class DelusionPreBoot : MonoBehaviour
 
 	private void Start()
 	{
+		if (!string.IsNullOrEmpty(nextScene))
+		{
+			Debug.Log($"[PreBoot] loading next scene '{nextScene}' (activation deferred)");
+			sceneLoadOp = SceneManager.LoadSceneAsync(nextScene);
+			if (sceneLoadOp != null)
+			{
+				sceneLoadOp.allowSceneActivation = false;
+			}
+		}
 		Platform_OnInitialized();
 	}
 
 	private void Update()
 	{
-		switch (state)
+		if (state == State.Initialized)
 		{
-			case State.Start:
-				if (AuxilliaryInitializationsComplete())
-				{
-					Debug.Log($"[PreBoot] loading next scene '{nextScene}'");
-					sceneLoadOp = SceneManager.LoadSceneAsync(nextScene, LoadSceneMode.Single);
-					state = State.Initialized;
-				}
-				break;
-			case State.Initialized:
-				if (sceneLoadOp != null && sceneLoadOp.isDone)
-				{
-					state = State.Complete;
-				}
-				break;
+			state = State.Complete;
+			if (sceneLoadOp != null)
+			{
+				sceneLoadOp.allowSceneActivation = true;
+			}
 		}
 	}
 
@@ -66,6 +67,10 @@ public class DelusionPreBoot : MonoBehaviour
 	private void Platform_OnInitialized()
 	{
 		platformInitialized = true;
+		if (state == State.Start)
+		{
+			state = State.Initialized;
+		}
 		Debug.Log("[PreBoot] platform initialized (Android port: no Steam/console init)");
 	}
 

@@ -579,17 +579,33 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 		AfterRefreshSaveButtons();
 	}
 
+	// Восстановлено по ISIL ToggleSaveButtons: подпись слота "<имя> - <делюзии> <DELUSIONS>\n<режим>",
+	// пустой слот — EMPTY_SLOT, повреждённый — CORRUPT_DATA; кнопка стирания у занятого и повреждённого слота,
+	// быстрый старт (quickStartButtons) всегда выключен.
 	public void ToggleSaveButtons(SaveSlot slot, int arrayNum, string slotNum, bool saveDataExists, bool corruptData)
 	{
 		var tf = DelusionTextFiles.Instance;
-		string label = tf != null ? tf.GetText(slotNum) : slotNum;
+		string label;
+		bool eraseVisible;
 		if (corruptData)
 		{
-			label = "CORRUPT";
+			label = tf != null ? tf.GetText("CORRUPT_DATA") : "CORRUPT_DATA";
+			eraseVisible = true;
 		}
 		else if (!saveDataExists)
 		{
-			label = label + " (EMPTY)";
+			label = tf != null ? tf.GetText("EMPTY_SLOT") : "EMPTY_SLOT";
+			eraseVisible = false;
+		}
+		else
+		{
+			var save = DelusionSave.Instance;
+			var done = save != null ? save.CheckComplete(slot) : (0, false);
+			string name = tf != null ? tf.GetText(slotNum) : slotNum;
+			string delusions = tf != null ? tf.GetText("DELUSIONS") : "DELUSIONS";
+			string mode = tf != null ? tf.GetText(done.Item2 ? "HARD_MODE_SHORT" : "NORMAL_MODE_SHORT") : "";
+			label = string.Concat(name, " - ", done.Item1.ToString(), " ", delusions, "\n", mode);
+			eraseVisible = true;
 		}
 		if (saveSlotText != null && arrayNum >= 0 && arrayNum < saveSlotText.Length && saveSlotText[arrayNum] != null)
 		{
@@ -597,11 +613,11 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 		}
 		if (eraseSaveButtons != null && arrayNum >= 0 && arrayNum < eraseSaveButtons.Length && eraseSaveButtons[arrayNum] != null)
 		{
-			eraseSaveButtons[arrayNum].SetActive(saveDataExists && !corruptData);
+			eraseSaveButtons[arrayNum].SetActive(eraseVisible);
 		}
 		if (quickStartButtons != null && arrayNum >= 0 && arrayNum < quickStartButtons.Length && quickStartButtons[arrayNum] != null)
 		{
-			quickStartButtons[arrayNum].SetActive(saveDataExists && !corruptData);
+			quickStartButtons[arrayNum].SetActive(false);
 		}
 	}
 }

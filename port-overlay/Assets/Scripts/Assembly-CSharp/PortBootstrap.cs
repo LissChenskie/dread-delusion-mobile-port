@@ -420,7 +420,14 @@ public class PortBootstrap : MonoBehaviour
 		// Batch23: Attack — смена оружия + взмах рига; Interact — рейкаст вперёд.
 		if (MainReady)
 		{
-			if (SimpleInput.GetButtonDown("Attack"))
+			PortTouchUI.UpdateContextButtons();
+		}
+		// Атака/каст/блок идут через DelusionInput -> DelusionPlayerActions (подписки Attack/Spell/Block). Прямые вызовы из
+		// этого Update дублировали каждое нажатие (двойной удар/каст/блок), поэтому оставлены только как запасной путь.
+		bool legacyCombatInput = DelusionPlayerActions.instance == null;
+		if (MainReady)
+		{
+			if (legacyCombatInput && SimpleInput.GetButtonDown("Attack"))
 			{
 				// Batch30: тап = взмах + урон рейкастом; дабл-тап = смена оружия (игровой комбат — отдельный этап).
 				float now = Time.unscaledTime;
@@ -440,12 +447,12 @@ public class PortBootstrap : MonoBehaviour
 				InteractForward();
 			}
 			// Batch56: каст экипированного спелла по кнопке CastSpell.
-			if (SimpleInput.GetButtonDown("CastSpell"))
+			if (legacyCombatInput && SimpleInput.GetButtonDown("CastSpell"))
 			{
 				CastEquippedSpell();
 			}
 			// Batch55: блок оружия по удерживаемой кнопке Block (тач-кнопка появится с вводом).
-			var weaponsBlock = DelusionPlayerWeapons.Instance;
+			var weaponsBlock = legacyCombatInput ? DelusionPlayerWeapons.Instance : null;
 			if (weaponsBlock != null)
 			{
 				if (SimpleInput.GetButtonDown("Block"))
@@ -1748,6 +1755,36 @@ public static class PortTouchUI
 		// Пауза и инвентарь (DelusionGUI.Update читает SimpleInput "Pause"/"Inventory"): раньше экранных кнопок не было.
 		MakeTopButton(uiRoot, "Pause", new Vector2(-80f, -80f), 100f, new Color(0.85f, 0.85f, 0.85f, 0.85f), "Pause", "II");
 		MakeTopButton(uiRoot, "Inventory", new Vector2(-200f, -80f), 100f, new Color(0.9f, 0.75f, 0.4f, 0.85f), "Inventory", "INV");
+		// Остальные действия карты Player, которые читает DelusionInput (раньше экранных кнопок для них не было).
+		MakeButton(uiRoot, "Block", new Vector2(-830f, 330f), 110f, new Color(0.45f, 0.55f, 0.75f, 0.9f), "Block", "BLK");
+		MakeButton(uiRoot, "CastSpell", new Vector2(-850f, 180f), 110f, new Color(0.7f, 0.3f, 0.85f, 0.9f), "CastSpell", "SPL");
+		MakeTopButton(uiRoot, "Map", new Vector2(-320f, -80f), 100f, new Color(0.5f, 0.8f, 0.6f, 0.85f), "Map", "MAP");
+		MakeTopButton(uiRoot, "SwitchWeapon", new Vector2(-440f, -80f), 100f, new Color(0.85f, 0.55f, 0.5f, 0.85f), "SwitchWeapon", "WPN");
+		MakeTopButton(uiRoot, "SwitchSpell", new Vector2(-560f, -80f), 100f, new Color(0.75f, 0.5f, 0.85f, 0.85f), "SwitchSpell", "SPL>");
+		MakeTopButton(uiRoot, "SwitchItem", new Vector2(-680f, -80f), 100f, new Color(0.6f, 0.75f, 0.85f, 0.85f), "SwitchItem", "ITM>");
+		MakeTopButton(uiRoot, "Item", new Vector2(-800f, -80f), 100f, new Color(0.6f, 0.85f, 0.75f, 0.85f), "Item", "USE");
+		MakeTopButton(uiRoot, "HolsterWeapon", new Vector2(-920f, -80f), 100f, new Color(0.8f, 0.8f, 0.8f, 0.85f), "HolsterWeapon", "HOL");
+
+		// Контекстные группы: меню (карта UI) и дирижабль (карта Airship) — показываются по DelusionInput.actionMapState.
+		uiMenuGroup = MakeGroup("UIMenuButtons", uiRoot);
+		MakeButton(uiMenuGroup, "Cancel", new Vector2(-1000f, 120f), 110f, new Color(0.9f, 0.4f, 0.4f, 0.9f), "Cancel", "BACK");
+		MakeButton(uiMenuGroup, "Confirm", new Vector2(-1130f, 120f), 110f, new Color(0.4f, 0.9f, 0.5f, 0.9f), "Confirm", "OK");
+		MakeButton(uiMenuGroup, "PanelLeft", new Vector2(-1260f, 120f), 110f, new Color(0.8f, 0.8f, 0.5f, 0.9f), "PanelLeft", "<");
+		MakeButton(uiMenuGroup, "PanelRight", new Vector2(-1390f, 120f), 110f, new Color(0.8f, 0.8f, 0.5f, 0.9f), "PanelRight", ">");
+		MakeButton(uiMenuGroup, "PageLeft", new Vector2(-1520f, 120f), 110f, new Color(0.7f, 0.7f, 0.9f, 0.9f), "PageLeft", "<<");
+		MakeButton(uiMenuGroup, "PageRight", new Vector2(-1650f, 120f), 110f, new Color(0.7f, 0.7f, 0.9f, 0.9f), "PageRight", ">>");
+		MakeButton(uiMenuGroup, "ToggleLandmarks", new Vector2(-1780f, 120f), 110f, new Color(0.6f, 0.9f, 0.8f, 0.9f), "ToggleLandmarks", "LMK");
+		uiMenuGroup.SetActive(false);
+		shipGroup = MakeGroup("ShipButtons", uiRoot);
+		MakeButton(shipGroup, "ShipBoost", new Vector2(-1000f, 300f), 110f, new Color(0.95f, 0.6f, 0.3f, 0.9f), "ShipBoost", "BST");
+		MakeButton(shipGroup, "ShipReverse", new Vector2(-1130f, 300f), 110f, new Color(0.8f, 0.5f, 0.5f, 0.9f), "ShipReverse", "REV");
+		MakeButton(shipGroup, "ShipExit", new Vector2(-1260f, 300f), 110f, new Color(0.9f, 0.4f, 0.4f, 0.9f), "ShipExit", "EXIT");
+		MakeButton(shipGroup, "ShipRecenterCamera", new Vector2(-1390f, 300f), 110f, new Color(0.6f, 0.8f, 0.9f, 0.9f), "ShipRecenterCamera", "CAM");
+		MakeButton(shipGroup, "Ascend", new Vector2(-1000f, 430f), 110f, new Color(0.5f, 0.9f, 0.6f, 0.9f), "Ascend", "UP");
+		MakeButton(shipGroup, "Descend", new Vector2(-1130f, 430f), 110f, new Color(0.5f, 0.7f, 0.9f, 0.9f), "Descend", "DN");
+		MakeButton(shipGroup, "TiltUp", new Vector2(-1260f, 430f), 110f, new Color(0.8f, 0.9f, 0.5f, 0.9f), "TiltUp", "T+");
+		MakeButton(shipGroup, "TiltDown", new Vector2(-1390f, 430f), 110f, new Color(0.8f, 0.9f, 0.5f, 0.9f), "TiltDown", "T-");
+		shipGroup.SetActive(false);
 
 		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
 	}
@@ -1842,6 +1879,42 @@ public static class PortTouchUI
 		joyGo.SetActive(true);
 	}
 
+	private static Transform uiMenuGroup;
+
+	private static Transform shipGroup;
+
+	private static Transform MakeGroup(string name, Transform parent)
+	{
+		var go = MakeUiObject(name, parent, true);
+		var rt = (RectTransform)go.transform;
+		rt.anchorMin = Vector2.zero;
+		rt.anchorMax = Vector2.one;
+		rt.offsetMin = Vector2.zero;
+		rt.offsetMax = Vector2.zero;
+		return rt;
+	}
+
+	// Показывает кнопки меню в карте UI и кнопки дирижабля в карте Airship (в Player обе группы скрыты).
+	public static void UpdateContextButtons()
+	{
+		if (uiMenuGroup == null || shipGroup == null)
+		{
+			return;
+		}
+		var input = DelusionInput.Instance;
+		var st = input != null ? input.actionMapState : DelusionInput.ActionMapState.Player;
+		bool ui = st == DelusionInput.ActionMapState.UI;
+		bool ship = st == DelusionInput.ActionMapState.Airship;
+		if (uiMenuGroup.gameObject.activeSelf != ui)
+		{
+			uiMenuGroup.gameObject.SetActive(ui);
+		}
+		if (shipGroup.gameObject.activeSelf != ship)
+		{
+			shipGroup.gameObject.SetActive(ship);
+		}
+	}
+
 	private static void SetPrivateField(object target, string fieldName, object value)
 	{
 		var f = target.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
@@ -1904,7 +1977,7 @@ public static class PortTouchUI
 		go.SetActive(true);
 	}
 
-	private static void MakeButton(Transform parent, string name, Vector2 anchoredPos, float size, Color color, string simpleButtonName)
+	private static void MakeButton(Transform parent, string name, Vector2 anchoredPos, float size, Color color, string simpleButtonName, string label = null)
 	{
 		var go = MakeUiObject(name, parent, false);
 		var rt = (RectTransform)go.transform;
@@ -1918,6 +1991,30 @@ public static class PortTouchUI
 		img.raycastTarget = true;
 		var btn = go.AddComponent<ButtonInputUI>();
 		btn.button = new SimpleInput.ButtonInput(simpleButtonName);
+		if (label != null)
+		{
+			try
+			{
+				var textGo = MakeUiObject(name + "Label", go.transform, false);
+				var trt = (RectTransform)textGo.transform;
+				trt.anchorMin = Vector2.zero;
+				trt.anchorMax = Vector2.one;
+				trt.offsetMin = Vector2.zero;
+				trt.offsetMax = Vector2.zero;
+				var text = textGo.AddComponent<Text>();
+				text.text = label;
+				text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+				text.fontSize = 32;
+				text.alignment = TextAnchor.MiddleCenter;
+				text.color = Color.black;
+				text.raycastTarget = false;
+				textGo.SetActive(true);
+			}
+			catch (System.Exception ex)
+			{
+				Debug.LogWarning("[PortBoot] button label failed: " + ex.Message);
+			}
+		}
 		go.SetActive(true);
 	}
 }
