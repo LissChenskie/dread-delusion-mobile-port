@@ -142,6 +142,11 @@ public class CharacterStats : ScriptableObject
 	{
 		ClearBuffs();
 		charWorldState = CharWorldState.NewGame;
+		// ISIL ResetStats обнуляет и предысторию. Без этого оставались значения из экспортированного
+		// CharacterStats.asset (сейв разработчика), и создание персонажа пропускалось.
+		charStoryYouth = CharBackstoryStat.None;
+		charStoryCareer = CharBackstoryStat.None;
+		charStoryDownfall = CharBackstoryStat.None;
 		daysPlayed = 0;
 		charHardMode = false;
 		coin = 0;

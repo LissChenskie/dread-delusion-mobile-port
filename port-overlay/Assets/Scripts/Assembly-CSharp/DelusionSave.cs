@@ -195,6 +195,11 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		UnityEngine.Debug.Log($"[DelusionSave] slot {slot} selected, has save={exists}");
 		if (!exists)
 		{
+			// Пустой слот = новая игра: убрать остатки позиции/статов и сбросить персонажа в памяти.
+			PortPositionStore.Clear(slot);
+			UnityEngine.PlayerPrefs.DeleteKey(PortSaveSlots.Key("PortSaveStats", slot));
+			var freshStats = DelusionStats.Instance;
+			if (freshStats != null && freshStats.characterStats != null) freshStats.characterStats.ResetStats();
 			var menu = DelusionMenu.Instance;
 			if (menu != null)
 			{
