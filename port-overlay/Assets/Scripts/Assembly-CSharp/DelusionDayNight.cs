@@ -318,6 +318,12 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 		{
 			ds.characterStats.daysPlayed++;
 			days = ds.characterStats.daysPlayed;
+			// ISIL DayHasPassed: больше 9 прожитых дней — ачивка "37_DAYS" и факт "StayTenDays".
+			var dmDays = DelusionManager.Instance;
+			if (days > 9 && dmDays != null)
+			{
+				dmDays.TriggerSteamAchievement_AndFact("37_DAYS", "StayTenDays");
+			}
 		}
 		var save = DelusionSave.Instance;
 		if (save != null && save.Facts != null)

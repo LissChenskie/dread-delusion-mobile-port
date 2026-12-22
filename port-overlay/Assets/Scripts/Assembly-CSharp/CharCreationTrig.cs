@@ -31,7 +31,7 @@ public class CharCreationTrig : MonoBehaviour
 					var books = DelusionBooks.Instance;
 					if (books != null)
 					{
-						books.CharCreateNoteClosed();
+						books.StartCharCreation(); // ISIL: выход из зоны тоже вызывает StartCharCreation; юность открывает закрытие записки (BookButtonExit)
 					}
 				}
 	}

@@ -704,6 +704,16 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 
 	public void BookButtonExit()
 	{
+		// Оригинал действует только в режиме книги (иначе лишь предупреждение). Метод подписан на Inventory/Menu,
+		// поэтому без проверки он срабатывал на каждое нажатие инвентаря/паузы.
+		// Условие порта (значение проверки в ISIL не опознано): открыта книга/записка.
+		var guiMode = DelusionGUI.instance;
+		if (guiMode != null && !bookHasLoaded
+			&& guiMode.gamePanelState != DelusionGUI.GamePanelState.activeBook
+			&& guiMode.gamePanelState != DelusionGUI.GamePanelState.activeQuestNote)
+		{
+			return;
+		}
 		bookHasLoaded = false;
 		var pm = PlayerMove.instance;
 		if (pm != null)
@@ -723,6 +733,24 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 		catch (Exception ex)
 		{
 			UnityEngine.Debug.LogWarning($"[DelusionBooks] RefreshLibrary failed: {ex.Message}");
+		}
+		// ISIL BookButtonExit: закрытие пролога ведёт к выбору юности, иначе стадия сбрасывается; затем финал демо.
+		if (currentCharStoryStage == CharStoryStage.Prelude)
+		{
+			CharacterCreateYouth();
+		}
+		else
+		{
+			currentCharStoryStage = CharStoryStage.Inactive;
+		}
+		if (demoFinalNoteActive)
+		{
+			var dmDemo = DelusionManager.Instance;
+			if (dmDemo != null)
+			{
+				dmDemo.DemoComplete();
+			}
+			demoFinalNoteActive = false;
 		}
 	}
 
@@ -1212,22 +1240,16 @@ public class DelusionBooks : MonoSingleton<DelusionBooks>
 	button.UpdateText(titleText, storyTextLocalized, statTitleText, statText);
 	}
 
+	// ISIL: Career -> юность, Downfall -> карьера, на остальных стадиях ничего.
 	public void CharStoryBackBtn()
 	{
 		switch (currentCharStoryStage)
 		{
-			case CharStoryStage.Downfall:
-				CharacterCreateCareer();
-				break;
 			case CharStoryStage.Career:
 				CharacterCreateYouth();
 				break;
-			case CharStoryStage.Prelude:
-				CharacterCreateDownfall();
-				break;
-			default:
-				currentCharStoryStage = CharStoryStage.Youth;
-				GenerateCoreButtons();
+			case CharStoryStage.Downfall:
+				CharacterCreateCareer();
 				break;
 		}
 	}
