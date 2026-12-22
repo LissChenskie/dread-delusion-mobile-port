@@ -342,11 +342,8 @@ public class DelusionSceneControl : MonoSingleton<DelusionSceneControl>
 			yield break;
 		}
 		isFading = true;
-		// ISIL Fade: на время затемнения включается загрузочный канвас, а fader блокирует касания (blocksRaycasts).
-		if (loadScreenCanvas != null)
-		{
-			loadScreenCanvas.SetActive(true);
-		}
+		// ISIL Fade: на время затемнения fader блокирует касания (blocksRaycasts).
+		// Загрузочный канвас здесь НЕ включаем: после фейда его никто не выключал и картинка загрузки зависала.
 		faderCanvasGroup.blocksRaycasts = true;
 		float start = faderCanvasGroup.alpha;
 		float t = 0f;

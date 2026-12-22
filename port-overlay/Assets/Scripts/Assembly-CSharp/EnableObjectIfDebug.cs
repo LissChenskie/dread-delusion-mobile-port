@@ -35,7 +35,9 @@ public class EnableObjectIfDebug : MonoBehaviour
 	private void ToggleObjects()
 	{
 		hasBeenInitialized = true;
-				bool isDebug = UnityEngine.Debug.isDebugBuild;
+				// Порт: тестовый APK — Development Build, поэтому isDebugBuild открывал в меню кнопки Test 1/2/3,
+				// запускающие DelusionCombatTest вместо кампании. На телефоне отладочные объекты всегда скрыты.
+				bool isDebug = UnityEngine.Debug.isDebugBuild && !Application.isMobilePlatform;
 				bool shouldEnable = false;
 				switch (debugModeToCheck)
 				{
