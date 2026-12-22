@@ -114,6 +114,11 @@ jobs:
         run: |
           python3 port-overlay/ci/remap_guids.py game-project port-overlay/ci/dll-map.json port-overlay/ci/package-map.json
 
+      # Шейдеры TMP в экспорте — пустышки (квадраты вместо букв): подставляем настоящие из пакета.
+      - name: Real TextMeshPro shaders
+        run: |
+          python3 port-overlay/ci/real_tmp_shaders.py game-project
+
       # Ключ v2 возвращён: v3 (холодный) дважды убивал раннер по памяти (exit 137)
       # на полной переимпортации 50k ассетов. Ротацию делать только с прогревом.
       - name: Restore Unity Library cache

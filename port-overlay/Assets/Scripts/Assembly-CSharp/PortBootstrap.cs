@@ -1952,6 +1952,38 @@ public static class PortTouchUI
 		var st = input != null ? input.actionMapState : DelusionInput.ActionMapState.Player;
 		bool ui = st == DelusionInput.ActionMapState.UI;
 		bool ship = st == DelusionInput.ActionMapState.Airship;
+		// Джойстики занимают почти весь экран поверх игрового UI (sortingOrder 30000) и забирали все касания,
+		// поэтому при открытой панели/меню игровое управление прячется.
+		var gui = DelusionGUI.instance;
+		var panel = gui != null ? gui.gamePanelState : DelusionGUI.GamePanelState.inactive;
+		bool paused = gui != null && gui.menuState != DelusionGUI.MenuState.inactive;
+		bool blocked = paused || panel != DelusionGUI.GamePanelState.inactive;
+		bool creating = panel == DelusionGUI.GamePanelState.activeCharCreation || panel == DelusionGUI.GamePanelState.activeQuestNote;
+		var controls = uiMenuGroup.parent;
+		for (int i = 0; i < controls.childCount; i++)
+		{
+			var child = controls.GetChild(i);
+			if (child == uiMenuGroup || child == shipGroup)
+			{
+				continue;
+			}
+			bool show = !blocked;
+			if (child.name == "Pause" || child.name == "Inventory")
+			{
+				// Нужны, чтобы закрыть журнал/инвентарь и паузу.
+				show = !blocked || paused || panel == DelusionGUI.GamePanelState.activePanel;
+			}
+			else if (child.name == "Interact")
+			{
+				show = !blocked || panel == DelusionGUI.GamePanelState.activeSpeech;
+			}
+			if (child.gameObject.activeSelf != show)
+			{
+				child.gameObject.SetActive(show);
+			}
+		}
+		ui &= !creating;
+		ship &= !blocked;
 		if (uiMenuGroup.gameObject.activeSelf != ui)
 		{
 			uiMenuGroup.gameObject.SetActive(ui);
