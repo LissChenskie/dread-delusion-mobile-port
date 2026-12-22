@@ -280,6 +280,8 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 		}
 	}
 
+	// ISIL: OnRegionChanged — обработчик события DelusionRegions.OnAnyRegionChange и из Update после Load/Unload НЕ вызывается.
+	// Прямой вызов здесь при currentMasterRegion=None сразу помечал загружаемый регион на выгрузку (игрок оставался в пустом небе).
 	private void ProcessPending()
 	{
 		EnsureRegions();
@@ -287,17 +289,11 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 		{
 			if (r.needsLoading && IsLoadingAllowed(r.region))
 			{
-				if (r.Load())
-				{
-					OnRegionChanged();
-				}
+				r.Load();
 			}
 			else if (r.needsUnloading && allowUnloading)
 			{
-				if (r.Unload())
-				{
-					OnRegionChanged();
-				}
+				r.Unload();
 			}
 		}
 	}
