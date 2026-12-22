@@ -169,19 +169,41 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		StartGameScene(saveSlot, sc != null ? sc.mainPlayScene : null);
 	}
 
+	// ISIL SaveSlotOne/Two/Three: quickStartingGame=false, выбор слота; пустой слот -> экран сложности,
+	// занятый -> сразу загрузка игры. Раньше порт только запоминал номер слота, и нажатие на слот ничего не делало.
 	public void SaveSlotOne()
 	{
-		saveSlot = SaveSlot.Save1;
+		SelectSlot(SaveSlot.Save1);
 	}
 
 	public void SaveSlotTwo()
 	{
-		saveSlot = SaveSlot.Save2;
+		SelectSlot(SaveSlot.Save2);
 	}
 
 	public void SaveSlotThree()
 	{
-		saveSlot = SaveSlot.Save3;
+		SelectSlot(SaveSlot.Save3);
+	}
+
+	private void SelectSlot(SaveSlot slot)
+	{
+		var dm = DelusionManager.Instance;
+		if (dm != null) dm.quickStartingGame = false;
+		saveSlot = slot;
+		bool exists = CheckFile(slot);
+		UnityEngine.Debug.Log($"[DelusionSave] slot {slot} selected, has save={exists}");
+		if (!exists)
+		{
+			var menu = DelusionMenu.Instance;
+			if (menu != null)
+			{
+				menu.ActivateDifficultyScreen();
+				return;
+			}
+			UnityEngine.Debug.LogError("[DelusionSave] DelusionMenu missing: difficulty screen unavailable, starting with current difficulty");
+		}
+		StartNewGame(slot);
 	}
 
 	public void StartNormalMode()
@@ -473,6 +495,9 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		if (statsReset != null && statsReset.characterStats != null)
 		{
 			statsReset.characterStats.ResetStats();
+			// ResetStats гасит charHardMode, а сложность выбирается ДО Load() — возвращаем выбор игрока.
+			var dmMode = DelusionManager.Instance;
+			if (dmMode != null) statsReset.characterStats.charHardMode = dmMode.hardMode;
 		}
 		Facts.ResetFacts();
 	}
@@ -858,6 +883,8 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 				return;
 			}
 			UnityEngine.JsonUtility.FromJsonOverwrite(json, ds.characterStats);
+			var dmLoaded = DelusionManager.Instance;
+			if (dmLoaded != null) dmLoaded.hardMode = ds.characterStats.charHardMode;
 			ds.RefreshStats();
 		}
 		catch (Exception ex)
