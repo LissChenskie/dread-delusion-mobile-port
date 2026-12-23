@@ -35,8 +35,11 @@ public class RegionDetector : MonoBehaviour
 				subRegions = new HashSet<DreadSubRegions>();
 	}
 
-	private Collider[] m_overlapBuffer = new Collider[32];
+	private Collider[] m_overlapBuffer = new Collider[512];
 	private float m_refreshTimer;
+
+	// Время последнего прохода: триггеры выходят из зоны только если детектор действительно работает.
+	public static float LastRunFixedTime = -100f;
 
 	private void FixedUpdate()
 	{
@@ -47,6 +50,7 @@ public class RegionDetector : MonoBehaviour
 			return;
 		}
 		m_refreshTimer = 0f;
+		LastRunFixedTime = Time.fixedTime;
 		RefreshRegions(colliders != null ? colliders.Length : 0);
 	}
 
@@ -58,7 +62,7 @@ public class RegionDetector : MonoBehaviour
 				subRegions.Clear();
 				if (m_overlapBuffer == null)
 				{
-					m_overlapBuffer = new Collider[32];
+					m_overlapBuffer = new Collider[512];
 				}
 				int hitCount = Physics.OverlapBoxNonAlloc(transform.position + center, halfExtents.sqrMagnitude > 0f ? halfExtents : Vector3.one * 2f, m_overlapBuffer, Quaternion.identity, mask, QueryTriggerInteraction.Collide);
 				for (int hi = 0; hi < hitCount; hi++)
@@ -73,6 +77,8 @@ public class RegionDetector : MonoBehaviour
 					{
 						masterRegions.Add(trigger.thisMasterRegion);
 						subRegions.Add(trigger.thisSubRegion);
+						// ISIL RegionDetector.FixedUpdate: отметить триггер, внутри которого игрок.
+						trigger.BeInside();
 					}
 				}
 	}

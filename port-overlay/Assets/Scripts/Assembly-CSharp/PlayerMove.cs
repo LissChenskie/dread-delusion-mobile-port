@@ -619,6 +619,17 @@ public class PlayerMove : MonoBehaviour
 		velocity.z += (1f - groundSlope.y) * groundSlope.z * t;
 	}
 
+	// Порт: пока игрока держат на экране загрузки, гравитация и «время в падении» копились минутами,
+	// и при отпускании его продавливало сквозь пол / засчитывался смертельный урон.
+	public void PortResetFall()
+	{
+		velocity = Vector3.zero;
+		timeSpentFalling = 0f;
+		startFallPosition = transform.position;
+		isGrounded = true;
+		previouslyWasGrounded = true;
+	}
+
 	public void SetFreezeAllMovement(bool setFreezeTo)
 	{
 		freezeMovement = setFreezeTo;

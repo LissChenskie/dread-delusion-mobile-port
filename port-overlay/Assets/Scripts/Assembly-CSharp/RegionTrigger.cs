@@ -68,22 +68,30 @@ public class RegionTrigger : MonoBehaviour
 		}
 	}
 
+	private int missedSteps;
+
+	// ISIL FixedUpdate: внутри -> войти (один раз), перестали отмечать -> выйти. Порт: без требования isGrounded
+	// (замкнутый круг на старте) и с запасом по шагам, потому что детектор работает 4 раза в секунду.
 	private void FixedUpdate()
 	{
-		var pm = PlayerMove.instance;
-		areYouGrounded = pm != null && pm.controller != null && pm.controller.isGrounded;
-		if (areYouInsideMe && areYouGrounded && !amITurnedOn)
+		if (areYouInsideMe)
 		{
-			EnterMe();
+			areYouInsideMe = false;
+			missedSteps = 0;
+			if (!amITurnedOn)
+			{
+				EnterMe();
+			}
 		}
-	}
-
-	private void LateUpdate()
-	{
-		if (amITurnedOn && !areYouInsideMe)
+		else if (amITurnedOn && Time.fixedTime - RegionDetector.LastRunFixedTime < 0.5f && ++missedSteps > 40)
 		{
 			ExitMe();
 		}
+	}
+
+	// ISIL LateUpdate пустой.
+	private void LateUpdate()
+	{
 	}
 
 	private void EnterMe()

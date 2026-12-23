@@ -185,8 +185,20 @@ public class PortWorldLoading : MonoBehaviour
 		return false;
 	}
 
+	// После Update игрока: обнуляем накопленное падение каждый кадр удержания.
+	private void LateUpdate()
+	{
+		var pm = PlayerMove.instance;
+		if (!done && hasTarget && pm != null)
+		{
+			pm.PortResetFall();
+		}
+	}
+
 	private void Release(PlayerMove pm)
 	{
+		pm.transform.position = target;
+		pm.PortResetFall();
 		pm.controller.enabled = true;
 		done = true;
 		Active = false;
