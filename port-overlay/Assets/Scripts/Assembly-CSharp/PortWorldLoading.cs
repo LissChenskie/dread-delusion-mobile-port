@@ -26,6 +26,10 @@ public class PortWorldLoading : MonoBehaviour
 
 	private int groundFrames;
 
+	private int loadedFrames;
+
+	private float loadedAt;
+
 	private string ground = "ещё не проверялся";
 
 	private GUIStyle big;
@@ -56,6 +60,10 @@ public class PortWorldLoading : MonoBehaviour
 		if (message.Length > 150)
 		{
 			message = message.Substring(0, 150);
+		}
+		if (problems.Contains(message))
+		{
+			return;
 		}
 		problems.Add(message);
 		if (problems.Count > 8)
@@ -90,6 +98,7 @@ public class PortWorldLoading : MonoBehaviour
 		bool loaded = SceneManager.GetSceneByName(SceneName).isLoaded;
 		if (!loaded)
 		{
+			loadedFrames = 0;
 			groundFrames = 0;
 			// Повторный запрос раз в 15 с: LoadRegion не запускает вторую загрузку, если первая ещё идёт.
 			if (Time.realtimeSinceStartup - started > 10f && Time.realtimeSinceStartup - lastRequest > 15f)
@@ -104,21 +113,76 @@ public class PortWorldLoading : MonoBehaviour
 			}
 			return;
 		}
-		RaycastHit hit;
-		if (Physics.Raycast(target + Vector3.up, Vector3.down, out hit, 40f, ~(1 << pm.gameObject.layer), QueryTriggerInteraction.Ignore))
+		// Включить регион/подрегион точки старта (без этого геометрия корабля остаётся выключенной).
+		if (loadedFrames == 0)
 		{
-			ground = hit.collider.name + " (" + hit.distance.ToString("F1") + " м)";
+			loadedAt = Time.realtimeSinceStartup;
+		}
+		loadedFrames++;
+		if (loadedFrames == 3 || loadedFrames % 120 == 0)
+		{
+			ActivateRegionsAt(target);
+		}
+		if (HasFloor(pm))
+		{
 			groundFrames++;
 		}
 		else
 		{
-			ground = "пола под точкой старта НЕТ";
 			groundFrames = 0;
+			// Сохранённая позиция без пола (записана во время падения) — автоматически на точку старта.
+			var spawns = FindObjectOfType<SpawnPointManager>();
+			if (Time.realtimeSinceStartup - loadedAt > 15f && spawns != null && spawns.gameStartSpawn != null)
+			{
+				Vector3 start = spawns.gameStartSpawn.position;
+				float away = Vector3.Distance(start, target);
+				if (away > 1f && away < 400f)
+				{
+					target = start;
+					loadedFrames = 1;
+					loadedAt = Time.realtimeSinceStartup;
+				}
+			}
 		}
 		if (groundFrames > 5)
 		{
 			Release(pm);
 		}
+	}
+
+	private static void ActivateRegionsAt(Vector3 point)
+	{
+		var inside = new List<RegionTrigger>();
+		foreach (var trigger in FindObjectsOfType<RegionTrigger>())
+		{
+			var col = trigger.GetComponent<Collider>();
+			if (col != null && col.bounds.Contains(point))
+			{
+				inside.Add(trigger);
+			}
+		}
+		// Сначала мастер-регионы, потом подрегионы.
+		inside.Sort((x, y) => x.thisRegionType.CompareTo(y.thisRegionType));
+		foreach (var trigger in inside)
+		{
+			trigger.ForceEnter();
+		}
+	}
+
+	// Пол — любой твёрдый коллайдер под точкой, кроме коллайдеров самого игрока (их RegionTrigger обманывал проверку).
+	private bool HasFloor(PlayerMove pm)
+	{
+		foreach (var hit in Physics.RaycastAll(target + Vector3.up, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore))
+		{
+			if (hit.collider.transform.IsChildOf(pm.transform) || hit.collider.GetComponent<RegionTrigger>() != null)
+			{
+				continue;
+			}
+			ground = hit.collider.name + " (" + hit.distance.ToString("F1") + " м)";
+			return true;
+		}
+		ground = "пола под точкой старта НЕТ";
+		return false;
 	}
 
 	private void Release(PlayerMove pm)
@@ -181,6 +245,13 @@ public class PortWorldLoading : MonoBehaviour
 		text += " | сцена в сборке: " + (Application.CanStreamedLevelBeLoaded(SceneName) ? "да" : "НЕТ");
 		text += "\nигрок: " + (pm != null ? pm.transform.position.ToString("F0") : "нет") + " | пол: " + ground;
 		text += " | память: " + (UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() >> 20) + " / " + SystemInfo.systemMemorySize + " МБ";
+		var regions = DelusionRegions.Instance;
+		if (regions != null)
+		{
+			text += "\nзона: " + regions.currentMasterRegion + " / " + regions.currentSubRegion;
+		}
+		text += " | стики: " + SimpleInput.GetAxis("Horizontal").ToString("F1") + " " + SimpleInput.GetAxis("Vertical").ToString("F1")
+			+ " / " + SimpleInput.GetAxis("LookX").ToString("F1") + " " + SimpleInput.GetAxis("LookY").ToString("F1");
 		foreach (var line in problems)
 		{
 			text += "\n" + line;

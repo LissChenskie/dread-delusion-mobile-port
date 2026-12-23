@@ -1790,6 +1790,8 @@ public static class PortTouchUI
 		MakeButton(shipGroup, "TiltDown", new Vector2(-1390f, 430f), 110f, new Color(0.8f, 0.9f, 0.5f, 0.9f), "TiltDown", "T-");
 		shipGroup.gameObject.SetActive(false);
 
+		canvasGo.AddComponent<PortStickDriver>();
+
 		Debug.Log($"[PortBoot] touch UI created (dynamic sticks + buttons) canvasScale={canvas.scaleFactor} screen={Screen.width}x{Screen.height} canvasChildren={canvasGo.transform.childCount}");
 	}
 
@@ -1799,6 +1801,12 @@ public static class PortTouchUI
 
 	public static void ResetSticksIfIdle()
 	{
+		// Пока палец на экране, стик не сбрасываем (иначе гас удерживаемый, но неподвижный стик).
+		var screen = UnityEngine.InputSystem.Touchscreen.current;
+		if (screen != null && screen.primaryTouch.press.isPressed)
+		{
+			return;
+		}
 		if (System.Math.Abs(SimpleInput.GetAxis("Horizontal")) > 0.001f
 			|| System.Math.Abs(SimpleInput.GetAxis("Vertical")) > 0.001f
 			|| System.Math.Abs(SimpleInput.GetAxis("LookX")) > 0.001f

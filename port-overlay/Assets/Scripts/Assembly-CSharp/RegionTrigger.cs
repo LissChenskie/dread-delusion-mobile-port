@@ -45,6 +45,21 @@ public class RegionTrigger : MonoBehaviour
 		areYouInsideMe = true;
 	}
 
+	// Порт: вход без условия «игрок на земле». Пол корабля сам включается этим триггером (DisablePropControl),
+	// поэтому ждать isGrounded на старте нельзя — замкнутый круг.
+	public void ForceEnter()
+	{
+		BeInside();
+		if (!amITurnedOn)
+		{
+			EnterMe();
+		}
+		else
+		{
+			RegionEntered();
+		}
+	}
+
 	private void OnDestroy()
 	{
 		if (amITurnedOn)
