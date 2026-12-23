@@ -859,55 +859,12 @@ public class PortBootstrap : MonoBehaviour
 		if (sc.loadScreenCanvas != null) sc.loadScreenCanvas.SetActive(false);
 	}
 
-	// Пол стартовой точки лежит в REGION_Starting, который грузится долго: без удержания игрок
-	// оказывается в пустоте и падает. Держим его на месте (сейв или gameStartSpawn), пока регион не загрузится.
-	private IEnumerator HoldPlayerUntilRegionLoaded()
-	{
-		float deadline = Time.realtimeSinceStartup + 10f;
-		while (PlayerMove.instance == null && Time.realtimeSinceStartup < deadline)
-		{
-			yield return null;
-		}
-		var pm = PlayerMove.instance;
-		if (pm == null || pm.controller == null)
-		{
-			yield break;
-		}
-		Vector3 target;
-		if (!PortPositionStore.TryLoad(out target))
-		{
-			var spawns = FindObjectOfType<SpawnPointManager>();
-			if (spawns == null || spawns.gameStartSpawn == null)
-			{
-				yield break;
-			}
-			target = spawns.gameStartSpawn.position;
-		}
-		Debug.Log($"[PortBoot] holding player at {target} until REGION_Starting is loaded");
-		deadline = Time.realtimeSinceStartup + 240f;
-		while (pm != null && !UnityEngine.SceneManagement.SceneManager.GetSceneByName("REGION_Starting").isLoaded && Time.realtimeSinceStartup < deadline)
-		{
-			pm.controller.enabled = false;
-			pm.transform.position = target;
-			yield return null;
-		}
-		// Пара физических кадров, чтобы коллайдеры региона встали на место.
-		for (int i = 0; i < 3 && pm != null; i++)
-		{
-			pm.controller.enabled = false;
-			pm.transform.position = target;
-			yield return new WaitForFixedUpdate();
-		}
-		if (pm != null)
-		{
-			pm.controller.enabled = true;
-			Debug.Log("[PortBoot] player released");
-		}
-	}
-
 	private IEnumerator MainRoutine()
 	{
-		StartCoroutine(HoldPlayerUntilRegionLoaded());
+		// Экран загрузки и удержание игрока до появления пола (PortWorldLoading).
+		var loading = GetComponent<PortWorldLoading>();
+		if (loading != null) Destroy(loading);
+		gameObject.AddComponent<PortWorldLoading>();
 		yield return new WaitForSeconds(1.0f);
 		// В Main активны несколько камер (PlayerCamera + AirshipCamera и др.) —
 		// Unity рисует последнюю по глубине, поверх оказывается обзорная AirshipCamera.
@@ -1957,7 +1914,7 @@ public static class PortTouchUI
 		var gui = DelusionGUI.instance;
 		var panel = gui != null ? gui.gamePanelState : DelusionGUI.GamePanelState.inactive;
 		bool paused = gui != null && gui.menuState != DelusionGUI.MenuState.inactive;
-		bool blocked = paused || panel != DelusionGUI.GamePanelState.inactive;
+		bool blocked = paused || panel != DelusionGUI.GamePanelState.inactive || PortWorldLoading.Active;
 		bool creating = panel == DelusionGUI.GamePanelState.activeCharCreation || panel == DelusionGUI.GamePanelState.activeQuestNote;
 		var controls = uiMenuGroup.parent;
 		for (int i = 0; i < controls.childCount; i++)

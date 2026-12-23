@@ -28,6 +28,8 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 
 		private AsyncOperation op;
 
+		public float Progress => op != null ? op.progress : 0f;
+
 		// Возвращает true, если действительно начата загрузка (для OnRegionChanged).
 		public bool Load()
 		{
@@ -112,15 +114,27 @@ public class RegionSceneManager : MonoSingleton<RegionSceneManager>
 
 	private List<RegionScene> regions;
 
-	private bool allowLoading;
+	// ISIL .ctor: обе загрузки разрешены с самого начала.
+	private bool allowLoading = true;
 
-	private bool allowUnloading;
+	private bool allowUnloading = true;
 
 	private bool initialLoadComplete;
 
 	private int firstUpdateCountdown;
 
 	private DreadMasterRegions exceptionallyAllowedRegion;
+
+	// Порт: строка состояния региона для экрана загрузки.
+	public string DebugStatus(DreadMasterRegions region)
+	{
+		var r = regions != null ? regions.Find(x => x.region == region) : null;
+		if (r == null)
+		{
+			return "не запрошен";
+		}
+		return r.state + " " + (int)(r.Progress * 100f) + "%" + (IsLoadingAllowed(region) ? "" : " (загрузка запрещена)");
+	}
 
 	public bool IsLoadingOrUnloading()
 	{
