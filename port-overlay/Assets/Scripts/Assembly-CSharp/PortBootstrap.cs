@@ -1932,6 +1932,7 @@ public static class PortTouchUI
 		var gui = DelusionGUI.instance;
 		var panel = gui != null ? gui.gamePanelState : DelusionGUI.GamePanelState.inactive;
 		bool paused = gui != null && gui.menuState != DelusionGUI.MenuState.inactive;
+		bool pauseMenu = gui != null && gui.menuState == DelusionGUI.MenuState.pause;
 		bool blocked = paused || panel != DelusionGUI.GamePanelState.inactive || PortWorldLoading.Active;
 		bool creating = panel == DelusionGUI.GamePanelState.activeCharCreation || panel == DelusionGUI.GamePanelState.activeQuestNote;
 		var controls = uiMenuGroup.parent;
@@ -1946,7 +1947,8 @@ public static class PortTouchUI
 			if (child.name == "Pause" || child.name == "Inventory")
 			{
 				// Нужны, чтобы закрыть журнал/инвентарь и паузу.
-				show = !blocked || paused || panel == DelusionGUI.GamePanelState.activePanel;
+				show = !blocked || (child.name == "Pause" && pauseMenu)
+					|| (!paused && panel == DelusionGUI.GamePanelState.activePanel);
 			}
 			else if (child.name == "Interact")
 			{

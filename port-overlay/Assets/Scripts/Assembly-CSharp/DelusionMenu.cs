@@ -470,6 +470,7 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 	{
 		if (p != null) p.SetActive(false);
 	}
+	DeactivateConfirmScreen();
 	}
 
 	public void ActivateConfirm_Quit()

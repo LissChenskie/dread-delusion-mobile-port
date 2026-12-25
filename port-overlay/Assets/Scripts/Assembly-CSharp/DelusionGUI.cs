@@ -200,6 +200,11 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 		{
 			hudToggle.SetActive(true);
 		}
+		if (DelusionInput.Instance != null)
+		{
+			DelusionInput.Instance.Map -= OpenMap;
+			DelusionInput.Instance.Map += OpenMap;
+		}
 		UnityEngine.Debug.Log("[DelusionGUI] Init (port): menu/panel hidden, HUD shown");
 	}
 
@@ -282,18 +287,32 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 	return true;
 	}
 
+	// По ISIL MenuInput.
 	private void MenuInput(bool fromSystem = false)
 	{
-		// Порт (batch48): пауза-меню по кнопке Pause (SimpleInput) / системному событию.
+		var input = DelusionInput.Instance;
+		if (input != null && !input.CheckInputActive()) return;
+		if (fromSystem && menuState != MenuState.inactive) return;
+		var menu = DelusionMenu.Instance;
+		if (menu != null && menu.confirmScreenActive)
+		{
+			menu.CancelConfirmScreen();
+			return;
+		}
 		if (menuState == MenuState.pause)
 		{
-			ToggleMenuCanvas(MenuState.inactive, false);
-			UpdateMainGameState();
+			ToggleMenuCanvas(MenuState.inactive, true);
 		}
 		else if (menuState == MenuState.inactive)
 		{
-			ToggleMenuCanvas(MenuState.pause, true);
-			UpdateMainGameState();
+			if (gamePanelState == GamePanelState.activePanel)
+			{
+				CloseCharacterPanels();
+			}
+			else if (gamePanelState == GamePanelState.inactive && !PortWorldLoading.Active)
+			{
+				ToggleMenuCanvas(MenuState.pause, true);
+			}
 		}
 	}
 
@@ -503,6 +522,8 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 			break;
 	}
 	UpdateMainGameState();
+	ChangeControlInput();
+	ClearSelectedObject();
 	}
 
 	public void GUIChangeEvent()
@@ -774,34 +795,34 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
     	}
 		// Порт (batch48): Pause/Inventory с SimpleInput (тач-кнопки появятся с CharPanels;
 		// сейчас работает клавиатура эмулятора/редактора и авторские HUD-кнопки сцены).
-		if (SimpleInput.GetButtonDown("Pause"))
-		{
-			MenuInput();
-		}
-		else if (SimpleInput.GetButtonDown("Cancel") && menuState == MenuState.pause)
-		{
-			MenuInput();
-		}
-		else if (SimpleInput.GetButtonDown("Inventory"))
-		{
-			InventoryInput();
-		}
+		bool back = false;
 		#if ENABLE_INPUT_SYSTEM
-		// Системная кнопка «Назад» Android (Escape в Input System): в игре — пауза, в меню/панелях — шаг назад.
+		// Системная кнопка «Назад» Android (Escape в Input System).
 		var backKb = UnityEngine.InputSystem.Keyboard.current;
-		if (backKb != null && backKb.escapeKey.wasPressedThisFrame)
+		back = backKb != null && backKb.escapeKey.wasPressedThisFrame;
+		#endif
+		// Одно действие за кадр. «Назад» — шаг назад в любом меню/панели, в игре открывает паузу.
+		bool confirmOpen = DelusionMenu.Instance != null && DelusionMenu.Instance.confirmScreenActive;
+		if (back || SimpleInput.GetButtonDown("Cancel"))
 		{
-			bool confirmOpen = DelusionMenu.Instance != null && DelusionMenu.Instance.confirmScreenActive;
 			if (menuState == MenuState.inactive && gamePanelState == GamePanelState.inactive && !confirmOpen)
 			{
-				MenuInput();
+				if (back) MenuInput();
 			}
 			else
 			{
 				CancelInput();
 			}
 		}
-		#endif
+		else if (SimpleInput.GetButtonDown("Pause"))
+		{
+			MenuInput();
+		}
+		else if (SimpleInput.GetButtonDown("Inventory") && menuState == MenuState.inactive
+			&& (gamePanelState == GamePanelState.inactive || gamePanelState == GamePanelState.activePanel))
+		{
+			InventoryInput();
+		}
 	}
 
 	public void UpdateMainGameState()

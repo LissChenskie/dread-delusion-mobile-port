@@ -58,6 +58,10 @@ public class PortStickDriver : MonoBehaviour
 			}
 			if (!stick.joy.isActiveAndEnabled)
 			{
+				if (stick.touchId >= 0)
+				{
+					stick.joy.OnPointerUp(null);
+				}
 				stick.touchId = -1;
 				continue;
 			}
