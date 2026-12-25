@@ -116,7 +116,8 @@ public class ArrowCollider : WeaponColliderBase
 		if (isPlayer)
 		{
 			var pm = PlayerMove.instance;
-			if (pm != null && other.transform.IsChildOf(pm.transform))
+			if (pm != null && other.transform.IsChildOf(pm.transform)
+				&& (weaponOwner == WeaponOwner.Player || weaponOwner == WeaponOwner.Ally))
 			{
 				return;
 			}

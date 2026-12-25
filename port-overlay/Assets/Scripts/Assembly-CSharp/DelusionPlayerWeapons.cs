@@ -1384,7 +1384,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (wpnItemInst == null) return;
 		currentWeaponRarity = wpnItemInst.rarity;
 		string id = wpnItemInst.item != null ? (wpnItemInst.item.itemID ?? "") : "";
-		if (id.Contains("sword")) currentWeaponType = WeaponType.Sword;
+		if (id.Contains("greatsword")) currentWeaponType = WeaponType.Greatsword;
+		else if (id.Contains("sword")) currentWeaponType = WeaponType.Sword;
 		else if (id.Contains("dagger")) currentWeaponType = WeaponType.Dagger;
 		else if (id.Contains("greatsword")) currentWeaponType = WeaponType.Greatsword;
 		else if (id.Contains("bow")) currentWeaponType = WeaponType.Bow;

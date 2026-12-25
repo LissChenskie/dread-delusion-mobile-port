@@ -45,14 +45,10 @@ public class EnemyDamageTrigger : MonoBehaviour
 		{
 			return;
 		}
-		if (poisonTimer > 0)
-		{
-			myStats.EnemyTakesBuffDamage(1);
-		}
-		if (burnTimer > 0)
-		{
-			myStats.EnemyTakesBuffDamage(1);
-		}
+		if (poisonTimer > 0) myStats.ApplyPoison(poisonTimer);
+		if (burnTimer > 0) myStats.ApplyBurn(burnTimer);
+		if (charmPower > 0) myStats.ApplyCharm(charmPower);
+		if (slowMultiplier > 0f && slowMultiplier < 1f) myStats.ApplySlow(slowMultiplier);
 		UnityEngine.Debug.Log($"[EnemyDamageTrigger] side effects poison={poisonTimer} burn={burnTimer} charm={charmPower} slow={slowMultiplier}");
 	}
 }

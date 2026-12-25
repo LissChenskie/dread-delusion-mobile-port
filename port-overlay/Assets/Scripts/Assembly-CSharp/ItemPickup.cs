@@ -41,6 +41,7 @@ public class ItemPickup : MonoBehaviour, ISaveable
 	{
 		SetupVariableGraphics();
 		hasBeenInitialized = true;
+		Subscribe();
 	}
 
 	private void OnEnable()
@@ -49,6 +50,17 @@ public class ItemPickup : MonoBehaviour, ISaveable
 		{
 			SetupVariableGraphics();
 		}
+		Subscribe();
+	}
+
+	private void Subscribe()
+	{
+		var dn = DelusionDayNight.Instance;
+		if (dn == null) return;
+		dn.DayPassed -= DayPassed;
+		dn.OnRest -= PlayerRest;
+		dn.DayPassed += DayPassed;
+		dn.OnRest += PlayerRest;
 	}
 
 	private void SetupVariableGraphics()
@@ -82,6 +94,12 @@ public class ItemPickup : MonoBehaviour, ISaveable
 
 	private void OnDisable()
 	{
+		var dn = DelusionDayNight.Instance;
+		if (dn != null)
+		{
+			dn.DayPassed -= DayPassed;
+			dn.OnRest -= PlayerRest;
+		}
 	}
 
 	private void StoreItem()
@@ -95,8 +113,7 @@ public class ItemPickup : MonoBehaviour, ISaveable
 		bool stored;
 		if (itemInstance.instantUse != ItemInstance.InstantUse.None)
 		{
-			InstantUse();
-			stored = true;
+			stored = InstantUse();
 		}
 		else if (inv != null)
 		{
@@ -190,40 +207,28 @@ public class ItemPickup : MonoBehaviour, ISaveable
 	else UnityEngine.Debug.Log("ItemModel is null " + name);
 	}
 
-	public void InstantUse()
+	// false — предмет остаётся лежать (отмычки полны).
+	public bool InstantUse()
 	{
-		if (itemInstance == null)
+		if (itemInstance == null) return false;
+		var ds = DelusionStats.Instance;
+		if (ds == null) return false;
+		switch (itemInstance.instantUse)
 		{
-			return;
+			case ItemInstance.InstantUse.Coin:
+				ds.ChangeCoin(itemInstance.amount, true, false);
+				var coins = FindObjectOfType<CoinCounterDisplay>();
+				if (coins != null) coins.RevealCoinDisplay(3f);
+				break;
+			case ItemInstance.InstantUse.Delusion:
+				ds.IncreaseGlimmers(itemInstance.amount, true, true);
+				break;
+			case ItemInstance.InstantUse.Pick:
+				if (ds.CheckIfPicksAreFull(true)) return false;
+				ds.IncreaseLockpics(itemInstance.amount, true);
+				break;
 		}
-		var save = DelusionSave.Instance;
-		string key = itemInstance.itemInstanceID;
-		UnityEngine.Debug.Log($"[ItemPickup] InstantUse '{key}' type={itemInstance.instantUse} amount={itemInstance.amount} value={itemInstance.ReturnItemBuyValue()}");
-		if (save != null && !string.IsNullOrEmpty(key))
-		{
-			switch (itemInstance.instantUse)
-			{
-				case ItemInstance.InstantUse.Coin:
-					int coin;
-					save.Facts.GetFact("coin", out coin);
-					save.Facts.SetFact("coin", coin + itemInstance.amount * Mathf.Max(1, itemInstance.ReturnItemBuyValue()));
-					break;
-				case ItemInstance.InstantUse.Delusion:
-					int del;
-					save.Facts.GetFact("delusions", out del);
-					save.Facts.SetFact("delusions", del + itemInstance.amount);
-					break;
-				case ItemInstance.InstantUse.Pick:
-					int picks;
-					save.Facts.GetFact("picks", out picks);
-					save.Facts.SetFact("picks", picks + itemInstance.amount);
-					break;
-				default:
-					save.Facts.SetFact(key, true);
-					break;
-			}
-			save.TriggerFactEvent();
-		}
+		return true;
 	}
 
 	private void TriggerQuest(bool mustHaveQuest)

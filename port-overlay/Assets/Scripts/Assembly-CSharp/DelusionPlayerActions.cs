@@ -1584,7 +1584,10 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 		if (playerAnims != null)
 		{
 			playerAnims.SetWeaponTrigger("Parry");
+			playerAnims.ScreenShake(0.3f);
 		}
+		if (DelusionGUI.Instance != null) DelusionGUI.Instance.FlashWhiteScreen();
+		if (DelusionStats.Instance != null) DelusionStats.Instance.ChangeStamina(10, false, 1f);
 		EnemyAlerted();
 		UnityEngine.Debug.Log("[DelusionPlayerActions] enemy parried");
 	}
@@ -2462,35 +2465,22 @@ public class DelusionPlayerActions : MonoSingleton<DelusionPlayerActions>
 
 	private void SwitchWeaponPressed()
 	{
+		if (!CheckIfPlayerActive() || playerState != PlayerState.Idle) return;
 		var weapons = DelusionPlayerWeapons.Instance;
-		if (weapons == null)
+		var equipment = DelusionEquipment.Instance;
+		if (weapons == null || equipment == null) return;
+		int count = equipment.CheckEquippedWeaponsNumber();
+		if (count == 0) return;
+		if (weapons.currentWeaponState == DelusionPlayerWeapons.WeaponState.Holstered)
 		{
-			return;
+			equipment.SwitchWeapon();
+			equipment.RefreshAmmo();
 		}
-		var list = ItemsByCategory(ItemCategory.EQUIPMENT);
-		var weaponItems = new List<ItemInstance>();
-		foreach (var it in list)
+		else if (count > 1 && weapons.currentWeaponState == DelusionPlayerWeapons.WeaponState.Idle)
 		{
-			if (it.item.subItemCategory == SubItemCategory.Weapon)
-			{
-				weaponItems.Add(it);
-			}
+			// смена клинка завершается в HolsterAnim
+			weapons.UnholsteredWeaponSwitch();
 		}
-		if (weaponItems.Count == 0)
-		{
-			UnityEngine.Debug.Log("[DelusionPlayerActions] SwitchWeapon: no weapons in inventory");
-			return;
-		}
-		int idx = weaponItems.IndexOf(weapons.currentWeapon);
-		var next = weaponItems[(idx + 1) % weaponItems.Count];
-		foreach (var it in weaponItems)
-		{
-			it.isEquipped = false;
-		}
-		next.OnEquip();
-		weapons.RestartStates("switch");
-		weapons.UnholsterWeapon();
-		UnityEngine.Debug.Log($"[DelusionPlayerActions] SwitchWeapon -> '{next.ReturnItemName()}'");
 	}
 
 	private void HolsterWeaponPressed()

@@ -552,6 +552,16 @@ public class DelusionEquipment : MonoSingleton<DelusionEquipment>
 		{
 			AssignEquipmentButton(quickWeapons[i], eqpWeapons != null && i < eqpWeapons.Length ? eqpWeapons[i] : null);
 		}
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons == null || eqpWeapons == null)
+		{
+			return;
+		}
+		var active = eqpWeapons.Length > 0 ? eqpWeapons[0] : null;
+		if (active == null && eqpWeapons.Length > 1) active = eqpWeapons[1];
+		if (active == null) weapons.InstantHolster();
+		weapons.UpdateCurrentWeapon(active);
+		CrosshairCheck();
 	}
 
 	public void DepleteEquippedStackableItem(int slot, int amount)
