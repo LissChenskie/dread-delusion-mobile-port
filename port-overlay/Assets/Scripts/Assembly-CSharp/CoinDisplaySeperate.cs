@@ -8,6 +8,7 @@ public class CoinDisplaySeperate : MonoBehaviour
 	// Порт (batch53): текст монет отдельного дисплея из DelusionStats/факта coin.
 	private void Start()
 	{
+		if (DelusionGUI.instance != null) DelusionGUI.instance.OnGUIChange += RefreshText;
 		RefreshText();
 	}
 

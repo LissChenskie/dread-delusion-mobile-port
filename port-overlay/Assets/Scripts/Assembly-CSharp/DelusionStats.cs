@@ -720,57 +720,20 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 	{
 	}
 
+	// По ISIL: вызывается каждый кадр из PlayerMove.Update. Флаги выставляет DelusionBuffs.
 	public void CalulateRegen()
 	{
-		// Порт: простые баффы по именам (simpleBuffs) включают регены; фактор — стат regen.
-		if (characterStats == null)
-		{
-			return;
-		}
-		bool hasRegen = characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("regen");
-		bool hasRegenPotion = characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("regenPotion");
-		healthRegenerates = hasRegen || hasRegenPotion;
-		regenPotion = hasRegenPotion;
-		manaRegenerates = characterStats.simpleBuffs != null && characterStats.simpleBuffs.Contains("manaRegen");
-		healthRegenFactor = StatVal(characterStats.regen);
-		if (characterStats.allBuffs != null)
-		{
-			foreach (var buff in characterStats.allBuffs)
-			{
-				if (buff == null)
-				{
-					continue;
-				}
-				if (buff.abilityBuff == Buff.AbilityBuff.Regen)
-				{
-					healthRegenerates = true;
-				}
-				else if (buff.abilityBuff == Buff.AbilityBuff.RegenPotion)
-				{
-					healthRegenerates = true;
-					regenPotion = true;
-				}
-				else if (buff.abilityBuff == Buff.AbilityBuff.Poison)
-				{
-					playerIsPoisoned = Mathf.Max(playerIsPoisoned, 1);
-				}
-				else if (buff.abilityBuff == Buff.AbilityBuff.Fatigue)
-				{
-					playerIsFatigued = true;
-				}
-				else if (buff.abilityBuff == Buff.AbilityBuff.Curse)
-				{
-					playerIsCursed = true;
-				}
-			}
-		}
+		if (characterStats == null) return;
+		CalculateStaminaRegen();
+		if (healthRegenerates || regenPotion) CalculateHealthRegen();
+		if (manaRegenerates) CalculateManaRegen();
 	}
 
 	private void CalculateHealthRegen()
 	{
 	if (characterStats == null || characterStats.regen == null) return;
 	// Константы [0x181DAFC0C]/[0x181DAFC1C] не разрешены; приняты 0.3/16 (как в стамина-регене).
-	float rate = (characterStats.regen.GetValue() * 0.01f + 0.5f) * healthRegenFactor;
+	float rate = (characterStats.regen.GetValue() * 0.01f + 0.5f) * (healthRegenFactor > 0f ? healthRegenFactor : 1f);
 	float newHp = characterStats.currentHealth + Time.deltaTime * rate;
 	characterStats.currentHealth = Mathf.Clamp(newHp, 0f, characterStats.maxHealth.GetValue());
 	UpdateHealthGUI();

@@ -232,6 +232,7 @@ public class PlayerMove : MonoBehaviour
 
 	private void Update()
 	{
+		if (Time.timeScale > 0f && DelusionStats.Instance != null) DelusionStats.Instance.CalulateRegen();
 		if (freezeMovement)
 		{
 			horizInput = 0f;
