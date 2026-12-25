@@ -75,8 +75,13 @@ public class PortWorldLoading : MonoBehaviour
 	private void Update()
 	{
 		var pm = PlayerMove.instance;
-		if (pm == null || pm.controller == null || done)
+		if (pm == null || pm.controller == null)
 		{
+			return;
+		}
+		if (done)
+		{
+			RescueFromVoid(pm);
 			return;
 		}
 		if (!hasTarget)
@@ -185,6 +190,61 @@ public class PortWorldLoading : MonoBehaviour
 		return false;
 	}
 
+	private Vector3 safePosition;
+
+	private Vector3 previousPosition;
+
+	private bool hasSafePosition;
+
+	private float groundedTime;
+
+	// Страховка: провалился сквозь пол (под игроком в 200 м вообще ничего нет) — вернуть на последнее твёрдое место.
+	private void RescueFromVoid(PlayerMove pm)
+	{
+		Vector3 pos = pm.transform.position;
+		// Скачок за один кадр — это телепорт/перемещение игрой, старое место забываем.
+		if ((pos - previousPosition).sqrMagnitude > 100f)
+		{
+			hasSafePosition = false;
+		}
+		previousPosition = pos;
+		var actions = DelusionPlayerActions.Instance;
+		if (!pm.controller.enabled || (actions != null && actions.CheckAirshipActive()))
+		{
+			hasSafePosition = false;
+			return;
+		}
+		if (pm.controller.isGrounded)
+		{
+			groundedTime += Time.deltaTime;
+			if (groundedTime > 0.5f)
+			{
+				safePosition = pos;
+				hasSafePosition = true;
+			}
+			return;
+		}
+		groundedTime = 0f;
+		if (!hasSafePosition || pos.y > safePosition.y - 8f)
+		{
+			return;
+		}
+		foreach (var hit in Physics.RaycastAll(pos + Vector3.up, Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore))
+		{
+			if (!hit.collider.transform.IsChildOf(pm.transform))
+			{
+				return;
+			}
+		}
+		Debug.LogWarning("[PortBoot] fell through the world at " + pos + ", restoring " + safePosition);
+		ActivateRegionsAt(safePosition);
+		pm.controller.enabled = false;
+		pm.transform.position = safePosition + Vector3.up * 0.3f;
+		previousPosition = pm.transform.position;
+		pm.PortResetFall();
+		pm.controller.enabled = true;
+	}
+
 	// После Update игрока: обнуляем накопленное падение каждый кадр удержания.
 	private void LateUpdate()
 	{
@@ -214,8 +274,7 @@ public class PortWorldLoading : MonoBehaviour
 		{
 			return;
 		}
-		// После загрузки сведения ещё минуту видны мелко сверху — на случай «загрузилось, но ничего не видно».
-		if (done && Time.realtimeSinceStartup - doneAt > 60f)
+		if (done)
 		{
 			return;
 		}
@@ -236,8 +295,12 @@ public class PortWorldLoading : MonoBehaviour
 			int seconds = (int)(Time.realtimeSinceStartup - started);
 			GUI.Label(new Rect(0, Screen.height * 0.08f, Screen.width, Screen.height * 0.16f), "Загрузка мира… " + seconds + " с", big);
 		}
-		GUI.Label(new Rect(Screen.width * 0.04f, done ? 0f : Screen.height * 0.28f, Screen.width * (done ? 0.55f : 0.92f), Screen.height * 0.6f), Status(), small);
-		if (!done && SceneManager.GetSceneByName(SceneName).isLoaded && Time.realtimeSinceStartup - started > 20f)
+		// Подробности — только если загрузка явно застряла.
+		if (Time.realtimeSinceStartup - started > 180f)
+		{
+			GUI.Label(new Rect(Screen.width * 0.04f, Screen.height * 0.28f, Screen.width * 0.92f, Screen.height * 0.55f), Status(), small);
+		}
+		if (!done && SceneManager.GetSceneByName(SceneName).isLoaded && Time.realtimeSinceStartup - started > 90f)
 		{
 			// Сохранённая позиция без пола (например, записанная во время падения): дать вернуться на старт.
 			if (GUI.Button(new Rect(Screen.width * 0.3f, Screen.height * 0.86f, Screen.width * 0.4f, Screen.height * 0.1f), "Перенести на точку старта"))

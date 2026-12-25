@@ -73,33 +73,25 @@ public class DoorsDelusionVert : UsableBase, ISaveable
 				ToggleDoor();
 	}
 
+	// ISIL: CheckBox по коллайдеру самой двери с маской игрока — занято, только если в проёме стоит игрок.
+	// Раньше проверялись любые твёрдые коллайдеры в 1.1 м, и стены корабля всегда «блокировали» дверь.
 	private bool DoorIsClear()
 	{
-		var hits = Physics.OverlapSphere(transform.position, 1.1f, ~0, QueryTriggerInteraction.Ignore);
-				if (hits == null)
-				{
-					return true;
-				}
-				foreach (var hit in hits)
-				{
-					if (hit == null)
-					{
-						continue;
-					}
-					if (PlayerMove.instance != null && (hit.gameObject == PlayerMove.instance.gameObject || hit.GetComponentInParent<PlayerMove>() != null))
-					{
-						continue;
-					}
-					if (hit.transform.IsChildOf(transform))
-					{
-						continue;
-					}
-					if (hit.GetComponent<Collider>() != null && !hit.isTrigger)
-					{
-						return false;
-					}
-				}
-				return true;
+		var box = GetComponent<BoxCollider>();
+		if (box == null)
+		{
+			return true;
+		}
+		Vector3 half = Vector3.Scale(box.size, transform.lossyScale) * 0.5f;
+		half = new Vector3(Mathf.Abs(half.x), Mathf.Abs(half.y), Mathf.Abs(half.z));
+		foreach (var hit in Physics.OverlapBox(transform.TransformPoint(box.center), half, transform.rotation, ~0, QueryTriggerInteraction.Ignore))
+		{
+			if (hit != null && hit.GetComponentInParent<PlayerMove>() != null)
+			{
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public override void ActivateObject()
@@ -143,23 +135,18 @@ public class DoorsDelusionVert : UsableBase, ISaveable
 	{
 		isOpen = open;
 				isAnimating = !isInstant;
+				// Контроллер a_DelusionDoorVertical (и ISIL SetDoor): bool "open" и trigger "instant".
+				// Триггеров "Open"/"Close" в нём нет, поэтому раньше дверь не двигалась; аниматор также не выключаем.
 				if (doorAnim != null && doorAnim.runtimeAnimatorController != null)
 				{
-					string animName = open ? "Open" : "Close";
-					foreach (var prm in doorAnim.parameters)
+					doorAnim.enabled = true;
+					if (isInstant && open)
 					{
-						if (prm.name == animName && prm.type == AnimatorControllerParameterType.Trigger)
-						{
-							doorAnim.SetTrigger(animName);
-							break;
-						}
+						doorAnim.SetTrigger("instant");
 					}
-					if (isInstant)
-					{
-						doorAnim.enabled = false;
-					}
+					doorAnim.SetBool("open", open);
 				}
-				if (doorAudio != null)
+				if (doorAudio != null && !isInstant)
 				{
 					doorAudio.Play();
 				}

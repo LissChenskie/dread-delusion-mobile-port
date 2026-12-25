@@ -257,38 +257,35 @@ public class PortBootstrap : MonoBehaviour
 		GUI.color = Color.white;
 	}
 
+	private GUIStyle fpsStyle;
+
+	private float fpsTime;
+
+	private int fpsFrame;
+
+	private string fpsText = "";
+
+	// Только FPS в углу (отладочный лог и кнопка запасного меню убраны).
 	private void OnGUI()
 	{
-		if (MainReady)
+		if (Event.current.type != EventType.Repaint)
 		{
 			return;
 		}
-		float elapsed = Time.realtimeSinceStartup - launchTime;
-		bool faithful = PortFlags.FaithfulBoot;
-		float scale = Mathf.Max(1f, Screen.dpi / 160f);
-		if (elapsed >= 1f)
+		float now = Time.realtimeSinceStartup;
+		if (now - fpsTime >= 0.5f)
 		{
-			DrawScreenLog(scale);
+			fpsText = Mathf.RoundToInt((Time.frameCount - fpsFrame) / (now - fpsTime)) + " FPS";
+			fpsTime = now;
+			fpsFrame = Time.frameCount;
 		}
-		if (elapsed < 5f || (!faithful && elapsed > 25f))
+		if (fpsStyle == null)
 		{
-			return;
+			fpsStyle = new GUIStyle(GUI.skin.label);
 		}
-		if (fallbackStyle == null)
-		{
-			fallbackStyle = new GUIStyle(GUI.skin.button);
-			fallbackStyle.wordWrap = true;
-		}
-		fallbackStyle.fontSize = Mathf.RoundToInt(13f * scale);
-		GUI.depth = -1000;
-		string label = faithful
-			? "Menu not responding? Tap: classic start (app restarts)"
-			: "Tap: use original main menu (app restarts)";
-		if (GUI.Button(new Rect(12f * scale, 12f * scale, 300f * scale, 58f * scale), label, fallbackStyle))
-		{
-			PortFlags.FaithfulBoot = !faithful;
-			Application.Quit();
-		}
+		fpsStyle.fontSize = Screen.height / 36;
+		GUI.depth = -2000;
+		GUI.Label(new Rect(Screen.width * 0.04f, 4f, Screen.width * 0.2f, Screen.height * 0.06f), fpsText, fpsStyle);
 	}
 
 	// AUDIT-008: жизненный цикл Android — при сворачивании сбрасываем залипшие стики,
@@ -1539,9 +1536,22 @@ public class PortBootstrap : MonoBehaviour
 			{
 				continue;
 			}
-			hit = rayHits[ri];
-			gotHit = true;
-			break;
+			// Невидимые триггер-объёмы перед дверью не должны перехватывать нажатие:
+			// берём первое попадание с UsableBase, дальше первой твёрдой преграды не смотрим.
+			if (!gotHit)
+			{
+				hit = rayHits[ri];
+				gotHit = true;
+			}
+			if (rayHits[ri].collider.GetComponentInParent<UsableBase>() != null)
+			{
+				hit = rayHits[ri];
+				break;
+			}
+			if (!rayHits[ri].collider.isTrigger)
+			{
+				break;
+			}
 		}
 		if (gotHit)
 		{
