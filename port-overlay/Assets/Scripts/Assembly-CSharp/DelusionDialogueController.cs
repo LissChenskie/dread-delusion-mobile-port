@@ -232,6 +232,13 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private int m_extendedTextID;
 
+	// индексы видимых выборов в currentNode.Choices (часть может быть скрыта)
+	private readonly List<int> m_visibleChoices = new List<int>();
+
+	private List<string> m_pages = new List<string>();
+
+	private int m_nodeFrame;
+
 	public int CurrentChoicesNum => m_curNodeChoicesText != null ? m_curNodeChoicesText.Count : 0;
 
 	public bool DialogueActive => currentNode != null;
@@ -307,11 +314,14 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private void Update()
 	{
+	// тач-кнопка OK
+	if (currentNode != null && Time.frameCount != m_nodeFrame && SimpleInput.GetButtonDown("Confirm")) TransitionOnInput();
 	if (!audioAutoSkipPending) return;
 	if (audioSource == null) return;
 	if (audioSource.isPlaying) return;
 	audioAutoSkipPending = false;
-	SkipToNextTreeNode();
+	// следующая страница или следующий узел
+	if (!NextPage() && CurrentChoicesNum == 0) SkipToNextTreeNode();
 	}
 
 	public void SetTree(DialogueTree tree, string speakerTagOverride = null)
@@ -454,6 +464,8 @@ public class DelusionDialogueController : MonoBehaviour
 		previousNode = currentNode;
 		m_textProgressionDone = true;
 		currentNode = node;
+		m_nodeFrame = Time.frameCount;
+		m_extendedTextID = -1;
 		if (currentNode != null)
 		{
 			var textData = currentNode.Text;
@@ -491,7 +503,8 @@ public class DelusionDialogueController : MonoBehaviour
 			return;
 		}
 		var td = currentNode.Text;
-		if (td != null && string.IsNullOrEmpty(td.Default) && currentNode.Type != EDialogueTransitionType.Branch)
+		if (td != null && BuildPages(td).Count == 0 && (currentNode.Choices == null || currentNode.Choices.Count == 0)
+			&& currentNode.Type != EDialogueTransitionType.Branch)
 		{
 			m_textProgressionDone = false;
 			SkipToNextTreeNode();
@@ -535,12 +548,17 @@ public class DelusionDialogueController : MonoBehaviour
 	private void ProcessCurrentTreeTextData()
 	{
 		// Оригинал (batch108): текст узла + видимые выборы (HideCondition через ValidateFactCondition + дедуп hiddenAfterSelect), затем события и прогрессия.
-		m_curNodeText = GetDialogueText(currentNode != null ? currentNode.Text : null);
+		m_pages = BuildPages(currentNode != null ? currentNode.Text : null);
+		int page = Mathf.Clamp(m_extendedTextID + 1, 0, Mathf.Max(0, m_pages.Count - 1));
+		m_curNodeText = m_pages.Count > 0 ? m_pages[page] : "";
 		m_curNodeChoicesText = new List<string>();
+		m_visibleChoices.Clear();
 		if (currentNode != null && currentNode.Choices != null)
 		{
-			foreach (var choice in currentNode.Choices)
+			// выборы показываются на последней странице
+			for (int c = 0; page >= m_pages.Count - 1 && c < currentNode.Choices.Count; c++)
 			{
+				var choice = currentNode.Choices[c];
 				if (choice == null)
 				{
 					continue;
@@ -559,6 +577,7 @@ public class DelusionDialogueController : MonoBehaviour
 					continue;
 				}
 				m_curNodeChoicesText.Add(GetDialogueText(choice));
+				m_visibleChoices.Add(c);
 			}
 		}
 		m_textProgressionDone = true;
@@ -585,6 +604,8 @@ public class DelusionDialogueController : MonoBehaviour
 		{
 			return;
 		}
+		m_nodeFrame = Time.frameCount;
+		if (iChoice >= 0 && iChoice < m_visibleChoices.Count) iChoice = m_visibleChoices[iChoice];
 		if (currentNode.Choices != null && iChoice >= 0 && iChoice < currentNode.Choices.Count)
 		{
 			var choice = currentNode.Choices[iChoice];
@@ -638,27 +659,51 @@ public class DelusionDialogueController : MonoBehaviour
 
 	public void TransitionOnInput()
 	{
-		if (currentNode == null)
+		if (currentNode == null) return;
+		if (NextPage()) return;
+		// нажатие не должно само выбирать первый ответ
+		if (CurrentChoicesNum > 0 && !HasBranchingData(currentNode)) return;
+		SkipToNextTreeNode();
+	}
+
+	private bool NextPage()
+	{
+		if (currentNode == null || m_extendedTextID + 2 >= m_pages.Count) return false;
+		m_extendedTextID++;
+		m_nodeFrame = Time.frameCount;
+		if (audioSource != null) PlayDialogueAudioClip();
+		ProcessCurrentTreeTextData();
+		return true;
+	}
+
+	private List<string> BuildPages(DialogueNodeTextData data)
+	{
+		var pages = new List<string>();
+		if (data == null) return pages;
+		string first = data.Default;
+		List<string> more = data.ExtendedDefault;
+		if (data.FactBasedConditions != null)
 		{
-			return;
+			foreach (var cond in data.FactBasedConditions)
+			{
+				if (cond == null || string.IsNullOrEmpty(cond.FactKey)) continue;
+				if (!FactDB.ValidateFactCondition(cond.FactKey, cond.FactValue, cond.Condition, false)) continue;
+				first = cond.Text;
+				more = cond.ExtendedText;
+				break;
+			}
 		}
-		// Batch44: факт-ветвление (Branching) приоритетнее выборов — у таких узлов Choices пуст.
-		if (HasBranchingData(currentNode))
+		if (!string.IsNullOrEmpty(first)) pages.Add(ResolveDialogueTag(first));
+		if (more != null)
 		{
-			SkipToNextTreeNode();
+			foreach (var line in more)
+			{
+				if (string.IsNullOrEmpty(line)) continue;
+				var text = ResolveDialogueTag(line);
+				if (pages.Count == 0 || pages[pages.Count - 1] != text) pages.Add(text);
+			}
 		}
-		else if (currentNode.Choices != null && currentNode.Choices.Count > 0)
-		{
-			TransitionToTreeChoice(0);
-		}
-		else if (IsBranchingNode())
-		{
-			TransitionToTreeChoice(0);
-		}
-		else
-		{
-			SkipToNextTreeNode();
-		}
+		return pages;
 	}
 
 	[IteratorStateMachine(typeof(_003COnLateTransition_003Ed__55))]
@@ -695,7 +740,8 @@ public class DelusionDialogueController : MonoBehaviour
 		var gui = DelusionGUI.instance;
 		if (gui != null)
 		{
-			gui.ToggleCharPanelCanvas(DelusionGUI.GamePanelState.inactive);
+			// ISIL: DeactivateGUI (OnGUIExit + снятие принудительного взгляда)
+			gui.DeactivateGUI();
 		}
 		try { m_OnDialogueFinished?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueFinished failed: {ex.Message}"); }
 	}
@@ -864,34 +910,8 @@ public class DelusionDialogueController : MonoBehaviour
 
 	private string GetDialogueText(DialogueNodeTextData iTextData)
 	{
-		if (iTextData == null)
-		{
-			return "";
-		}
-		// Оригинал (batch108): факт-зависимые тексты через ValidateFactCondition, результат — GetTextByTags.
-		if (iTextData.FactBasedConditions != null)
-		{
-			foreach (var condText in iTextData.FactBasedConditions)
-			{
-				if (condText == null || string.IsNullOrEmpty(condText.FactKey))
-				{
-					continue;
-				}
-				if (FactDB.ValidateFactCondition(condText.FactKey, condText.FactValue, condText.Condition, false))
-				{
-					if (condText.ExtendedText != null && condText.ExtendedText.Count > 0 && !string.IsNullOrEmpty(condText.ExtendedText[0]))
-					{
-						return ResolveDialogueTag(condText.ExtendedText[0]);
-					}
-					return ResolveDialogueTag(condText.Text ?? "");
-				}
-			}
-		}
-		if (iTextData.ExtendedDefault != null && iTextData.ExtendedDefault.Count > 0 && !string.IsNullOrEmpty(iTextData.ExtendedDefault[0]))
-		{
-			return ResolveDialogueTag(iTextData.ExtendedDefault[0]);
-		}
-		return ResolveDialogueTag(iTextData.Default ?? "");
+		var pages = BuildPages(iTextData);
+		return pages.Count > 0 ? pages[0] : "";
 	}
 
 	private void SkipManually()

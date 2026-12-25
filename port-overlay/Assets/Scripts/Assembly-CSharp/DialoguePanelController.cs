@@ -86,6 +86,11 @@ public class DialoguePanelController : MonoBehaviour
 		if (DialogueChoice3_Btn != null) DialogueChoice3_Btn.onClick.AddListener(OnChoice3Click);
 		if (SpeechBack_Btn != null) SpeechBack_Btn.onClick.AddListener(OnDlgBackClick);
 		if (SpeechExit_Btn != null) SpeechExit_Btn.onClick.AddListener(OnDlgExitClick);
+		if (DialogueChoice1_Btn_Cinema != null) DialogueChoice1_Btn_Cinema.onClick.AddListener(OnChoice1Click);
+		if (DialogueChoice2_Btn_Cinema != null) DialogueChoice2_Btn_Cinema.onClick.AddListener(OnChoice2Click);
+		if (DialogueChoice3_Btn_Cinema != null) DialogueChoice3_Btn_Cinema.onClick.AddListener(OnChoice3Click);
+		if (DialogueChoiceUp_Btn != null) DialogueChoiceUp_Btn.onClick.AddListener(OnChoiceUpClick);
+		if (DialogueChoiceDn_Btn != null) DialogueChoiceDn_Btn.onClick.AddListener(OnChoiceDnClick);
 		Debug.Log("[DialoguePanel] SetupPanel subscribed");
 	}
 
@@ -110,31 +115,56 @@ public class DialoguePanelController : MonoBehaviour
 		UpdateChoicePanels();
 	}
 
+	private static bool IsCinematic()
+	{
+		var gui = DelusionGUI.instance;
+		return gui != null && gui.menuState == DelusionGUI.MenuState.cinematic;
+	}
+
 	private void UpdateChoicePanels()
 	{
-		UpdateChoicePanels_NormalLogic();
+		if (IsCinematic()) UpdateChoicePanels_CinemaLogic();
+		else UpdateChoicePanels_NormalLogic();
 	}
 
+	// ISIL UpdateChoicePanels_NormalLogic: речь или выбор, стрелки при >3 ответах
 	private void UpdateChoicePanels_NormalLogic()
 	{
-		ToggleCinematicPanels(true);
-	}
-
-	private void ToggleCinematicPanels(bool isNormalSpeech)
-	{
-		if (DialogueChoicesPanel != null)
+		var gui = DelusionGUI.instance;
+		var panels = DelusionCharPanels.Instance;
+		if (gui == null || panels == null || dialogueController == null) return;
+		var state = gui.gamePanelState;
+		// действие узла могло открыть магазин и т.п. — не перебиваем
+		if (state != DelusionGUI.GamePanelState.inactive && state != DelusionGUI.GamePanelState.activeSpeech
+			&& state != DelusionGUI.GamePanelState.activeChoice) return;
+		int count = dialogueController.CurrentChoicesNum;
+		if (count > 0)
 		{
-			DialogueChoicesPanel.SetActive(isNormalSpeech && dialogueController != null && dialogueController.CurrentChoicesNum > 0);
+			gui.ActivateDialogueChoice();
+			panels.HideDialogueSpeech();
+			panels.ActivateDialogueChoice();
 		}
+		else
+		{
+			gui.ActivateDialogueSpeech();
+			panels.HideDialogueChoice();
+			panels.ActivateDialogueSpeech();
+		}
+		if (count > 3) panels.ActivateDialogueChoiceArrows();
+		else panels.HideDialogueChoiceArrows();
 	}
 
 	private void UpdateChoicePanels_CinemaLogic()
 	{
-		ToggleCinematicPanels(false);
+		if (DialogueChoicesPanel != null)
+		{
+			DialogueChoicesPanel.SetActive(dialogueController != null && dialogueController.CurrentChoicesNum > 0);
+		}
 	}
 
 	private void DialogueController_OnDialogueChanged()
 	{
+		m_startingChoiceIndex = 0;
 		UpdateChoicePanels();
 		UpdateChoices();
 	}
@@ -166,20 +196,21 @@ public class DialoguePanelController : MonoBehaviour
 
 	private void UpdateChoices()
 	{
-		UpdateChoices_NormalLogic();
+		if (IsCinematic()) UpdateChoices_CinemaLogic();
+		else UpdateChoices_NormalLogic();
 	}
 
 	private void UpdateChoices_NormalLogic()
 	{
-		if (dialogueController == null)
-		{
-			return;
-		}
+		if (dialogueController == null) return;
 		var choices = dialogueController.GetCurrentChoicesText();
-		SetChoice(DialogueChoice1_Txt, DialogueChoice1_Btn, choices, 0);
-		SetChoice(DialogueChoice2_Txt, DialogueChoice2_Btn, choices, 1);
-		SetChoice(DialogueChoice3_Txt, DialogueChoice3_Btn, choices, 2);
-		UpdateChoicePanels_NormalLogic();
+		int first = m_startingChoiceIndex;
+		SetChoice(DialogueChoice1_Txt, DialogueChoice1_Btn, choices, first);
+		SetChoice(DialogueChoice2_Txt, DialogueChoice2_Btn, choices, first + 1);
+		SetChoice(DialogueChoice3_Txt, DialogueChoice3_Btn, choices, first + 2);
+		int count = choices != null ? choices.Count : 0;
+		if (DialogueChoiceUp_Btn != null) DialogueChoiceUp_Btn.interactable = first > 0;
+		if (DialogueChoiceDn_Btn != null) DialogueChoiceDn_Btn.interactable = first < count - 3;
 	}
 
 	private static void SetChoice(TextMeshProUGUI txt, Button btn, System.Collections.Generic.List<string> choices, int idx)
@@ -203,14 +234,14 @@ public class DialoguePanelController : MonoBehaviour
 			return;
 		}
 		var choices = dialogueController.GetCurrentChoicesText();
-		SetChoice(DialogueChoice1_Txt_Cinema, DialogueChoice1_Btn_Cinema, choices, 0);
-		SetChoice(DialogueChoice2_Txt_Cinema, DialogueChoice2_Btn_Cinema, choices, 1);
-		SetChoice(DialogueChoice3_Txt_Cinema, DialogueChoice3_Btn_Cinema, choices, 2);
+		SetChoice(DialogueChoice1_Txt_Cinema, DialogueChoice1_Btn_Cinema, choices, m_startingChoiceIndex);
+		SetChoice(DialogueChoice2_Txt_Cinema, DialogueChoice2_Btn_Cinema, choices, m_startingChoiceIndex + 1);
+		SetChoice(DialogueChoice3_Txt_Cinema, DialogueChoice3_Btn_Cinema, choices, m_startingChoiceIndex + 2);
 	}
 
 	private void DialogueController_OnDialogueTextUpdate()
 	{
-		UpdateText(DialogueText);
+		UpdateText(IsCinematic() ? DialogueCinematicText : DialogueText);
 		string npcName = dialogueController != null ? dialogueController.GetNPCName() : null;
 		EnableNPCName(npcName, !string.IsNullOrEmpty(npcName));
 		UpdateChoices();
@@ -242,17 +273,17 @@ public class DialoguePanelController : MonoBehaviour
 
 	private void OnChoice1Click()
 	{
-		Choose(0);
+		Choose(m_startingChoiceIndex);
 	}
 
 	private void OnChoice2Click()
 	{
-		Choose(1);
+		Choose(m_startingChoiceIndex + 1);
 	}
 
 	private void OnChoice3Click()
 	{
-		Choose(2);
+		Choose(m_startingChoiceIndex + 2);
 	}
 
 	private void Choose(int i)
@@ -291,12 +322,20 @@ public class DialoguePanelController : MonoBehaviour
 
 	private void OnMoveDown()
 	{
-		m_startingChoiceIndex++;
+		if (dialogueController != null && m_startingChoiceIndex < dialogueController.CurrentChoicesNum - 3) Scroll(1);
 	}
 
 	private void OnMoveUp()
 	{
-		m_startingChoiceIndex--;
+		if (m_startingChoiceIndex > 0) Scroll(-1);
+	}
+
+	private void Scroll(int dir)
+	{
+		m_startingChoiceIndex += dir;
+		UpdateChoices();
+		var audio = DelusionAudio.Instance;
+		if (audio != null) audio.PlayAudio(audio.menuSelect);
 	}
 
 	private void OnDlgBackClick()
