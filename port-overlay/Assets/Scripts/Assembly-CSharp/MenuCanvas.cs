@@ -7,30 +7,19 @@ public class MenuCanvas : MonoBehaviour
 	DelusionTextFiles.Instance.InvokeRefreshMenuText();
 	}
 
+	// ISIL: все три кнопки только открывают подтверждение, действие выполняет ConfirmPanel_*.OnAccept.
 	public void ReturnTitle()
 	{
-		var dm = DelusionManager.Instance;
-				if (dm != null)
-				{
-					dm.ReturnToTitle();
-				}
+		DelusionMenu.Instance.ActivateConfirm_ReturnTitle();
 	}
 
 	public void ResetControls()
 	{
-		var settings = DelusionSettings.Instance;
-				if (settings != null)
-				{
-					settings.DefaultSettings();
-					settings.SaveSettings();
-					settings.RefreshSettings();
-				}
-				UnityEngine.Debug.Log("[MenuCanvas] controls reset to defaults");
+		DelusionMenu.Instance.ActivateConfirm_ResetControls();
 	}
 
 	public void Quit()
 	{
-		UnityEngine.Debug.Log("[MenuCanvas] quit requested");
-				Application.Quit();
+		DelusionMenu.Instance.ActivateConfirm_Quit();
 	}
 }
