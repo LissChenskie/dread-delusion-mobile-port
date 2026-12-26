@@ -123,18 +123,20 @@ public class UseIconDisplay : MonoBehaviour
 		DisplayInteractText(showing);
 	}
 
+	// ISIL: объект подсказки не выключается. Геймпад даёт спрайт кнопки, иначе текст; в скрытом состоянии текст пустой
+	// (иначе остаётся заглушка «A» из сцены).
 	private void DisplayInteractText(bool v)
 	{
-		if (textPrompt == null)
+		var input = DelusionInput.Instance;
+		Sprite glyph = v && input != null ? input.GetInputSprite("Interact") : null;
+		if (imagePrompt != null)
 		{
-			return;
+			if (glyph != null) imagePrompt.sprite = glyph;
+			imagePrompt.enabled = glyph != null;
 		}
-		textPrompt.gameObject.SetActive(v);
-		if (v)
+		if (textPrompt != null)
 		{
-			var input = DelusionInput.Instance;
-			string key = input != null ? input.GetInputString("Interact") : "Interact";
-			textPrompt.text = $"[{key}]";
+			textPrompt.text = v && glyph == null ? (input != null ? input.GetInputString("Interact") : "Interact") : "";
 		}
 	}
 }

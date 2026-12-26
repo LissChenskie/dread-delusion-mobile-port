@@ -88,9 +88,9 @@ public class DelusionStats : MonoSingleton<DelusionStats>
 	private int totalGlimmersNeeded;
 
 	[Header("GUI Bar Sizes")]
-	private float defaultHeight;
+	private float defaultHeight = 38f; // ISIL .ctor
 
-	private float statBarSize;
+	private float statBarSize = 1.5f; // ISIL .ctor
 
 	[CompilerGenerated]
 	private Action m_OnSavePointChanged;

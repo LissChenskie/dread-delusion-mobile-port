@@ -106,7 +106,7 @@ public class PlayerRaycast : MonoBehaviour
 	{
 		if (useIconScript == null)
 		{
-			useIconScript = FindObjectOfType<UseIconDisplay>();
+			useIconScript = FindObjectOfType<UseIconDisplay>(true) /* HUD на старте выключен */;
 		}
 		if (useIconScriptParent == null && useIconScript != null)
 		{
