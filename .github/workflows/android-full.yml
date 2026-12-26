@@ -16,6 +16,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/android-full.yml"
+      - "port-overlay/Assets/Scripts/Assembly-CSharp/**"
 
 permissions:
   contents: read
