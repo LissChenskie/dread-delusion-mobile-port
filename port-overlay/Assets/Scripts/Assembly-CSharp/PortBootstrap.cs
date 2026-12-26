@@ -578,6 +578,10 @@ public class PortBootstrap : MonoBehaviour
 		if (scene.name == "DelusionBoot")
 		{
 			StartCoroutine(BootRoutine());
+			if (PortFlags.FaithfulBoot)
+			{
+				StartCoroutine(MenuSceneWatchdog());
+			}
 		}
 		else if (scene.name == "DelusionMain")
 		{
@@ -589,9 +593,57 @@ public class PortBootstrap : MonoBehaviour
 		}
 	}
 
+	// Не зависит от BootRoutine: если тот упал или BootGame не загрузил сцену меню, на экране остаётся
+	// MenuCanvas в состоянии из сцены (открыты Options) без фона с городом.
+	private IEnumerator MenuSceneWatchdog()
+	{
+		yield return new WaitForSecondsRealtime(5f);
+		var sc = FindObjectOfType<DelusionSceneControl>();
+		string menuName = sc != null && !string.IsNullOrEmpty(sc.menuScene) ? sc.menuScene : "DelusionMenu";
+		if (MainReady)
+		{
+			yield break;
+		}
+		if (!SceneManager.GetSceneByName(menuName).IsValid())
+		{
+			Debug.LogError($"[PortMenu] '{menuName}' not loaded, loading it (active={SceneManager.GetActiveScene().name}, timeScale={Time.timeScale})");
+			var op = SceneManager.LoadSceneAsync(menuName, LoadSceneMode.Additive);
+			if (op == null)
+			{
+				Debug.LogError($"[PortMenu] cannot load '{menuName}'");
+				yield break;
+			}
+		}
+		float waited = 0f;
+		while (!SceneManager.GetSceneByName(menuName).isLoaded && waited < 30f)
+		{
+			waited += Time.unscaledDeltaTime;
+			yield return null;
+		}
+		yield return new WaitForSecondsRealtime(1f);
+		Scene menuScene = SceneManager.GetSceneByName(menuName);
+		var gui = DelusionGUI.Instance;
+		if (MainReady || !menuScene.isLoaded || gui == null)
+		{
+			Debug.LogError($"[PortMenu] title not set up: loaded={menuScene.isLoaded} gui={gui != null}");
+			yield break;
+		}
+		SceneManager.SetActiveScene(menuScene);
+		// Только если заглавный экран так и не показан: не сбивать открытую игроком панель.
+		var menu = DelusionMenu.Instance;
+		if (gui.menuState != DelusionGUI.MenuState.title || (menu != null && menu.activeMenuPanel == DelusionMenu.ActiveMenuPanel.root
+			&& menu.titleScreen != null && !menu.titleScreen.activeInHierarchy))
+		{
+			Debug.LogWarning($"[PortMenu] forcing title screen (state={gui.menuState}, menu={menu != null})");
+			gui.Restart();
+		}
+		ReleaseStuckFader();
+	}
+
 	private IEnumerator BootRoutine()
 	{
-		yield return new WaitForSeconds(1.5f);
+		// Realtime: при timeScale=0 обычный WaitForSeconds не дождётся и BootGame не вызовется.
+		yield return new WaitForSecondsRealtime(1.5f);
 		// Аудит камер: Boot-камеры (PixelPerfectCamera_UI depth5, DummyCamera) не должны жить в Main.
 		foreach (var cam in FindObjectsOfType<Camera>(true))
 		{
