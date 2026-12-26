@@ -1750,34 +1750,29 @@ public static class PortTouchUI
 		safeRt.offsetMax = Vector2.zero;
 		Transform uiRoot = safeRt;
 
-		// Динамические джойстики: появляются под пальцем в своей половине экрана.
+		// Схема как в nzportable-android: плавающий стик слева, камера свайпом (PortTouchLook), кнопки дугой справа.
 		MakeDynamicJoystick(uiRoot, "MoveStick",
-			new Vector2(0f, 0f), new Vector2(0.45f, 1f),
-			"Horizontal", "Vertical", new Color(0.22f, 0.22f, 0.22f, 0.85f));
-		MakeDynamicJoystick(uiRoot, "LookStick",
-			new Vector2(0.55f, 0f), new Vector2(1f, 1f),
-			"LookX", "LookY", new Color(0.12f, 0.22f, 0.32f, 0.85f));
+			new Vector2(0f, 0f), new Vector2(0.42f, 0.8f),
+			"Horizontal", "Vertical", new Color(1f, 1f, 1f, 0.25f));
 
-		// Кнопки действий справа внизу.
-		MakeButton(uiRoot, "Jump", new Vector2(-170f, 190f), 150f, new Color(0.3f, 0.9f, 0.4f, 0.9f), "Jump");
-		MakeButton(uiRoot, "Attack", new Vector2(-400f, 360f), 120f, new Color(0.95f, 0.35f, 0.3f, 0.9f), "Attack");
-		MakeButton(uiRoot, "Interact", new Vector2(-170f, 420f), 120f, new Color(0.3f, 0.6f, 0.95f, 0.9f), "Interact");
-		MakeButton(uiRoot, "Crouch", new Vector2(-440f, 170f), 110f, new Color(0.95f, 0.85f, 0.3f, 0.9f), "Crouch");
-		// AUDIT-017: Sprint/Dodge читает PlayerMove, кнопок не было.
-		MakeButton(uiRoot, "Sprint", new Vector2(-660f, 190f), 110f, new Color(0.9f, 0.9f, 0.3f, 0.9f), "Sprint");
-		MakeButton(uiRoot, "Dodge", new Vector2(-620f, 430f), 120f, new Color(0.7f, 0.4f, 0.95f, 0.9f), "Dodge");
-		// Пауза и инвентарь (DelusionGUI.Update читает SimpleInput "Pause"/"Inventory"): раньше экранных кнопок не было.
-		MakeTopButton(uiRoot, "Pause", new Vector2(-80f, -80f), 100f, new Color(0.85f, 0.85f, 0.85f, 0.85f), "Pause", "II");
-		MakeTopButton(uiRoot, "Inventory", new Vector2(-200f, -80f), 100f, new Color(0.9f, 0.75f, 0.4f, 0.85f), "Inventory", "INV");
-		// Остальные действия карты Player, которые читает DelusionInput (раньше экранных кнопок для них не было).
-		MakeButton(uiRoot, "Block", new Vector2(-830f, 330f), 110f, new Color(0.45f, 0.55f, 0.75f, 0.9f), "Block", "BLK");
-		MakeButton(uiRoot, "CastSpell", new Vector2(-850f, 180f), 110f, new Color(0.7f, 0.3f, 0.85f, 0.9f), "CastSpell", "SPL");
-		MakeTopButton(uiRoot, "Map", new Vector2(-320f, -80f), 100f, new Color(0.5f, 0.8f, 0.6f, 0.85f), "Map", "MAP");
-		MakeTopButton(uiRoot, "SwitchWeapon", new Vector2(-440f, -80f), 100f, new Color(0.85f, 0.55f, 0.5f, 0.85f), "SwitchWeapon", "WPN");
-		MakeTopButton(uiRoot, "SwitchSpell", new Vector2(-560f, -80f), 100f, new Color(0.75f, 0.5f, 0.85f, 0.85f), "SwitchSpell", "SPL>");
-		MakeTopButton(uiRoot, "SwitchItem", new Vector2(-680f, -80f), 100f, new Color(0.6f, 0.75f, 0.85f, 0.85f), "SwitchItem", "ITM>");
-		MakeTopButton(uiRoot, "Item", new Vector2(-800f, -80f), 100f, new Color(0.6f, 0.85f, 0.75f, 0.85f), "Item", "USE");
-		MakeTopButton(uiRoot, "HolsterWeapon", new Vector2(-920f, -80f), 100f, new Color(0.8f, 0.8f, 0.8f, 0.85f), "HolsterWeapon", "HOL");
+		var idle = new Color(0f, 0f, 0f, 0.38f);
+		MakeButton(uiRoot, "Attack", new Vector2(-240f, 443f), 227f, new Color(0.6f, 0.08f, 0.05f, 0.5f), "Attack", "ATK");
+		MakeButton(uiRoot, "Block", new Vector2(-520f, 470f), 160f, idle, "Block", "BLOCK");
+		MakeButton(uiRoot, "Jump", new Vector2(-210f, 165f), 170f, idle, "Jump", "JUMP");
+		MakeButton(uiRoot, "Dodge", new Vector2(-450f, 150f), 150f, idle, "Dodge", "DODGE");
+		MakeButton(uiRoot, "Interact", new Vector2(-700f, 260f), 170f, idle, "Interact", "USE");
+		MakeButton(uiRoot, "Crouch", new Vector2(-660f, 90f), 120f, idle, "Crouch", "DUCK");
+		MakeButton(uiRoot, "CastSpell", new Vector2(-250f, 690f), 150f, new Color(0.3f, 0.1f, 0.5f, 0.5f), "CastSpell", "SPELL");
+		MakeButton(uiRoot, "SwitchSpell", new Vector2(-430f, 720f), 100f, idle, "SwitchSpell", "SPL>");
+		MakeButton(uiRoot, "Item", new Vector2(-600f, 690f), 120f, idle, "Item", "ITEM");
+		MakeButton(uiRoot, "SwitchItem", new Vector2(-750f, 700f), 100f, idle, "SwitchItem", "ITM>");
+		MakeButton(uiRoot, "SwitchWeapon", new Vector2(-700f, 470f), 125f, idle, "SwitchWeapon", "SWAP");
+		MakeButton(uiRoot, "HolsterWeapon", new Vector2(-850f, 470f), 95f, idle, "HolsterWeapon", "HIDE");
+		// RUN у большого пальца левой руки, как в образце
+		MakeButton(uiRoot, "Sprint", new Vector2(-1500f, 190f), 130f, idle, "Sprint", "RUN");
+		MakeTopButton(uiRoot, "Pause", new Vector2(-80f, -80f), 100f, idle, "Pause", "II");
+		MakeTopButton(uiRoot, "Map", new Vector2(-200f, -80f), 100f, idle, "Map", "MAP");
+		MakeTopButton(uiRoot, "Inventory", new Vector2(-320f, -80f), 100f, idle, "Inventory", "INV");
 
 		// Контекстные группы: меню (карта UI) и дирижабль (карта Airship) — показываются по DelusionInput.actionMapState.
 		uiMenuGroup = MakeGroup("UIMenuButtons", uiRoot);
@@ -1935,6 +1930,7 @@ public static class PortTouchUI
 		bool pauseMenu = gui != null && gui.menuState == DelusionGUI.MenuState.pause;
 		bool blocked = paused || panel != DelusionGUI.GamePanelState.inactive || PortWorldLoading.Active;
 		bool creating = panel == DelusionGUI.GamePanelState.activeCharCreation || panel == DelusionGUI.GamePanelState.activeQuestNote;
+		LookEnabled = !blocked;
 		var controls = uiMenuGroup.parent;
 		for (int i = 0; i < controls.childCount; i++)
 		{
@@ -1961,6 +1957,16 @@ public static class PortTouchUI
 		}
 		ui &= !creating;
 		ship &= !blocked;
+		// стрелки вкладок и метки карты нужны только в журнале, OK только в диалоге
+		bool journal = !paused && panel == DelusionGUI.GamePanelState.activePanel;
+		bool talk = panel == DelusionGUI.GamePanelState.activeSpeech
+			|| (gui != null && gui.menuState == DelusionGUI.MenuState.cinematic);
+		for (int i = 0; i < uiMenuGroup.childCount; i++)
+		{
+			var b = uiMenuGroup.GetChild(i).gameObject;
+			bool on = b.name == "Cancel" || (b.name == "Confirm" ? talk : journal);
+			if (b.activeSelf != on) b.SetActive(on);
+		}
 		if (uiMenuGroup.gameObject.activeSelf != ui)
 		{
 			uiMenuGroup.gameObject.SetActive(ui);
@@ -1984,6 +1990,34 @@ public static class PortTouchUI
 		}
 	}
 
+	private static Sprite circle;
+
+	// Круг с ободком, чтобы не тащить текстуры в проект.
+	private static Sprite CircleSprite()
+	{
+		if (circle != null) return circle;
+		const int n = 128;
+		var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+		var px = new Color32[n * n];
+		for (int y = 0; y < n; y++)
+		{
+			for (int x = 0; x < n; x++)
+			{
+				float d = Vector2.Distance(new Vector2(x, y), new Vector2(63.5f, 63.5f));
+				byte alpha = (byte)(255f * Mathf.Clamp01(63.5f - d));
+				byte shade = (byte)(d > 58f ? 255 : 200);
+				px[y * n + x] = new Color32(shade, shade, shade, alpha);
+			}
+		}
+		tex.SetPixels32(px);
+		tex.Apply(false, true);
+		circle = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+		return circle;
+	}
+
+	// false, пока открыта панель или меню: свайп не крутит камеру.
+	public static bool LookEnabled = true;
+
 	private static GameObject MakeUiObject(string name, Transform parent, bool active)
 	{
 		var go = new GameObject(name, typeof(RectTransform));
@@ -2005,6 +2039,7 @@ public static class PortTouchUI
 		rt.anchoredPosition = anchoredPos;
 		rt.sizeDelta = new Vector2(size, size);
 		var img = go.AddComponent<Image>();
+		img.sprite = CircleSprite();
 		img.color = color;
 		img.raycastTarget = true;
 		var btn = go.AddComponent<ButtonInputUI>();
@@ -2022,7 +2057,7 @@ public static class PortTouchUI
 			text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 			text.fontSize = 36;
 			text.alignment = TextAnchor.MiddleCenter;
-			text.color = Color.black;
+			text.color = new Color(1f, 1f, 1f, 0.9f);
 			text.raycastTarget = false;
 			textGo.SetActive(true);
 		}
@@ -2043,6 +2078,7 @@ public static class PortTouchUI
 		rt.anchoredPosition = anchoredPos;
 		rt.sizeDelta = new Vector2(size, size);
 		var img = go.AddComponent<Image>();
+		img.sprite = CircleSprite();
 		img.color = color;
 		img.raycastTarget = true;
 		var btn = go.AddComponent<ButtonInputUI>();
@@ -2062,7 +2098,7 @@ public static class PortTouchUI
 				text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 				text.fontSize = 32;
 				text.alignment = TextAnchor.MiddleCenter;
-				text.color = Color.black;
+				text.color = new Color(1f, 1f, 1f, 0.9f);
 				text.raycastTarget = false;
 				textGo.SetActive(true);
 			}

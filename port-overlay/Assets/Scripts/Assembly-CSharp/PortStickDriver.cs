@@ -45,6 +45,7 @@ public class PortStickDriver : MonoBehaviour
 		{
 			return;
 		}
+		Look(screen);
 		if (sticks.Count == 0)
 		{
 			Collect();
@@ -95,6 +96,73 @@ public class PortStickDriver : MonoBehaviour
 				stick.joy.OnPointerUp(null);
 			}
 		}
+	}
+
+	// Камера свайпом по правой части экрана. Пишем в те же оси LookX/LookY, что читают игрок и дирижабль.
+	private readonly SimpleInput.AxisInput lookX = new SimpleInput.AxisInput("LookX");
+	private readonly SimpleInput.AxisInput lookY = new SimpleInput.AxisInput("LookY");
+	private int lookId = -1;
+	private Vector2 lookLast;
+
+	// градусы поворота на пиксель при высоте экрана 1080
+	private const float LookSensitivity = 0.15f;
+
+	private void OnEnable()
+	{
+		lookX.StartTracking();
+		lookY.StartTracking();
+	}
+
+	private void OnDisable()
+	{
+		lookX.StopTracking();
+		lookY.StopTracking();
+		lookId = -1;
+	}
+
+	private void Look(Touchscreen screen)
+	{
+		Vector2 delta = Vector2.zero;
+		bool held = false;
+		if (PortTouchUI.LookEnabled)
+		{
+			foreach (var touch in screen.touches)
+			{
+				if (!touch.press.isPressed) continue;
+				int id = touch.touchId.ReadValue();
+				Vector2 pos = touch.position.ReadValue();
+				if (lookId == id)
+				{
+					delta = pos - lookLast;
+					lookLast = pos;
+					held = true;
+				}
+				else if (lookId < 0 && touch.press.wasPressedThisFrame && CanLookFrom(pos))
+				{
+					lookId = id;
+					lookLast = pos;
+					held = true;
+				}
+			}
+		}
+		if (!held) lookId = -1;
+		// PlayerLook умножает ось на 2.2 * dt * 60; делим, чтобы поворот зависел только от длины свайпа
+		float frame = Mathf.Max(Time.deltaTime * 60f, 0.01f);
+		float k = LookSensitivity * 1080f / Mathf.Max(1, Screen.height) / (2.2f * frame);
+		lookX.value = delta.x * k;
+		lookY.value = delta.y * k;
+	}
+
+	private bool CanLookFrom(Vector2 pos)
+	{
+		if (pos.x < Screen.width * 0.42f) return false;
+		foreach (var button in GetComponentsInChildren<ButtonInputUI>())
+		{
+			if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)button.transform, pos)) continue;
+			// этими кнопками можно одновременно целиться
+			return button.name == "Attack" || button.name == "Block" || button.name == "CastSpell";
+		}
+		return true;
 	}
 
 	private static PointerEventData MakeEvent(Vector2 pos, int id)
