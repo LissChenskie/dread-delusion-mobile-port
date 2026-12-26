@@ -156,9 +156,14 @@ public class DialoguePanelController : MonoBehaviour
 
 	private void UpdateChoicePanels_CinemaLogic()
 	{
+		ToggleCinematicPanels(false);
+	}
+
+	private void ToggleCinematicPanels(bool isNormalSpeech)
+	{
 		if (DialogueChoicesPanel != null)
 		{
-			DialogueChoicesPanel.SetActive(dialogueController != null && dialogueController.CurrentChoicesNum > 0);
+			DialogueChoicesPanel.SetActive(!isNormalSpeech && dialogueController != null && dialogueController.CurrentChoicesNum > 0);
 		}
 	}
 
