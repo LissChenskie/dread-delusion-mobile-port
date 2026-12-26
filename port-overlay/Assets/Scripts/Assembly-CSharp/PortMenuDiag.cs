@@ -1,0 +1,87 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Временная диагностика заглавного меню: текст на экране, пока не загружена DelusionMain. Удалить после починки.
+public class PortMenuDiag : MonoBehaviour
+{
+	private readonly List<string> errors = new List<string>();
+	private string report = "";
+	private float next;
+	private GUIStyle style;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+	private static void Create()
+	{
+		var go = new GameObject("PortMenuDiag");
+		DontDestroyOnLoad(go);
+		go.AddComponent<PortMenuDiag>();
+	}
+
+	private void OnEnable() { Application.logMessageReceived += OnLog; }
+	private void OnDisable() { Application.logMessageReceived -= OnLog; }
+
+	// Первые ошибки важнее последних: обычно они и есть причина.
+	private void OnLog(string msg, string stack, LogType type)
+	{
+		if (type == LogType.Log || type == LogType.Warning || errors.Count >= 8) return;
+		string at = string.IsNullOrEmpty(stack) ? "" : " @ " + stack.Split('\n')[0];
+		string line = msg + at;
+		errors.Add(line.Length > 160 ? line.Substring(0, 160) : line);
+	}
+
+	private void Update()
+	{
+		if (Time.unscaledTime < next) return;
+		next = Time.unscaledTime + 1f;
+		var sb = new StringBuilder();
+		sb.Append("DIAG faithful=").Append(PortFlags.FaithfulBoot).Append(" t=").Append((int)Time.unscaledTime)
+			.Append(" scale=").Append(Time.timeScale).Append("\nscenes:");
+		for (int i = 0; i < SceneManager.sceneCount; i++)
+		{
+			var s = SceneManager.GetSceneAt(i);
+			sb.Append(' ').Append(s.name).Append(s.isLoaded ? "" : "(loading)");
+		}
+		sb.Append(" | active=").Append(SceneManager.GetActiveScene().name);
+		var gui = FindObjectOfType<DelusionGUI>(true);
+		var menu = FindObjectOfType<DelusionMenu>(true);
+		sb.Append("\ngui=").Append(gui != null ? gui.menuState.ToString() : "NULL")
+			.Append(" menus=").Append(FindObjectsOfType<DelusionMenu>(true).Length);
+		if (menu != null)
+		{
+			sb.Append(" title=").Append(On(menu.titleScreen)).Append(" options=").Append(On(menu.optionsScreen));
+		}
+		sb.Append("\ncanvas:");
+		foreach (var c in FindObjectsOfType<Canvas>())
+		{
+			if (c.isRootCanvas) sb.Append(' ').Append(c.name).Append('/').Append(c.sortingOrder);
+		}
+		sb.Append("\ncameras:");
+		foreach (var c in FindObjectsOfType<Camera>())
+		{
+			sb.Append(' ').Append(c.name).Append('(').Append(c.gameObject.scene.name).Append(",d=").Append(c.depth).Append(')');
+		}
+		foreach (var e in errors) sb.Append("\n! ").Append(e);
+		report = sb.ToString();
+	}
+
+	private static string On(GameObject go)
+	{
+		return go == null ? "NULL" : go.activeInHierarchy ? "on" : "off";
+	}
+
+	private void OnGUI()
+	{
+		var main = SceneManager.GetSceneByName("DelusionMain");
+		if (main.IsValid() && main.isLoaded) return;
+		if (style == null)
+		{
+			style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };
+			style.normal.textColor = Color.yellow;
+		}
+		style.fontSize = Mathf.Max(14, Screen.height / 45);
+		float w = Screen.width * 0.6f;
+		GUI.Box(new Rect(0, 0, w, style.CalcHeight(new GUIContent(report), w)), report, style);
+	}
+}
