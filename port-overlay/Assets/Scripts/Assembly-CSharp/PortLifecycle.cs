@@ -26,6 +26,9 @@ public class PortLifecycle : MonoBehaviour
 		// Экран не должен гаснуть посреди игры (ввод только касаниями).
 		Screen.sleepTimeout = SleepTimeout.NeverSleep;
 		Application.lowMemory += OnLowMemory;
+		// стек-трейс на каждый Debug.Log дорог в IL2CPP; предупреждения и ошибки остаются
+		Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None);
+		if (!Debug.isDebugBuild) Debug.unityLogger.filterLogType = LogType.Warning;
 	}
 
 	private void OnDestroy()

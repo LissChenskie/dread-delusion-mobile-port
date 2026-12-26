@@ -71,6 +71,13 @@ namespace PortBuild
             PlayerSettings.SetGraphicsAPIs(
                 BuildTarget.Android,
                 new[] { GraphicsDeviceType.Vulkan });
+
+            // FPS без изменения картинки.
+            // Pre-transform: поворот в ландшафт делает сама игра, а не композитор Android.
+            PlayerSettings.vulkanEnablePreTransform = true;
+            PlayerSettings.Android.optimizedFramePacing = true;
+            PlayerSettings.SetMobileMTRendering(BuildTargetGroup.Android, true);
+            PlayerSettings.gcIncremental = true;
             // Medium: повторная проверка после UPM-миграции (OOM был на dummy-сборках).
             PlayerSettings.SetManagedStrippingLevel(
                 BuildTargetGroup.Android, ManagedStrippingLevel.Medium);
@@ -723,6 +730,8 @@ namespace PortBuild
                 if (defIdx != null) defIdx.intValue = 0;
                 var rs = so.FindProperty("m_RenderScale");
                 if (rs != null) rs.floatValue = 0.45f;
+                var batcher = so.FindProperty("m_UseSRPBatcher");
+                if (batcher != null) batcher.boolValue = true;
                 so.ApplyModifiedProperties();
                 EditorUtility.SetDirty(pipe);
                 EditorUtility.SetDirty(rendererData);
