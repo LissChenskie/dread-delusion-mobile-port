@@ -185,7 +185,7 @@ jobs:
           projectPath: ./game-project
           unityVersion: 2022.3.60f1
           targetPlatform: Android
-          # Historical method name; current implementation builds all 26 game scenes.
+          # Dedicated entry point; all 26 scenes are included.
           buildMethod: PortBuild.AndroidBuild.BuildFullApk
           versioning: None
           androidVersionCode: 1
