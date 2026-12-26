@@ -244,6 +244,12 @@ public class PlayerRaycast : MonoBehaviour
 			SetIconMode(UseIconDisplayMode.Dock);
 			return;
 		}
+		// NPCBase в порте не наследует UsableBase, поэтому проверяется отдельно.
+		if (hit.collider.GetComponentInParent<NPCBase>() != null)
+		{
+			SetIconMode(UseIconDisplayMode.Talk);
+			return;
+		}
 		var usable = hit.collider.GetComponentInParent<UsableBase>();
 		if (usable != null)
 		{

@@ -104,10 +104,8 @@ public class DelusionDialogueNEW : MonoSingleton<DelusionDialogueNEW>
 				{
 					DialogueController = FindObjectOfType<DelusionDialogueController>();
 				}
-				if (PanelsCanvas != null)
-				{
-					PanelsCanvas.SetActive(true);
-				}
+		// ISIL: сначала открыть окно речи, иначе реплика идёт в скрытой панели.
+		if (DelusionGUI.Instance != null) DelusionGUI.Instance.ActivateDialogueSpeech();
 				if (DialogueControllerPanel != null)
 				{
 					DialogueControllerPanel.SetupPanel();
