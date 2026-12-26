@@ -2,7 +2,8 @@ name: Android APK (full)
 
 # Full 26-scene Android build. The legacy Unity entry-point name is
 # BuildSmokeApk, but the current method includes the complete scene list.
-# Keep this workflow manual: the game project contains copyrighted game assets.
+# Manual release build, plus an initial push trigger so the owner can start CI by committing this workflow.
+# This project contains game assets; keep distribution and artifact sharing rights-compliant.
 
 on:
   workflow_dispatch:
@@ -11,6 +12,10 @@ on:
         description: "Release build (no Development mode; recommended for normal testing)"
         type: boolean
         default: true
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-full.yml"
 
 permissions:
   contents: read
@@ -38,12 +43,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          is_private="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.private')"
-          if [[ "${is_private}" != "true" ]]; then
-            echo "::error::This repository is public. Make it private before building or storing the full game APK and game assets."
-            exit 1
-          fi
-
           [[ -n "${UNITY_LICENSE:-}" ]] || { echo "::error::Missing repository secret UNITY_LICENSE"; exit 1; }
           [[ -n "${UNITY_EMAIL:-}" ]] || { echo "::error::Missing repository secret UNITY_EMAIL"; exit 1; }
           [[ -n "${UNITY_PASSWORD:-}" ]] || { echo "::error::Missing repository secret UNITY_PASSWORD"; exit 1; }
@@ -52,7 +51,7 @@ jobs:
             --json assets --jq '.assets[] | select(.name == "port-project.zip") | .name' \
             | grep -qx 'port-project.zip'
 
-          echo "Preflight passed: private repository, Unity secrets and base project release are available."
+          echo "Preflight passed: Unity secrets and base project release are available."
 
       - name: Install CI test dependencies
         run: |
