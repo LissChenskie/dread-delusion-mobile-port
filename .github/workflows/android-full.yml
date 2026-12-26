@@ -1,0 +1,218 @@
+name: Android APK (full)
+
+# Full 26-scene Android build. The legacy Unity entry-point name is
+# BuildSmokeApk, but the current method includes the complete scene list.
+# Keep this workflow manual: the game project contains copyrighted game assets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Release build (no Development mode; recommended for normal testing)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-full-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    name: Build full Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Preflight — private repository and Unity secrets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          is_private="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.private')"
+          if [[ "${is_private}" != "true" ]]; then
+            echo "::error::This repository is public. Make it private before building or storing the full game APK and game assets."
+            exit 1
+          fi
+
+          [[ -n "${UNITY_LICENSE:-}" ]] || { echo "::error::Missing repository secret UNITY_LICENSE"; exit 1; }
+          [[ -n "${UNITY_EMAIL:-}" ]] || { echo "::error::Missing repository secret UNITY_EMAIL"; exit 1; }
+          [[ -n "${UNITY_PASSWORD:-}" ]] || { echo "::error::Missing repository secret UNITY_PASSWORD"; exit 1; }
+
+          gh release view port-assets-v1 --repo "${GITHUB_REPOSITORY}" \
+            --json assets --jq '.assets[] | select(.name == "port-project.zip") | .name' \
+            | grep -qx 'port-project.zip'
+
+          echo "Preflight passed: private repository, Unity secrets and base project release are available."
+
+      - name: Install CI test dependencies
+        run: |
+          python3 -m pip install --quiet --break-system-packages tree-sitter tree-sitter-c-sharp
+          python3 -m unittest discover -s port-overlay/ci -p 'test_*.py' -v
+
+      - name: StoryCore tests (.NET)
+        env:
+          DOTNET_NOLOGO: "1"
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+        run: |
+          if command -v dotnet >/dev/null 2>&1; then
+            dotnet run --project port-overlay/ci/StoryCoreTests -c Release
+          else
+            echo "::error::dotnet is not available on the runner; StoryCore tests cannot be skipped for the full build."
+            exit 1
+          fi
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      - name: Disk space after cleanup
+        run: df -h | head -5
+
+      - name: Ignore generated project in git status
+        run: |
+          printf "game-project/\n.release-assets/\n" >> .git/info/exclude
+          git status --short | head -3
+
+      - name: Download full base project from private Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p .release-assets
+          gh release download port-assets-v1 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern "port-project.zip" \
+            --dir .release-assets
+          test -s .release-assets/port-project.zip
+          ls -lh .release-assets/port-project.zip
+
+      - name: Extract and validate Unity project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p game-project
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          archive = Path(".release-assets/port-project.zip")
+          root = Path("game-project").resolve()
+          with zipfile.ZipFile(archive) as zf:
+              for item in zf.infolist():
+                  target = (root / item.filename).resolve()
+                  if target != root and root not in target.parents:
+                      raise SystemExit(f"Unsafe path in project archive: {item.filename}")
+              zf.extractall(root)
+
+          project_version = root / "ProjectSettings" / "ProjectVersion.txt"
+          if not project_version.is_file():
+              raise SystemExit("ProjectSettings/ProjectVersion.txt is missing; archive is not a Unity project root.")
+          print(project_version.read_text(errors="replace"))
+          scene_dir = root / "Assets" / "__Scenes"
+          scenes = sorted(scene_dir.glob("*.unity")) if scene_dir.is_dir() else []
+          print(f"Unity scenes found: {len(scenes)}")
+          if len(scenes) < 26:
+              raise SystemExit(f"Expected all 26 game scenes, found {len(scenes)}.")
+          PY
+
+      - name: Overlay lint — validate C# against exported base
+        run: |
+          python3 port-overlay/ci/overlay_lint.py \
+            game-project/Assets/Scripts/Assembly-CSharp \
+            port-overlay/Assets/Scripts/Assembly-CSharp
+
+      - name: Apply port overlay
+        run: |
+          if [ -d port-overlay/Assets ]; then cp -r port-overlay/Assets/. game-project/Assets/; fi
+          if [ -d port-overlay/Packages ]; then cp -r port-overlay/Packages/. game-project/Packages/; fi
+          if [ -d port-overlay/ProjectSettings ]; then cp -r port-overlay/ProjectSettings/. game-project/ProjectSettings/; fi
+          echo "Port overlay applied."
+
+      - name: Install stable debug keystore
+        run: |
+          if [ -f port-overlay/ci/debug.keystore ]; then
+            cp port-overlay/ci/debug.keystore game-project/debug.keystore
+          fi
+          test -f game-project/debug.keystore
+
+      - name: Remove dummy plugin DLLs
+        run: rm -f game-project/Assets/Plugins/*.dll game-project/Assets/Plugins/*.dll.meta
+
+      - name: Remap plugin script GUIDs
+        run: |
+          python3 port-overlay/ci/remap_guids.py \
+            game-project port-overlay/ci/dll-map.json port-overlay/ci/package-map.json
+
+      - name: Restore real TextMeshPro shaders
+        run: python3 port-overlay/ci/real_tmp_shaders.py game-project
+
+      - name: Restore Unity Library cache
+        uses: actions/cache@v4
+        with:
+          path: game-project/Library
+          key: unity-library-full-v1
+          restore-keys: |
+            unity-library-full-v1-
+
+      - name: Build full Android APK (Unity 2022.3.60f1)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ./game-project
+          unityVersion: 2022.3.60f1
+          targetPlatform: Android
+          # Historical method name; current implementation builds all 26 game scenes.
+          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
+          versioning: None
+          androidVersionCode: 1
+          androidKeystoreName: debug.keystore
+          androidKeystorePass: android
+          androidKeyaliasName: androiddebugkey
+          androidKeyaliasPass: android
+          allowDirtyBuild: true
+          cacheKey: ddmp-full-v1
+          customParameters: ${{ inputs.release && '-portRelease 1' || '' }}
+
+      - name: Verify full APK output
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_apk="game-project/build-output/DreadDelusionPort-smoke.apk"
+          full_apk="game-project/build-output/DreadDelusionPort-full.apk"
+          if [[ ! -s "${source_apk}" ]]; then
+            echo "::error::Unity did not produce the expected APK: ${source_apk}"
+            find game-project -maxdepth 4 -type f \( -name '*.apk' -o -name '*.log' \) -print | head -100
+            exit 1
+          fi
+          mv "${source_apk}" "${full_apk}"
+          ls -lh "${full_apk}"
+
+      - name: Upload full APK and Unity logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dread-delusion-android-full
+          path: |
+            game-project/build-output/DreadDelusionPort-full.apk
+            game-project/Logs/**
+          if-no-files-found: warn
+          retention-days: 14
