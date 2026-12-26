@@ -903,7 +903,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		currentAttack = AttackType.AttackOne;
 		if (playerAnims != null) playerAnims.SetWeaponTrigger("attack1Trig");
 		// Порт: синхронный рейкаст-урон (анимационный пайплайн PlayerAnimations — стаб).
-		EnableWeapon(false, smallStaminaAttack);
 	}
 
 	private void ComboAttackOne()
@@ -918,7 +917,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.AttackOne;
 		if (playerAnims != null) playerAnims.SetWeaponTrigger("combo1Trig");
-		EnableWeapon(false, smallStaminaAttack);
 	}
 
 	private void StartAttackTwo()
@@ -938,7 +936,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.AttackTwo;
 		if (playerAnims != null) playerAnims.SetWeaponTrigger("combo2Trig");
-		EnableWeapon(false, smallStaminaAttack);
 	}
 
 	private void StartVertical()
@@ -958,7 +955,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Vertical;
 		if (playerAnims != null) playerAnims.SetWeaponAnimation("attackVerticalCharge");
-		EnableWeapon(false, largeStaminaAttack);
 	}
 
 	private void StartThrust()
@@ -978,7 +974,6 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 		if (actions != null) actions.playerState = DelusionPlayerActions.PlayerState.WeaponAction;
 		currentAttack = AttackType.Thrust;
 		if (playerAnims != null) playerAnims.SetWeaponAnimation("attackThrustCharge");
-		EnableWeapon(true, largeStaminaAttack);
 	}
 
 	private void AttackEndStuffLocal()
@@ -1317,6 +1312,16 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 	internal void AttackAnimStart()
 	{
 		EnableWeapon(false, smallStaminaAttack);
+	}
+
+	internal void AttackAnimEnd()
+	{
+		if (_currentWeaponState == WeaponState.Attacking) _currentWeaponState = WeaponState.ReturningToIdle;
+	}
+
+	internal void PowerAnimEnd()
+	{
+		if (_currentWeaponState == WeaponState.Attacking) _currentWeaponState = WeaponState.StrongReturningToIdle;
 	}
 
 	internal void PowerAnimStart()

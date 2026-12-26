@@ -50,24 +50,38 @@ public class WeaponAnimationComplete : StateMachineBehaviour
 				UnityEngine.Debug.Log($"[WeaponAnimationComplete] feedback {FEED}");
 	}
 
+	// По ISIL TriggerAnimationFunction. Без этих вызовов удары не срабатывали и оружие не возвращалось в стойку.
 	private void TriggerAnimationFunction(OnAnimationStateType stateType)
 	{
-		UnityEngine.Debug.Log($"[WeaponAnimationComplete] {weaponAnimType} on {stateType}");
-				switch (weaponAnimType)
-				{
-					case WeaponAnimationType.Attack:
-					case WeaponAnimationType.PowerAttack:
-					case WeaponAnimationType.ClockworkAttack:
-					case WeaponAnimationType.ClockworkPower:
-						UnityEngine.Debug.Log("[WeaponAnimationComplete] attack animation state reached");
-						break;
-					case WeaponAnimationType.BowReady:
-						var spellSys = DelusionPlayerSpell.Instance;
-						if (spellSys != null)
-						{
-							UnityEngine.Debug.Log("[WeaponAnimationComplete] bow ready state reached");
-						}
-						break;
-				}
+		var w = DelusionPlayerWeapons.Instance;
+		if (w == null) return;
+		bool enter = stateType == OnAnimationStateType.OnStateEnter;
+		switch (weaponAnimType)
+		{
+			case WeaponAnimationType.Idle:
+				w.IdleAnim();
+				break;
+			case WeaponAnimationType.Holstered:
+				w.HolsterAnim();
+				break;
+			case WeaponAnimationType.Attack:
+				if (enter) w.AttackAnimStart(); else w.AttackAnimEnd();
+				break;
+			case WeaponAnimationType.PowerAttack:
+				if (enter) w.PowerAnimStart(); else w.PowerAnimEnd();
+				break;
+			case WeaponAnimationType.ClockworkAttack:
+				if (enter) w.ClockworkAttackAnimStart(); else w.AttackAnimEnd();
+				break;
+			case WeaponAnimationType.ClockworkPower:
+				if (enter) w.ClockworkPowerAnimStart(); else w.PowerAnimEnd();
+				break;
+			case WeaponAnimationType.BowReady:
+				if (enter) w.BowReady();
+				break;
+			case WeaponAnimationType.Blocking:
+				if (enter) w.BlockStateEnter(); else w.BlockStateExit();
+				break;
+		}
 	}
 }

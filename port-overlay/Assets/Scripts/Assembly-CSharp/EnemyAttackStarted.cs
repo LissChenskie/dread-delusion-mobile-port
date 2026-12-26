@@ -33,35 +33,52 @@ public class EnemyAttackStarted : StateMachineBehaviour
 
 	public DetectsAttackType detectsAttackType;
 
+	// По ISIL: события анимации врага.
 	public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
 	{
-		if (detectsAttackType == DetectsAttackType.whenStarted || detectsAttackType == DetectsAttackType.both)
-				{
-					SetAttackStarted(animator, true);
-				}
+		if (detectsAttackType == DetectsAttackType.whenFinished || animator == null) return;
+		var combat = animator.GetComponentInParent<EnemyCombat>();
+		var anim = animator.GetComponentInParent<EnemyAnimator>();
+		switch (weaponAnimType)
+		{
+			case WeaponAnimationType.AttackOne: if (combat != null) combat.AttackOneStarted(); break;
+			case WeaponAnimationType.AttackTwo: if (combat != null) combat.AttackTwoStarted(); break;
+			case WeaponAnimationType.AttackStrong: if (combat != null) combat.AttackStrongStarted(); break;
+			case WeaponAnimationType.Taunt: if (combat != null) combat.TauntStarted(); break;
+			case WeaponAnimationType.WeaponOut: if (anim != null) anim.WeaponOut(); break;
+			case WeaponAnimationType.WeaponAway: if (anim != null) anim.WeaponAway(); break;
+			case WeaponAnimationType.FireBow: if (combat != null) combat.BowIsReady(); break;
+			case WeaponAnimationType.CastSpell: if (combat != null) combat.SpellIsReady(); break;
+			case WeaponAnimationType.FireBowInstant: if (combat != null) combat.ReleaseBow(); break;
+			case WeaponAnimationType.DrinkPotion: if (combat != null) combat.ApplyPotion(); break;
+			case WeaponAnimationType.GrabPotion: if (combat != null) combat.GrabPotion(); break;
+			case WeaponAnimationType.PutAwayPotion: if (combat != null) combat.PutAwayPotion(); break;
+			case WeaponAnimationType.RaiseShield: if (combat != null) combat.ShieldRaiseStart(); break;
+		}
 	}
 
 	public override void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
 	{
-		if (detectsAttackType == DetectsAttackType.whenFinished || detectsAttackType == DetectsAttackType.both)
-				{
-					SetAttackStarted(animator, false);
-				}
-	}
-	private void SetAttackStarted(Animator animator, bool started)
-	{
-		UnityEngine.Debug.Log($"[EnemyAttackStarted] {weaponAnimType} started={started}");
-		if (animator == null || animator.runtimeAnimatorController == null)
+		if (detectsAttackType == DetectsAttackType.whenStarted || animator == null) return;
+		var combat = animator.GetComponentInParent<EnemyCombat>();
+		var anim = animator.GetComponentInParent<EnemyAnimator>();
+		switch (weaponAnimType)
 		{
-			return;
-		}
-		foreach (var prm in animator.parameters)
-		{
-			if (prm.name == "AttackStarted" && prm.type == AnimatorControllerParameterType.Bool)
-			{
-				animator.SetBool("AttackStarted", started);
-				break;
-			}
+			case WeaponAnimationType.AttackOne: if (combat != null) combat.AttackOneEnded(); break;
+			case WeaponAnimationType.AttackTwo: if (combat != null) combat.AttackTwoEnded(); break;
+			case WeaponAnimationType.AttackStrong: if (combat != null) combat.AttackStrongEnded(); break;
+			case WeaponAnimationType.Taunt: if (combat != null) combat.TauntEnded(); break;
+			case WeaponAnimationType.WeaponOut: if (anim != null) anim.HolsterComplete(); break;
+			case WeaponAnimationType.WeaponAway: if (anim != null) anim.HolsterComplete(); break;
+			case WeaponAnimationType.FireBow: if (combat != null) combat.BowAttackEnded(); break;
+			case WeaponAnimationType.CastSpell: if (combat != null) combat.TriggerSpellCast(); break;
+			case WeaponAnimationType.SpellFinished: if (combat != null) combat.SpellAttackEnded(); break;
+			case WeaponAnimationType.FireBowInstant: if (combat != null) combat.ReleaseBow(); break;
+			case WeaponAnimationType.DrinkPotion: if (combat != null) combat.ApplyPotion(); break;
+			case WeaponAnimationType.GrabPotion: if (combat != null) combat.GrabPotion(); break;
+			case WeaponAnimationType.PutAwayPotion: if (combat != null) combat.PutAwayPotion(); break;
+			case WeaponAnimationType.RaiseShield: if (combat != null) combat.ShieldRaiseEnd(); break;
+			case WeaponAnimationType.Wakeup: if (combat != null) combat.WakeupEnded(); break;
 		}
 	}
 }
