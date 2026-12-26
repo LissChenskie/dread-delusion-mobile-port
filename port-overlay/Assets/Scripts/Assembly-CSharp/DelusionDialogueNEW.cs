@@ -72,21 +72,22 @@ public class DelusionDialogueNEW : MonoSingleton<DelusionDialogueNEW>
 
 	public GameObject PanelsCanvas;
 
+	// ISIL Start: контроллера нет ни в одной сцене, его создаёт этот метод; затем настройка панели и отложенное скрытие GUI.
 	public void Start()
 	{
+		if (audioSource == null) audioSource = GetComponent<AudioSource>();
 		if (DialogueController == null)
-				{
-					DialogueController = FindObjectOfType<DelusionDialogueController>();
-				}
-				if (DialogueControllerPanel == null)
-				{
-					DialogueControllerPanel = GetComponentInChildren<DialoguePanelController>(true);
-				}
-				if (PanelsCanvas == null)
-				{
-					PanelsCanvas = gameObject;
-				}
-				audioSource = GetComponent<AudioSource>();
+		{
+			DialogueController = gameObject.AddComponent<DelusionDialogueController>();
+			DialogueController.audioSource = audioSource;
+		}
+		if (DialogueControllerPanel == null) DialogueControllerPanel = FindObjectOfType<DialoguePanelController>(true);
+		if (DialogueControllerPanel != null)
+		{
+			DialogueControllerPanel.SetupPanel();
+			DialogueControllerPanel.gameObject.SetActive(true);
+			StartCoroutine(DelayedDeactivateGUI());
+		}
 	}
 
 	[IteratorStateMachine(typeof(_003CDelayedDeactivateGUI_003Ed__7))]
@@ -142,24 +143,5 @@ public class DelusionDialogueNEW : MonoSingleton<DelusionDialogueNEW>
 					}
 					DialogueControllerPanel.CharacterName_Txt.text = display;
 				}
-	}
-	private void Update()
-	{
-		if (DialogueController == null || PanelsCanvas == null || !PanelsCanvas.activeInHierarchy)
-		{
-			return;
-		}
-		if (!DialogueController.DialogueActive)
-		{
-			Invoke(nameof(DeactivateGUINow), 0.5f);
-		}
-	}
-
-	private void DeactivateGUINow()
-	{
-		if (PanelsCanvas != null && DialogueController != null && !DialogueController.DialogueActive)
-		{
-			PanelsCanvas.SetActive(false);
-		}
 	}
 }

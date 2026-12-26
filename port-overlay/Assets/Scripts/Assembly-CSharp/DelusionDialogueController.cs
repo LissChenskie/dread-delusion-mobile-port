@@ -405,33 +405,10 @@ public class DelusionDialogueController : MonoBehaviour
 		return null;
 	}
 
-	private void UpdatePanelText()
-	{
-		var gui = DelusionGUI.instance;
-		if (gui == null || gui.gamePanelCanvas == null)
-		{
-			return;
-		}
-		var texts = gui.gamePanelCanvas.GetComponentsInChildren<TMPro.TMP_Text>(true);
-		if (texts.Length == 0)
-		{
-			return;
-		}
-		string speakerName = GetNPCName();
-		if (texts.Length >= 2 && !string.IsNullOrEmpty(speakerName))
-		{
-			texts[0].text = speakerName;
-			texts[1].text = m_curNodeText ?? "";
-		}
-		else
-		{
-			texts[0].text = m_curNodeText ?? "";
-		}
-	}
-
 	private void PlayDialogueAudioClip()
 	{
 	audioAutoSkipPending = false;
+	if (audioSource == null) return;
 	audioSource.Stop();
 	AudioClip clip = null;
 	if (currentNodeAudioClips != null && currentNodeAudioClips.Length != 0)
@@ -583,7 +560,6 @@ public class DelusionDialogueController : MonoBehaviour
 		m_textProgressionDone = true;
 		try { m_OnDialogueChanged?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueChanged failed: {ex.Message}"); }
 		try { m_OnDialogueTextUpdate?.Invoke(); } catch (Exception ex) { UnityEngine.Debug.LogWarning($"[DialogueController] OnDialogueTextUpdate failed: {ex.Message}"); }
-		UpdatePanelText();
 	}
 
 	public AudioClip GetCurrentNodeAudio()
@@ -797,7 +773,6 @@ public class DelusionDialogueController : MonoBehaviour
 			}
 			case EDialogueActionType.RefreshHiddenChoices:
 				ProcessCurrentTreeTextData();
-				UpdatePanelText();
 				break;
 		}
 		return iActionData.Type;

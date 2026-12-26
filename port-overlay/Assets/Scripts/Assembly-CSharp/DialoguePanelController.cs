@@ -76,21 +76,66 @@ public class DialoguePanelController : MonoBehaviour
 			Debug.LogWarning("[DialoguePanel] no DelusionDialogueController in scene");
 			return;
 		}
+		dialogueController.OnDialogueStarted -= DialogueController_OnDialogueStarted;
 		dialogueController.OnDialogueStarted += DialogueController_OnDialogueStarted;
+		dialogueController.OnDialogueChanged -= DialogueController_OnDialogueChanged;
 		dialogueController.OnDialogueChanged += DialogueController_OnDialogueChanged;
+		dialogueController.OnDialogueTextUpdate -= DialogueController_OnDialogueTextUpdate;
 		dialogueController.OnDialogueTextUpdate += DialogueController_OnDialogueTextUpdate;
+		dialogueController.OnDialogueFinished -= DialogueController_OnDialogueFinished;
 		dialogueController.OnDialogueFinished += DialogueController_OnDialogueFinished;
+		dialogueController.OnDialogueSkip -= DialogueController_OnDialogueSkip;
 		dialogueController.OnDialogueSkip += DialogueController_OnDialogueSkip;
-		if (DialogueChoice1_Btn != null) DialogueChoice1_Btn.onClick.AddListener(OnChoice1Click);
-		if (DialogueChoice2_Btn != null) DialogueChoice2_Btn.onClick.AddListener(OnChoice2Click);
-		if (DialogueChoice3_Btn != null) DialogueChoice3_Btn.onClick.AddListener(OnChoice3Click);
-		if (SpeechBack_Btn != null) SpeechBack_Btn.onClick.AddListener(OnDlgBackClick);
-		if (SpeechExit_Btn != null) SpeechExit_Btn.onClick.AddListener(OnDlgExitClick);
-		if (DialogueChoice1_Btn_Cinema != null) DialogueChoice1_Btn_Cinema.onClick.AddListener(OnChoice1Click);
-		if (DialogueChoice2_Btn_Cinema != null) DialogueChoice2_Btn_Cinema.onClick.AddListener(OnChoice2Click);
-		if (DialogueChoice3_Btn_Cinema != null) DialogueChoice3_Btn_Cinema.onClick.AddListener(OnChoice3Click);
-		if (DialogueChoiceUp_Btn != null) DialogueChoiceUp_Btn.onClick.AddListener(OnChoiceUpClick);
-		if (DialogueChoiceDn_Btn != null) DialogueChoiceDn_Btn.onClick.AddListener(OnChoiceDnClick);
+		if (DialogueChoice1_Btn != null)
+		{
+			DialogueChoice1_Btn.onClick.RemoveListener(OnChoice1Click);
+			DialogueChoice1_Btn.onClick.AddListener(OnChoice1Click);
+		}
+		if (DialogueChoice2_Btn != null)
+		{
+			DialogueChoice2_Btn.onClick.RemoveListener(OnChoice2Click);
+			DialogueChoice2_Btn.onClick.AddListener(OnChoice2Click);
+		}
+		if (DialogueChoice3_Btn != null)
+		{
+			DialogueChoice3_Btn.onClick.RemoveListener(OnChoice3Click);
+			DialogueChoice3_Btn.onClick.AddListener(OnChoice3Click);
+		}
+		if (SpeechBack_Btn != null)
+		{
+			SpeechBack_Btn.onClick.RemoveListener(OnDlgBackClick);
+			SpeechBack_Btn.onClick.AddListener(OnDlgBackClick);
+		}
+		if (SpeechExit_Btn != null)
+		{
+			SpeechExit_Btn.onClick.RemoveListener(OnDlgExitClick);
+			SpeechExit_Btn.onClick.AddListener(OnDlgExitClick);
+		}
+		if (DialogueChoice1_Btn_Cinema != null)
+		{
+			DialogueChoice1_Btn_Cinema.onClick.RemoveListener(OnChoice1Click);
+			DialogueChoice1_Btn_Cinema.onClick.AddListener(OnChoice1Click);
+		}
+		if (DialogueChoice2_Btn_Cinema != null)
+		{
+			DialogueChoice2_Btn_Cinema.onClick.RemoveListener(OnChoice2Click);
+			DialogueChoice2_Btn_Cinema.onClick.AddListener(OnChoice2Click);
+		}
+		if (DialogueChoice3_Btn_Cinema != null)
+		{
+			DialogueChoice3_Btn_Cinema.onClick.RemoveListener(OnChoice3Click);
+			DialogueChoice3_Btn_Cinema.onClick.AddListener(OnChoice3Click);
+		}
+		if (DialogueChoiceUp_Btn != null)
+		{
+			DialogueChoiceUp_Btn.onClick.RemoveListener(OnChoiceUpClick);
+			DialogueChoiceUp_Btn.onClick.AddListener(OnChoiceUpClick);
+		}
+		if (DialogueChoiceDn_Btn != null)
+		{
+			DialogueChoiceDn_Btn.onClick.RemoveListener(OnChoiceDnClick);
+			DialogueChoiceDn_Btn.onClick.AddListener(OnChoiceDnClick);
+		}
 		Debug.Log("[DialoguePanel] SetupPanel subscribed");
 	}
 
