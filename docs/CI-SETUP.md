@@ -1,57 +1,61 @@
-# Настройка CI: APK через GitHub Actions (ручные шаги владельца, ~20 мин один раз)
+# Настройка CI: Android APK через GitHub Actions
 
-Почему вручную: нужны приватность репозитория с игровыми ассетами и Unity-лицензия
-привязанная к твоему Unity-аккаунту. Агент этого сделать не может (нет доступа к аккаунту).
-**Пиратить ничего не надо** — лицензия Unity Personal бесплатная.
+Для сборки нужны приватность репозитория с игровыми ассетами, Release `port-assets-v1`
+с базовым Unity-проектом и Unity Personal license в секретах GitHub. Unity Personal
+бесплатная.
 
-## Шаг 1. Сделать репозиторий приватным
+## 1. Приватный репозиторий — обязательно
 
 GitHub → репозиторий → Settings → General → Danger Zone → Change visibility → Make private.
-(В публичном репо нельзя держать ассеты игры и зип проекта.)
 
-## Шаг 2. Залить базовый проект в Release
+В архиве и итоговом APK находятся ресурсы оригинальной игры. Полная сборка не запускается,
+пока репозиторий публичный: workflow проверяет `.private` перед скачиванием проекта.
 
-Локальный файл (уже собран агентом на F:):
+## 2. Базовый проект в Release
 
-```
-F:\slopai\test 1\release-parts\port-project.zip   (~738 MB)
-```
+В Releases должен существовать тег `port-assets-v1` с файлом `port-project.zip`
+(AssetRipper-экспорт Unity-проекта, около 738 MB). Workflow скачивает его сам через
+`GITHUB_TOKEN`. Повторно загружать архив при изменениях в `port-overlay/` не требуется.
 
-GitHub → Releases → Create a new release:
-- Tag: `port-assets-v1`
-- Title: `port-assets-v1`
-- Attach `port-project.zip` (один файл, лимит Release 2 GB — влезает)
+## 3. Unity Personal license → GitHub Secrets
 
-Это база из AssetRipper-экспорта (сцены/ассеты/скрипты-стабы). Дальше по ходу разработки
-этот зип заново не заливаем: правки кода идут overlay-поверх через git (папка `port-overlay/`).
-
-## Шаг 3. Бесплатная Unity Personal лицензия → секреты
-
-1. Поставь Unity Hub на свою машину (любую ОС): https://unity.com/download
-2. Зарегистрируй бесплатный Unity ID, залогинься в Hub.
-3. Hub → Preferences → Licenses → Add → **Get a free personal license** (дождаться создания файла).
-4. Найди файл лицензии:
-   - Windows: `C:\ProgramData\Unity\Unity_lic.ulf` (папка скрытая — включи «Скрытые элементы» в проводнике)
+1. Установи Unity Hub и войди в Unity ID.
+2. Hub → Preferences → Licenses → Add → **Get a free personal license**.
+3. Найди файл лицензии:
+   - Windows: `C:\ProgramData\Unity\Unity_lic.ulf`
    - Mac: `/Library/Application Support/Unity/Unity_lic.ulf`
-5. GitHub → репозиторий → Settings → Secrets and variables → Actions → New repository secret:
-   - `UNITY_LICENSE` — содержимое файла `.ulf` целиком (как текст)
-   - `UNITY_EMAIL` — email Unity-аккаунта
-   - `UNITY_PASSWORD` — пароль Unity-аккаунта
-6. Выйди из Unity Hub (sign out) — так лицензия освобождается для CI (иначе может не хватить seat).
+4. GitHub → Settings репозитория → Secrets and variables → Actions → New repository secret:
+   - `UNITY_LICENSE` — содержимое файла `.ulf` целиком;
+   - `UNITY_EMAIL` — email Unity-аккаунта;
+   - `UNITY_PASSWORD` — пароль Unity-аккаунта.
+5. Выйди из Unity Hub, чтобы освободить лицензионное место для CI.
 
-Источник шагов: https://game-ci.com/docs/github/activation (раздел Personal license).
+Документация активации: https://game-ci.com/docs/github/activation
 
-## Шаг 4. Первый запуск
+## 4. Полная сборка Android
 
-GitHub → Actions → **Android APK (smoke)** → Run workflow → подождать.
-Артефакт: `dread-delusion-android-smoke` → скачать `DreadDelusionPort-smoke.apk`, поставить на A51.
+1. Открой GitHub → Actions → **Android APK (full)**.
+2. Нажми **Run workflow** на ветке `main`.
+3. Оставь `release = true` для обычной Release-сборки. Выключай только для диагностической Development-сборки.
+4. После успешного выполнения скачай артефакт `dread-delusion-android-full`.
+5. Внутри будет `DreadDelusionPort-full.apk` и, если они созданы, Unity build logs.
 
-⚠️ Честное ожидание от первой сборки: это smoke-APK (сцена PreBoot, логика скриптов ещё пустая —
-AssetRipper в бесплатном режиме отдаёт сигнатуры без тел). Цель запуска №1 — проверить цепочку
-«CI собирает APK, APK ставится и запускается на телефоне». Дальше разбираем ошибки компиляции
-по логам Actions и наращиваем логику по слоям (см. docs/analysis/S52-assetripper-spike.md).
+Workflow расположен в `.github/workflows/android-full.yml`. Он проверяет приватность репозитория,
+наличие трёх Unity-секретов и базового Release, запускает CI-тесты и overlay lint, проверяет
+наличие всех 26 Unity-сцен, применяет `port-overlay/`, затем собирает ARM64 Android APK
+на Unity 2022.3.60f1. По умолчанию Development Mode выключен.
+
+**Важно о текущем состоянии порта:** эта задача включает все 26 сцен и ассеты базового
+экспорта плюс текущие реализации из `port-overlay/`. Это полная сборка имеющегося проекта,
+но успешная компиляция сама по себе не означает, что вся оригинальная логика игры уже
+восстановлена и проверена на устройстве.
+
+## 5. Старая smoke-сборка
+
+`Android APK (smoke)` оставлена для прежних проверок и не является целевой задачей для
+получения полного APK. Для обычной сборки используй только **Android APK (full)**.
 
 ## Если сборка упала
 
-Скопируй агенту текст ошибки из лога шага "Build Android APK" (GitHub → Actions → run → Build Android APK).
-Агент правит код в `port-overlay/` и пушит — зип базового проекта перезаливать не надо.
+Открой упавший запуск в Actions и скопируй лог первого красного шага. Для ошибок Unity
+особенно важны `game-project/Logs` и вывод шага **Build full Android APK**.
