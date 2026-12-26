@@ -4,6 +4,7 @@ Shader "PortPSX/Additive"
 	{
 		_MainTex ("Base (RGB)", 2D) = "white" {}
 		_Color ("TexColor", Vector) = (1,1,1,1)
+		_NoFog ("No Fog", Float) = 0
 		_Cutoff ("Alpha Cutoff", Range(0,1)) = 0.5
 		_AffineStrength ("AffineStrength", Float) = 5
 		_VertexWobble ("VertexWobble", Float) = 1
@@ -22,6 +23,7 @@ Shader "PortPSX/Additive"
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma shader_feature _ALPHATEST_ON
+			#pragma multi_compile_fog
 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -35,6 +37,7 @@ Shader "PortPSX/Additive"
 			float _AffineStrength;
 			float _VertexWobble;
 			float _AlphaClip;
+			float _NoFog;
 			CBUFFER_END
 
 			struct Attributes
@@ -49,6 +52,7 @@ Shader "PortPSX/Additive"
 				float2 uvw : TEXCOORD0;
 				float w : TEXCOORD1;
 				float2 uvP : TEXCOORD2;
+				float fog : TEXCOORD3;
 			};
 
 			Varyings vert(Attributes input)
@@ -61,6 +65,7 @@ Shader "PortPSX/Additive"
 				output.uvw = uv * pos.w;
 				output.w = pos.w;
 				output.uvP = uv;
+				output.fog = ComputeFogFactor(pos.z);
 				return output;
 			}
 
@@ -73,7 +78,10 @@ Shader "PortPSX/Additive"
 				clip(tex.a * _Color.a - _Cutoff);
 			#endif
 
-				return half4(tex.rgb * _Color.rgb, tex.a * _Color.a);
+				half3 col = tex.rgb * _Color.rgb;
+				// аддитивный слой в тумане гаснет в чёрный, а не красится в цвет тумана
+				if (_NoFog < 0.5) col = MixFogColor(col, half3(0, 0, 0), input.fog);
+				return half4(col, tex.a * _Color.a);
 			}
 			ENDHLSL
 		}

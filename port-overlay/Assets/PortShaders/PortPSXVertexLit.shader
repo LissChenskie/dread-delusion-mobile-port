@@ -4,6 +4,8 @@ Shader "PortPSX/VertexLit"
 	{
 		_MainTex ("Base (RGB)", 2D) = "white" {}
 		_Color ("TexColor", Vector) = (1,1,1,1)
+		_NoFog ("No Fog", Float) = 0
+		_Unlit ("Unlit", Float) = 0
 		_Cutoff ("Alpha Cutoff", Range(0,1)) = 0.5
 		_AffineStrength ("AffineStrength", Float) = 5
 		_VertexWobble ("VertexWobble", Float) = 1
@@ -20,6 +22,8 @@ Shader "PortPSX/VertexLit"
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma shader_feature _ALPHATEST_ON
+			#pragma multi_compile_fog
+			#pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX
 
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -34,6 +38,8 @@ Shader "PortPSX/VertexLit"
 			float _AffineStrength;
 			float _VertexWobble;
 			float _AlphaClip;
+			float _NoFog;
+			float _Unlit;
 			CBUFFER_END
 
 			struct Attributes
@@ -52,6 +58,7 @@ Shader "PortPSX/VertexLit"
 				float w : TEXCOORD1;
 				float3 color : COLOR;
 				float2 uvP : TEXCOORD2;
+				float fog : TEXCOORD3;
 			};
 
 			Varyings vert(Attributes input)
@@ -66,12 +73,17 @@ Shader "PortPSX/VertexLit"
 				output.uvw = uv * pos.w;
 				output.w = pos.w;
 				output.uvP = uv;
+				output.fog = ComputeFogFactor(pos.z);
 
 				// Вершинное освещение: главный свет + SH-амбиент (как psx vertexlit оригинала).
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 				Light mainLight = GetMainLight();
 				float ndl = saturate(dot(normalWS, mainLight.direction));
 				output.color = mainLight.color * ndl + SampleSH(normalWS);
+			#ifdef _ADDITIONAL_LIGHTS_VERTEX
+				output.color += VertexLighting(posInputs.positionWS, normalWS);
+			#endif
+				if (_Unlit > 0.5) output.color = 1;
 				return output;
 			}
 
@@ -87,6 +99,7 @@ Shader "PortPSX/VertexLit"
 			#endif
 
 				half3 col = tex.rgb * _Color.rgb * input.color;
+				if (_NoFog < 0.5) col = MixFog(col, input.fog);
 				return half4(col, tex.a * _Color.a);
 			}
 			ENDHLSL

@@ -326,6 +326,17 @@ namespace PortBuild
                         // Batch17: PSX-материалы оригинала -> настоящие PortPSX шейдеры
                         // (affine UV + вершинный свет + снаппинг). Остальные: Lit для Lit-оригиналов, Unlit прочим.
                         string shLower = shName.ToLowerInvariant();
+                        if (shLower.Contains("depthonly"))
+                        {
+                            var depthOnly = Shader.Find("PortPSX/DepthOnly");
+                            if (depthOnly != null)
+                            {
+                                mat.shader = depthOnly;
+                                EditorUtility.SetDirty(mat);
+                                fixedCount++;
+                                continue;
+                            }
+                        }
                         bool isPsx = shLower.Contains("psx") || shLower.Contains("modus");
                         Shader psxTarget = null;
                         bool psxHandled = false;
@@ -335,7 +346,8 @@ namespace PortBuild
                             {
                                 psxTarget = Shader.Find("PortPSX/Additive");
                             }
-                            else if (shLower.Contains("transparent") || shLower.Contains("alphablend"))
+                            else if (!shLower.Contains("cutout")
+                                && (shLower.Contains("transparent") || shLower.Contains("alphablend")))
                             {
                                 psxTarget = Shader.Find("PortPSX/Transparent");
                             }
@@ -397,6 +409,8 @@ namespace PortBuild
                             }
                             if (mainTex != null && mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", mainTex);
                             if (mat.HasProperty("_Color")) mat.SetColor("_Color", baseColor);
+                            if (mat.HasProperty("_NoFog")) mat.SetFloat("_NoFog", shLower.Contains("nofog") ? 1f : 0f);
+                            if (mat.HasProperty("_Unlit")) mat.SetFloat("_Unlit", shLower.Contains("unlit") ? 1f : 0f);
                             if (mat.HasProperty("_AffineStrength")) mat.SetFloat("_AffineStrength", origAffine);
                             if (mat.HasProperty("_VertexWobble")) mat.SetFloat("_VertexWobble", origWobble);
                             bool isTransparentTarget = psxTarget.name.Contains("Transparent") || psxTarget.name.Contains("Additive");
