@@ -101,7 +101,8 @@ public class CutterTransportScript : UsableBase
 				var cinematics = DelusionCinematics.Instance;
 				if (cinematics != null)
 				{
-					cinematics.StartWorldCutscene("cradleJourney");
+					// раньше передавался несуществующий ID, и ролик не проигрывался
+					cinematics.WorldCutscene_CutterCinematic();
 				}
 				UnityEngine.Debug.Log("[CutterTransport] cradle journey begin (cinematic)");
 				CradleAnimationComplete();

@@ -227,6 +227,12 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 
 	private void CancelInput()
 	{
+		// BACK пропускает ролик
+		if (menuState == MenuState.cinematic)
+		{
+			if (DelusionCinematics.Instance != null) DelusionCinematics.Instance.TrySkipCinematic();
+			return;
+		}
 	if (DelusionMenu.Instance.confirmScreenActive)
 	{
 		DelusionMenu.Instance.CancelConfirmScreen();
@@ -299,7 +305,11 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 			menu.CancelConfirmScreen();
 			return;
 		}
-		if (menuState == MenuState.pause)
+		if (menuState == MenuState.cinematic)
+		{
+			if (DelusionCinematics.Instance != null) DelusionCinematics.Instance.TrySkipCinematic();
+		}
+		else if (menuState == MenuState.pause)
 		{
 			ToggleMenuCanvas(MenuState.inactive, true);
 		}

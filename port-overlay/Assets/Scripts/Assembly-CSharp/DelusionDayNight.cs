@@ -434,6 +434,19 @@ public class DelusionDayNight : MonoSingleton<DelusionDayNight>
 			return;
 		}
 		waitingForScreenFade = false;
+		// по ISIL ScreenFadeEnded: плохой сон даёт половину, обычный сон в кровати восстанавливает всё
+		if (restingInBed)
+		{
+			var stats = DelusionStats.Instance;
+			if (stats != null)
+			{
+				if (badSleep) stats.RestoreHalfStats();
+				else stats.RestoreAllStats();
+			}
+			restingInBed = false;
+			var gui = DelusionGUI.instance;
+			if (gui != null && gui.gamePanelState == DelusionGUI.GamePanelState.activeRest) gui.DeactivateGUI();
+		}
 		UnityEngine.Debug.Log($"[DelusionDayNight] screen fade ended at {_starTimeHours:F1}h type={typeOfDay}");
 	}
 
