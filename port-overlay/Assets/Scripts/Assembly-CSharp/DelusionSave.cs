@@ -423,6 +423,17 @@ public class DelusionSave : MonoSingleton<DelusionSave>
 		LoadStatsFromPrefs();
 		// Batch93: восстановить общее ISaveable-состояние SaveableObject сцены.
 		RestoreSaveablesFromPrefs();
+		// по ISIL RestoreState: после инвентаря и статов пересчитать экипировку, факты предметов и бонусы предыстории
+		if (invLoad != null) invLoad.RefreshAllItemsFromDatabase();
+		var equipLoad = DelusionEquipment.Instance;
+		if (equipLoad != null) equipLoad.ReEquipAllItems();
+		RefreshItemFacts();
+		var statsLoad = DelusionStats.Instance;
+		if (statsLoad != null && statsLoad.characterStats != null)
+		{
+			statsLoad.RefreshStoryModifiers();
+			statsLoad.RefreshStats();
+		}
 		try
 		{
 			OnLoad?.Invoke();

@@ -397,6 +397,7 @@ public class PlayerMove : MonoBehaviour
 		float g = gravity > 0f ? gravity : 20f;
 		velocity.y = jumpHeight > 0f ? Mathf.Sqrt(2f * g * jumpHeight) : (maxJump > 0f ? maxJump : 5f);
 		isGrounded = false;
+		if (DelusionStats.Instance != null) DelusionStats.Instance.DelayStaminaRegen();
 	}
 
 	private void Sprint()

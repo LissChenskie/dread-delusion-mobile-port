@@ -728,6 +728,12 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 		public int rarity;
 		public int amount;
 		public bool equipped;
+
+		public int slot;
+
+		public bool hasSlot;
+
+		public bool sold;
 	}
 
 	[Serializable]
@@ -756,7 +762,10 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 				id = it.item.itemID,
 				rarity = (int)it.rarity,
 				amount = it.amount,
-				equipped = it.isEquipped
+				equipped = it.isEquipped,
+				slot = (int)it.equippedSlot,
+				hasSlot = true,
+				sold = it.soldToShop
 			});
 		}
 		UnityEngine.PlayerPrefs.SetString(PortSaveSlots.Key("PortSaveInventory"), UnityEngine.JsonUtility.ToJson(data));
@@ -802,7 +811,10 @@ public class DelusionInventory : MonoSingleton<DelusionInventory>
 				{
 					continue;
 				}
-				inst.isEquipped = e.equipped;
+				inst.equippedSlot = e.hasSlot ? (EquippedSlot)e.slot : EquippedSlot.None;
+				// в старых сейвах слота нет: такой предмет нужно надеть заново
+				inst.isEquipped = e.equipped && inst.equippedSlot != EquippedSlot.None;
+				inst.soldToShop = e.sold;
 				list.Add(inst);
 				restored++;
 			}
