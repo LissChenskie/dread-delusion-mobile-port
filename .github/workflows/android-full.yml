@@ -59,6 +59,11 @@ jobs:
           python3 -m pip install --quiet --break-system-packages tree-sitter tree-sitter-c-sharp
           python3 -m unittest discover -s port-overlay/ci -p 'test_*.py' -v
 
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
       - name: StoryCore tests (.NET)
         env:
           DOTNET_NOLOGO: "1"
@@ -181,7 +186,7 @@ jobs:
           unityVersion: 2022.3.60f1
           targetPlatform: Android
           # Historical method name; current implementation builds all 26 game scenes.
-          buildMethod: PortBuild.AndroidBuild.BuildSmokeApk
+          buildMethod: PortBuild.AndroidBuild.BuildFullApk
           versioning: None
           androidVersionCode: 1
           androidKeystoreName: debug.keystore
@@ -196,14 +201,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          source_apk="game-project/build-output/DreadDelusionPort-smoke.apk"
           full_apk="game-project/build-output/DreadDelusionPort-full.apk"
-          if [[ ! -s "${source_apk}" ]]; then
-            echo "::error::Unity did not produce the expected APK: ${source_apk}"
+          if [[ ! -s "${full_apk}" ]]; then
+            echo "::error::Unity did not produce the expected full APK: ${full_apk}"
             find game-project -maxdepth 4 -type f \( -name '*.apk' -o -name '*.log' \) -print | head -100
             exit 1
           fi
-          mv "${source_apk}" "${full_apk}"
           ls -lh "${full_apk}"
 
       - name: Upload full APK and Unity logs
