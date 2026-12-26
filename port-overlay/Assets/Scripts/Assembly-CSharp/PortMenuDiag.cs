@@ -10,6 +10,7 @@ public class PortMenuDiag : MonoBehaviour
 	private string report = "";
 	private float next;
 	private GUIStyle style;
+	private readonly Dictionary<Camera, int> frames = new Dictionary<Camera, int>();
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
 	private static void Create()
@@ -19,13 +20,30 @@ public class PortMenuDiag : MonoBehaviour
 		go.AddComponent<PortMenuDiag>();
 	}
 
-	private void OnEnable() { Application.logMessageReceived += OnLog; }
-	private void OnDisable() { Application.logMessageReceived -= OnLog; }
+	private void OnEnable()
+	{
+		Application.logMessageReceived += OnLog;
+		UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += OnRendered;
+	}
+
+	private void OnDisable()
+	{
+		Application.logMessageReceived -= OnLog;
+		UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= OnRendered;
+	}
+
+	private void OnRendered(UnityEngine.Rendering.ScriptableRenderContext ctx, Camera cam)
+	{
+		frames.TryGetValue(cam, out int n);
+		frames[cam] = n + 1;
+	}
 
 	// Первые ошибки важнее последних: обычно они и есть причина.
 	private void OnLog(string msg, string stack, LogType type)
 	{
 		if (type == LogType.Log || type == LogType.Warning || errors.Count >= 8) return;
+		// известный шум, чтобы не вытеснял настоящие ошибки
+		if (msg.Contains("Glimmers") || (stack != null && stack.Contains("PostProcess"))) return;
 		string at = string.IsNullOrEmpty(stack) ? "" : " @ " + stack.Split('\n')[0];
 		string line = msg + at;
 		errors.Add(line.Length > 160 ? line.Substring(0, 160) : line);
@@ -60,8 +78,12 @@ public class PortMenuDiag : MonoBehaviour
 		sb.Append("\ncameras:");
 		foreach (var c in FindObjectsOfType<Camera>())
 		{
-			sb.Append(' ').Append(c.name).Append('(').Append(c.gameObject.scene.name).Append(",d=").Append(c.depth).Append(')');
+			sb.Append(' ').Append(c.name).Append('(').Append(c.gameObject.scene.name).Append(",d=").Append(c.depth).Append(",on=").Append(c.enabled);
+			frames.TryGetValue(c, out int n);
+			sb.Append(",frames=").Append(n).Append(",rt=").Append(c.targetTexture != null).Append(')');
 		}
+		var rp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+		sb.Append("\npipeline=").Append(rp != null ? rp.name : "NULL");
 		foreach (var e in errors) sb.Append("\n! ").Append(e);
 		report = sb.ToString();
 	}
