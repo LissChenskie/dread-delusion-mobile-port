@@ -1,7 +1,7 @@
 // PortBuild.AndroidBuild — сборка Android APK для Samsung Galaxy A51 (SM-A515F).
 // Вызывается из GitHub Actions (game-ci/unity-builder, customBuildMethod).
-// База проекта — AssetRipper-экспорт оригинальной Windows-сборки (2.0.0, ScriptContentLevel 3):
-// сцены/ассеты настоящие, тела игровых скриптов пока пустые (dummy) — это smoke-сборка.
+// База проекта — AssetRipper-экспорт оригинальной Windows-сборки; портированные игровые
+// реализации накладываются из port-overlay. BuildFullApk включает все 26 сцен.
 using System;
 using System.IO;
 using UnityEditor;
@@ -59,6 +59,17 @@ namespace PortBuild
 
         public static void BuildSmokeApk()
         {
+            BuildAndroidApk(ApkFileName);
+        }
+
+        // Полная сборка всех 26 сцен и ресурсов текущего Unity-проекта.
+        public static void BuildFullApk()
+        {
+            BuildAndroidApk("DreadDelusionPort-full.apk");
+        }
+
+        private static void BuildAndroidApk(string apkFileName)
+        {
             // --- PlayerSettings под Android/A51 ---
             PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, AndroidIdentifier);
             PlayerSettings.Android.bundleVersionCode = 1;
@@ -89,7 +100,7 @@ namespace PortBuild
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
 
-            // --- Сцены smoke-сборки: только точка входа ---
+            // --- Сцены полного билда: все 26 сцен, PreBoot — точка входа ---
             // В batchmode на свежем проекте AssetDatabase может ещё не видеть сцены
             // (run 48996706684: "is an incorrect path for a scene file") — форсим импорт и поиск.
             // --- Диагностика контейнера: файлы на диске vs AssetDatabase ---
@@ -573,7 +584,7 @@ namespace PortBuild
             var projectRoot = Directory.GetParent(Application.dataPath).FullName;
             var outDir = Path.Combine(projectRoot, "build-output");
             Directory.CreateDirectory(outDir);
-            var outPath = Path.Combine(outDir, ApkFileName);
+            var outPath = Path.Combine(outDir, apkFileName);
 
             var options = new BuildPlayerOptions
             {
