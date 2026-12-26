@@ -583,6 +583,10 @@ public class PortBootstrap : MonoBehaviour
 				StartCoroutine(MenuSceneWatchdog());
 			}
 		}
+		else if (scene.name == "DelusionMenu")
+		{
+			SetupMenuCamera(scene);
+		}
 		else if (scene.name == "DelusionMain")
 		{
 			StartCoroutine(MainRoutine());
@@ -591,6 +595,28 @@ public class PortBootstrap : MonoBehaviour
 		{
 			StartCoroutine(StartingRoutine(scene));
 		}
+	}
+
+	// Камера меню: CinemachineBrain отключается так же, как в Main. Отдельная камера-очистка гарантирует, что на экране
+	// не застынет старый кадр (Options поверх чёрного), даже если камера сцены ничего не выведет.
+	private static void SetupMenuCamera(Scene scene)
+	{
+		foreach (var root in scene.GetRootGameObjects())
+		{
+			foreach (var cam in root.GetComponentsInChildren<Camera>(true))
+			{
+				var brain = cam.GetComponent("CinemachineBrain") as Behaviour;
+				if (brain != null) brain.enabled = false;
+				cam.enabled = true;
+			}
+		}
+		var go = new GameObject("PortMenuClearCamera");
+		SceneManager.MoveGameObjectToScene(go, scene);
+		var clear = go.AddComponent<Camera>();
+		clear.clearFlags = CameraClearFlags.SolidColor;
+		clear.backgroundColor = Color.black;
+		clear.cullingMask = 0;
+		clear.depth = -100;
 	}
 
 	// Не зависит от BootRoutine: если тот упал или BootGame не загрузил сцену меню, на экране остаётся
