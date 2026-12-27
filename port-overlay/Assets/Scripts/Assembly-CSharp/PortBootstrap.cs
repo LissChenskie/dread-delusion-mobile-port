@@ -608,6 +608,9 @@ public class PortBootstrap : MonoBehaviour
 				// CinemachineBrain не трогать: он ведёт камеру меню по DollyTrack к уровню улиц.
 				cam.enabled = true;
 				cam.useOcclusionCulling = false;
+				// Постобработка вырезана из PortPipeline: камера с включённым флагом не выводит кадр на экран (как в Main).
+				var uacd = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+				if (uacd != null) uacd.renderPostProcessing = false;
 			}
 		}
 		var go = new GameObject("PortMenuClearCamera");

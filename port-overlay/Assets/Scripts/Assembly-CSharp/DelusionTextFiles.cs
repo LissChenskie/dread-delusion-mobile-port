@@ -223,6 +223,8 @@ public class DelusionTextFiles : MonoSingleton<DelusionTextFiles>
 
 	public string GetText(string key)
 	{
+		// Подписи меню могут спросить текст раньше Init: без этого на кнопках остаются ключи вида START_GAME.
+		if (!isReady) ParseAllData();
 		string text;
 		if (menuTextData != null && key != null && menuTextData.TryGetValue(key, out text))
 		{
