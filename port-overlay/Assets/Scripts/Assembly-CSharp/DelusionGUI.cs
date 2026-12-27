@@ -850,29 +850,30 @@ public class DelusionGUI : MonoSingleton<DelusionGUI>
 			DelusionManager.Instance.UpdateState(DelusionManager.GameState.CINEMATIC);
 			return;
 	}
+	// ISIL: таблица переходов по gamePanelState 0..10; cinematic/playerHouse состояние не меняют.
 	switch (gamePanelState)
 	{
-		case GamePanelState.activePanel:
+		case GamePanelState.inactive:
 			DelusionManager.Instance.UpdateState(DelusionManager.GameState.RUNNING);
 			break;
-		case GamePanelState.activeSpeech:
+		case GamePanelState.activePanel:
 			DelusionManager.Instance.UpdateState(DelusionManager.GameState.CHARPANELS);
 			break;
+		case GamePanelState.activeSpeech:
 		case GamePanelState.activeChoice:
-		case GamePanelState.activeRoll:
-		case GamePanelState.activeCraft:
-		case GamePanelState.activeBook:
 			DelusionManager.Instance.UpdateState(DelusionManager.GameState.SPEECH);
 			break;
-		case GamePanelState.activeRest:
+		case GamePanelState.activeRoll:
 			DelusionManager.Instance.UpdateState(DelusionManager.GameState.ROLL);
 			break;
+		case GamePanelState.activeRest:
 		case GamePanelState.activeShop:
 			DelusionManager.Instance.UpdateState(DelusionManager.GameState.REST);
 			break;
+		case GamePanelState.activeCraft:
+		case GamePanelState.activeBook:
 		case GamePanelState.activeQuestNote:
 		case GamePanelState.activeCharCreation:
-		case GamePanelState.cinematic:
 			DelusionManager.Instance.UpdateState(DelusionManager.GameState.BOOK);
 			break;
 	}

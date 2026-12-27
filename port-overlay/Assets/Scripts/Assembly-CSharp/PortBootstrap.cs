@@ -1621,7 +1621,8 @@ public class PortBootstrap : MonoBehaviour
 				hit = rayHits[ri];
 				gotHit = true;
 			}
-			if (rayHits[ri].collider.GetComponentInParent<UsableBase>() != null)
+			if (rayHits[ri].collider.GetComponentInParent<UsableBase>() != null
+				|| rayHits[ri].collider.GetComponentInParent<NPCBase>() != null)
 			{
 				hit = rayHits[ri];
 				break;
