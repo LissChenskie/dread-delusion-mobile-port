@@ -2,7 +2,7 @@ name: Android APK (full)
 
 # Full 26-scene Android build. The legacy Unity entry-point name is
 # BuildSmokeApk, but the current method includes the complete scene list.
-# Manual release build; push builds run when this workflow or any port-overlay file changes.
+# Manual release build; this workflow also triggers a full build on demand for latest main.
 # This project contains game assets; keep distribution and artifact sharing rights-compliant.
 
 on:
