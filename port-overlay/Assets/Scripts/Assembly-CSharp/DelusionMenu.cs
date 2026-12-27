@@ -386,14 +386,8 @@ public class DelusionMenu : MonoSingleton<DelusionMenu>
 
 	public void ActivateControlScreen()
 	{
-		DisableAllPanels();
-		activeMenuPanel = ActiveMenuPanel.controls;
-		if (controlScreen != null)
-		{
-			controlScreen.SetActive(true);
-		}
-		DisableAllBindingPanels();
-		EnableBindingPanel(activeBindingPanel);
+		// Порт: вместо ПК-экрана привязок открывается редактор тач-раскладки.
+		PortLayoutEditor.Open();
 	}
 
 	private void DisableAllBindingPanels()

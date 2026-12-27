@@ -1797,60 +1797,38 @@ public static class PortTouchUI
 		esGo.AddComponent<StandaloneInputModule>();
 #endif
 
-		var canvasGo = new GameObject("PortTouchUI", typeof(RectTransform));
-		UnityEngine.Object.DontDestroyOnLoad(canvasGo);
-		var canvas = canvasGo.AddComponent<Canvas>();
+		Build();
+	}
+
+	public static void Rebuild()
+	{
+		if (PortCanvas == null) return;
+		Sticks.Clear();
+		uiMenuGroup = null;
+		shipGroup = null;
+		UnityEngine.Object.DestroyImmediate(PortCanvas.gameObject);
+		Build();
+	}
+
+	private static void Build()
+	{
+		Transform uiRoot = PortLayout.MakeCanvas("PortTouchUI", 30000, out var canvas);
 		PortCanvas = canvas;
-		canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-		canvas.sortingOrder = 30000;
-		var scaler = canvasGo.AddComponent<CanvasScaler>();
-		scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-		scaler.referenceResolution = new Vector2(2400f, 1080f);
-		scaler.matchWidthOrHeight = 1f;
-		canvasGo.AddComponent<GraphicRaycaster>();
+		var canvasGo = canvas.gameObject;
+		var layout = PortLayout.Load();
 
-		// AUDIT: вырезы/скруглённые углы — всё управление внутри Screen.safeArea.
-		var safeGo = new GameObject("SafeArea", typeof(RectTransform));
-		var safeRt = (RectTransform)safeGo.transform;
-		safeRt.SetParent(canvasGo.transform, false);
-		Rect sa = Screen.safeArea;
-		if (Screen.width > 0 && Screen.height > 0 && sa.width > 0f && sa.height > 0f)
-		{
-			safeRt.anchorMin = new Vector2(sa.xMin / Screen.width, sa.yMin / Screen.height);
-			safeRt.anchorMax = new Vector2(sa.xMax / Screen.width, sa.yMax / Screen.height);
-		}
-		else
-		{
-			safeRt.anchorMin = Vector2.zero;
-			safeRt.anchorMax = Vector2.one;
-		}
-		safeRt.offsetMin = Vector2.zero;
-		safeRt.offsetMax = Vector2.zero;
-		Transform uiRoot = safeRt;
-
-		// Схема как в nzportable-android: плавающий стик слева, камера свайпом (PortTouchLook), кнопки дугой справа.
-		MakeDynamicJoystick(uiRoot, "MoveStick",
-			new Vector2(0f, 0f), new Vector2(0.42f, 0.8f),
-			"Horizontal", "Vertical", new Color(1f, 1f, 1f, 0.25f));
+		// Схема как в nzportable-android: плавающий стик слева, камера свайпом, кнопки справа.
+		MakeDynamicJoystick(uiRoot, "MoveStick", Vector2.zero, new Vector2(layout.zoneRight, 1f - layout.zoneTop),
+			"Horizontal", "Vertical", layout);
 
 		var idle = new Color(0f, 0f, 0f, 0.38f);
-		MakeButton(uiRoot, "Attack", new Vector2(-240f, 443f), 227f, new Color(0.6f, 0.08f, 0.05f, 0.5f), "Attack", "ATK");
-		MakeButton(uiRoot, "Block", new Vector2(-520f, 470f), 160f, idle, "Block", "BLOCK");
-		MakeButton(uiRoot, "Jump", new Vector2(-210f, 165f), 170f, idle, "Jump", "JUMP");
-		MakeButton(uiRoot, "Dodge", new Vector2(-450f, 150f), 150f, idle, "Dodge", "DODGE");
-		MakeButton(uiRoot, "Interact", new Vector2(-700f, 260f), 170f, idle, "Interact", "USE");
-		MakeButton(uiRoot, "Crouch", new Vector2(-660f, 90f), 120f, idle, "Crouch", "DUCK");
-		MakeButton(uiRoot, "CastSpell", new Vector2(-250f, 690f), 150f, new Color(0.3f, 0.1f, 0.5f, 0.5f), "CastSpell", "SPELL");
-		MakeButton(uiRoot, "SwitchSpell", new Vector2(-430f, 720f), 100f, idle, "SwitchSpell", "SPL>");
-		MakeButton(uiRoot, "Item", new Vector2(-600f, 690f), 120f, idle, "Item", "ITEM");
-		MakeButton(uiRoot, "SwitchItem", new Vector2(-750f, 700f), 100f, idle, "SwitchItem", "ITM>");
-		MakeButton(uiRoot, "SwitchWeapon", new Vector2(-700f, 470f), 125f, idle, "SwitchWeapon", "SWAP");
-		MakeButton(uiRoot, "HolsterWeapon", new Vector2(-850f, 470f), 95f, idle, "HolsterWeapon", "HIDE");
-		// RUN у большого пальца левой руки, как в образце
-		MakeButton(uiRoot, "Sprint", new Vector2(-1500f, 190f), 130f, idle, "Sprint", "RUN");
-		MakeTopButton(uiRoot, "Pause", new Vector2(-80f, -80f), 100f, idle, "Pause", "II");
-		MakeTopButton(uiRoot, "Map", new Vector2(-200f, -80f), 100f, idle, "Map", "MAP");
-		MakeTopButton(uiRoot, "Inventory", new Vector2(-320f, -80f), 100f, idle, "Inventory", "INV");
+		foreach (var b in PortLayout.Buttons)
+		{
+			var item = layout.Get(b);
+			var pos = new Vector2(item.x, item.y);
+			if (b.top) MakeTopButton(uiRoot, b.name, pos, b.size * item.scale, b.color, b.name, b.label);
+			else MakeButton(uiRoot, b.name, pos, b.size * item.scale, b.color, b.name, b.label);
+		}
 
 		// Контекстные группы: меню (карта UI) и дирижабль (карта Airship) — показываются по DelusionInput.actionMapState.
 		uiMenuGroup = MakeGroup("UIMenuButtons", uiRoot);
@@ -1925,7 +1903,7 @@ public static class PortTouchUI
 	}
 
 	private static void MakeDynamicJoystick(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax,
-		string axisXName, string axisYName, Color tint)
+		string axisXName, string axisYName, PortLayout.Data layout)
 	{
 		// Невидимая область приёма касаний.
 		var areaGo = MakeUiObject(name + "Area", parent, false);
@@ -1938,6 +1916,14 @@ public static class PortTouchUI
 		areaImg.color = new Color(1f, 1f, 1f, 0f);
 		areaImg.raycastTarget = true;
 
+		// Бледное кольцо в покое, где появится большой палец.
+		var hint = PortLayout.Node("StickHint", parent);
+		hint.anchorMin = hint.anchorMax = layout.HintAnchor;
+		hint.sizeDelta = Vector2.one * layout.StickRadius * 2f;
+		var hintImg = hint.gameObject.AddComponent<Image>();
+		hintImg.sprite = PortLayout.Disc(0, 0x38);
+		hintImg.raycastTarget = false;
+
 		// Визуальный джойстик в центре области (dynamic: уползает под палец, прозрачность по удержанию).
 		var joyGo = MakeUiObject(name, parent, false);
 		var joyRt = (RectTransform)joyGo.transform;
@@ -1946,25 +1932,25 @@ public static class PortTouchUI
 		joyRt.anchorMax = center;
 		joyRt.pivot = new Vector2(0.5f, 0.5f);
 		joyRt.anchoredPosition = Vector2.zero;
-		joyRt.sizeDelta = new Vector2(220f, 220f);
+		joyRt.sizeDelta = Vector2.one * layout.StickRadius * 2f;
 		var joyBg = joyGo.AddComponent<Image>();
-		joyBg.color = tint;
+		joyBg.sprite = PortLayout.Disc(0x33, 0x99);
 		joyBg.raycastTarget = false;
 
 		var thumbGo = MakeUiObject("Thumb", joyGo.transform, true);
 		var thumbRt = (RectTransform)thumbGo.transform;
 		thumbRt.anchorMin = new Vector2(0.5f, 0.5f);
 		thumbRt.anchorMax = new Vector2(0.5f, 0.5f);
-		thumbRt.sizeDelta = new Vector2(130f, 130f);
+		thumbRt.sizeDelta = Vector2.one * layout.StickRadius * 0.84f;
 		thumbRt.anchoredPosition = Vector2.zero;
 		var thumbImg = thumbGo.AddComponent<Image>();
-		thumbImg.color = new Color(1f, 1f, 1f, 0.95f);
+		thumbImg.sprite = PortLayout.Disc(0x88, 0x88);
 		thumbImg.raycastTarget = false;
 
 		var joystick = joyGo.AddComponent<Joystick>();
 		Sticks.Add(joystick);
 		SetPrivateField(joystick, "thumb", thumbImg);
-		SetPrivateField(joystick, "movementAreaRadius", 95f);
+		SetPrivateField(joystick, "movementAreaRadius", layout.StickRadius);
 		SetPrivateField(joystick, "isDynamicJoystick", true);
 		SetPrivateField(joystick, "dynamicJoystickMovementArea", areaRt);
 		joystick.xAxis = new SimpleInput.AxisInput(axisXName);

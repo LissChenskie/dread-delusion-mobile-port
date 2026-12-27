@@ -18,6 +18,8 @@ public class PortStickDriver : MonoBehaviour
 		public Graphic areaGraphic;
 
 		public int touchId = -1;
+
+		public Graphic hint;
 	}
 
 	private readonly List<Stick> sticks = new List<Stick>();
@@ -33,7 +35,9 @@ public class PortStickDriver : MonoBehaviour
 			var area = joy.transform.parent.Find(joy.name + "Area") as RectTransform;
 			if (area != null)
 			{
-				sticks.Add(new Stick { joy = joy, area = area, areaGraphic = area.GetComponent<Graphic>() });
+				var hint = joy.transform.parent.Find("StickHint");
+				sticks.Add(new Stick { joy = joy, area = area, areaGraphic = area.GetComponent<Graphic>(),
+					hint = hint != null ? hint.GetComponent<Graphic>() : null });
 			}
 		}
 	}
@@ -95,6 +99,7 @@ public class PortStickDriver : MonoBehaviour
 				stick.touchId = -1;
 				stick.joy.OnPointerUp(null);
 			}
+			if (stick.hint != null) stick.hint.enabled = stick.touchId < 0;
 		}
 	}
 
@@ -155,7 +160,11 @@ public class PortStickDriver : MonoBehaviour
 
 	private bool CanLookFrom(Vector2 pos)
 	{
-		if (pos.x < Screen.width * 0.42f) return false;
+		// зона стика настраивается в редакторе
+		foreach (var stick in sticks)
+		{
+			if (stick.area != null && RectTransformUtility.RectangleContainsScreenPoint(stick.area, pos)) return false;
+		}
 		foreach (var button in GetComponentsInChildren<ButtonInputUI>())
 		{
 			if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)button.transform, pos)) continue;
