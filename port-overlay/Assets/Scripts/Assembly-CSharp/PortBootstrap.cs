@@ -597,7 +597,7 @@ public class PortBootstrap : MonoBehaviour
 		}
 	}
 
-	// Камера меню: CinemachineBrain отключается так же, как в Main. Отдельная камера-очистка гарантирует, что на экране
+	// Камера меню: отдельная камера-очистка гарантирует, что на экране
 	// не застынет старый кадр (Options поверх чёрного), даже если камера сцены ничего не выведет.
 	private static void SetupMenuCamera(Scene scene)
 	{
@@ -605,9 +605,9 @@ public class PortBootstrap : MonoBehaviour
 		{
 			foreach (var cam in root.GetComponentsInChildren<Camera>(true))
 			{
-				var brain = cam.GetComponent("CinemachineBrain") as Behaviour;
-				if (brain != null) brain.enabled = false;
+				// CinemachineBrain не трогать: он ведёт камеру меню по DollyTrack к уровню улиц.
 				cam.enabled = true;
+				cam.useOcclusionCulling = false;
 			}
 		}
 		var go = new GameObject("PortMenuClearCamera");

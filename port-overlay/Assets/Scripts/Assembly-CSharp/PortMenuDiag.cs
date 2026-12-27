@@ -82,6 +82,30 @@ public class PortMenuDiag : MonoBehaviour
 			frames.TryGetValue(c, out int n);
 			sb.Append(",frames=").Append(n).Append(",rt=").Append(c.targetTexture != null).Append(')');
 		}
+		foreach (var c in FindObjectsOfType<Camera>())
+		{
+			if (c.cullingMask == 0) continue;
+			sb.Append("\ncam pos=").Append(c.transform.position.ToString("F1")).Append(" fwd=").Append(c.transform.forward.ToString("F1"))
+				.Append(" fov=").Append((int)c.fieldOfView).Append(" clear=").Append(c.clearFlags).Append(" mask=").Append(c.cullingMask);
+		}
+		int total = 0, visible = 0, shown = 0;
+		var samples = new StringBuilder();
+		foreach (var r in FindObjectsOfType<Renderer>())
+		{
+			total++;
+			if (!r.isVisible) continue;
+			visible++;
+			var m = r.sharedMaterial;
+			if (shown++ < 4)
+			{
+				samples.Append("\n  ").Append(r.name).Append(": ").Append(m == null ? "NO MATERIAL" :
+					m.shader.name + " ok=" + m.shader.isSupported + (m.HasProperty("_Color") ? " col=" + m.GetColor("_Color").ToString("F1") : ""));
+			}
+		}
+		sb.Append("\nrenderers=").Append(total).Append(" visible=").Append(visible).Append(samples)
+			.Append("\nambient=").Append(RenderSettings.ambientLight.ToString("F1")).Append(" fog=").Append(RenderSettings.fog)
+			.Append(' ').Append((int)RenderSettings.fogStartDistance).Append('-').Append((int)RenderSettings.fogEndDistance)
+			.Append(" sky=").Append(RenderSettings.skybox != null ? RenderSettings.skybox.shader.name : "NULL");
 		var rp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
 		sb.Append("\npipeline=").Append(rp != null ? rp.name : "NULL");
 		foreach (var e in errors) sb.Append("\n! ").Append(e);
