@@ -188,7 +188,7 @@ public class BuffsDatabase
 		var texts = DelusionTextFiles.Instance;
 		if (texts == null || !contextKeys.TryGetValue(id, out string textKey))
 		{
-			Debug.LogWarning("Could not find contextual text for this buff ID: " + buffID);
+			UnityEngine.Debug.LogWarning("Could not find contextual text for this buff ID: " + buffID);
 			return buffID;
 		}
 		return texts.GetText(isTitle ? textKey + "_TITLE" : textKey);
