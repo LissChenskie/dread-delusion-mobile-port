@@ -172,7 +172,20 @@ public class EnemyWpnCollider : MonoBehaviour
 
 	private void PlayerHit(Collider other)
 	{
-	TryPlayerBlock();
+		// ISIL: не враждебный игроку боец его не ранит (кроме случая маскировки под его фракцию).
+		if (myController != null && myController.IsHostileToPlayer() != EnemyController.HostileType.Aggressive)
+		{
+			var regions = DelusionRegions.Instance;
+			if (regions == null || !regions.PlayerIsDisguisedAsFaction(myController.myFaction)) return;
+		}
+		// ISIL: блок и парирование действуют только на врага в поле зрения.
+		var weapons = DelusionPlayerWeapons.Instance;
+		if (weapons != null && weapons.IsBlocking && !weapons.CheckEnemyInView(myController != null ? myController.gameObject : gameObject))
+		{
+			DamagePlayer(damage, false);
+			return;
+		}
+		TryPlayerBlock();
 	}
 
 	private void TryPlayerBlock()

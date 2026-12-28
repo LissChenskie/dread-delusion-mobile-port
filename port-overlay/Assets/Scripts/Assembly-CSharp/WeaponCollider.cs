@@ -124,6 +124,13 @@ public class WeaponCollider : WeaponColliderBase
 	private void PlayerHit(Collider other)
 	{
 	if (weaponOwner != WeaponOwner.Enemy && weaponOwner != WeaponOwner.Explosion) return;
+	// ISIL: удар из-за спины блоком не отбить.
+	var weapons = DelusionPlayerWeapons.Instance;
+	if (weapons != null && weapons.IsBlocking && !weapons.CheckEnemyInView(gameObject))
+	{
+		DamagePlayer(damage, false);
+		return;
+	}
 	TryPlayerBlock();
 	}
 

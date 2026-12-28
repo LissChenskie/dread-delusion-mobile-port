@@ -178,6 +178,8 @@ public class DelusionPlayerWeapons : MonoSingleton<DelusionPlayerWeapons>
 
 	private bool isBlocking;
 
+	public bool IsBlocking => isBlocking;
+
 	private float parryActive;
 
 	public float parryTimer;

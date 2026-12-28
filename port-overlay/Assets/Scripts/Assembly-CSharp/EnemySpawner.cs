@@ -206,7 +206,23 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 	public void ActivateSpawner(bool isActive)
 	{
 		spawnerActive = isActive;
-		if (isActive)
+		if (!isActive)
+		{
+			// ISIL: просто прячет врага, не помечая его убитым.
+			if (m_spawnedInstance != null) m_spawnedInstance.SetActive(false);
+			else if (enemyObject != null) enemyObject.SetActive(false);
+			return;
+		}
+		if (respawn == null) respawn = new RespawnTimer();
+		if (respawn.IsActive())
+		{
+			RespawnEnemy(true);
+		}
+		else if (!canRespawn)
+		{
+			DisableEnemy();
+		}
+		else if (respawn.CheckIfDaysPassed(maxDaysUntilRespawn))
 		{
 			RespawnEnemy(false);
 		}
@@ -320,6 +336,7 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	public void DisableEnemy()
 	{
+		if (respawn != null) respawn.ToggleActivate(false);
 		if (m_spawnedInstance != null)
 		{
 			m_spawnedInstance.SetActive(false);
