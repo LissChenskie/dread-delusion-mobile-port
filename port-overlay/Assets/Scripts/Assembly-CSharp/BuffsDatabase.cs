@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 // Порт (batch67): фабрика баффов BuffsDatabase — создаёт Buff и отдаёт в DelusionBuffs.AddBuff.
 public class BuffsDatabase
 {
@@ -144,9 +145,52 @@ public class BuffsDatabase
 		if (buffs != null) buffs.RemoveBuffByName("Truth");
 	}
 
+	// ISIL: id баффа -> ключ в generalData (заголовок: ключ + "_TITLE").
+	private static readonly Dictionary<string, string> contextKeys = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase)
+	{
+		{ "HEALTH", "BUFF_HEALTH" },
+		{ "LORE", "BUFF_LORE" },
+		{ "Poison", "DEBUFF_POISON" },
+		{ "CHARM", "BUFF_CHARM" },
+		{ "AGILITY", "BUFF_AGILITY" },
+		{ "Speed Spell", "BUFF_SPEED" },
+		{ "BARTER", "BUFF_BARTER" },
+		{ "Drunk", "BUFF_DRUNK" },
+		{ "RegenHeal", "BUFF_REGENHEAL" },
+		{ "Fade Spell", "BUFF_FADE" },
+		{ "Poisoned Weapons", "BUFF_POISONWPN" },
+		{ "DEFENCE", "BUFF_DEFENCE" },
+		{ "MANA", "BUFF_MANA" },
+		{ "AllyBuff", "BUFF_ALLYBUFF" },
+		{ "Luck", "BUFF_LUCK" },
+		{ "Fatigue", "BUFF_FATIGUE" },
+		{ "REGEN", "BUFF_REGEN" },
+		{ "CastBuff", "BUFF_CASTBUFF" },
+		{ "STAMINA", "BUFF_STAMINA" },
+		{ "DefenceBuff", "BUFF_DEFBUFF" },
+		{ "ATTACK", "BUFF_ATTACK" },
+		{ "SPELLCAST", "BUFF_SPELLCAST" },
+		{ "RegenBuff", "BUFF_REGENBUFF" },
+		{ "LOCKPICK", "BUFF_LOCKPICK" },
+		{ "Reveal Truth", "BUFF_TRUTH" },
+		{ "Curse", "BUFF_CURSE" },
+		{ "Cast", "BUFF_CASTBUFF" },
+		{ "Ally", "BUFF_ALLYBUFF" },
+		{ "PoisonedWeapons", "BUFF_POISONWPN" },
+		{ "Truth", "BUFF_TRUTH" },
+		{ "Agility_SpeedOnly", "BUFF_AGILITY" },
+	};
+
 	internal string BuffContextTextRef(string buffID, bool isTitle)
 	{
-		// Контекстные тексты баффов — из DelusionTextFiles позже; пока id как есть.
-		return buffID ?? "";
+		if (string.IsNullOrEmpty(buffID)) return "";
+		string id = buffID.StartsWith("Skill_") ? buffID.Substring(6) : buffID;
+		var texts = DelusionTextFiles.Instance;
+		if (texts == null || !contextKeys.TryGetValue(id, out string textKey))
+		{
+			Debug.LogWarning("Could not find contextual text for this buff ID: " + buffID);
+			return buffID;
+		}
+		return texts.GetText(isTitle ? textKey + "_TITLE" : textKey);
 	}
 }
