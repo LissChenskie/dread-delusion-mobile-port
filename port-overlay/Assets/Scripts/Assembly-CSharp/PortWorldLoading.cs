@@ -268,6 +268,7 @@ public class PortWorldLoading : MonoBehaviour
 
 	private void OnGUI()
 	{
+		useGUILayout = false;
 		var gui = DelusionGUI.instance;
 		// Окна игры (пролог, создание персонажа) не закрываем: ими можно пользоваться, пока мир грузится.
 		if (gui != null && (gui.gamePanelState != DelusionGUI.GamePanelState.inactive || gui.menuState != DelusionGUI.MenuState.inactive))

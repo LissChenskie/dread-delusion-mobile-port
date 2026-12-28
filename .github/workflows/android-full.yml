@@ -195,7 +195,7 @@ jobs:
           androidKeyaliasPass: android
           allowDirtyBuild: true
           cacheKey: ddmp-full-v1
-          customParameters: ${{ inputs.release && '-portRelease 1' || '' }}
+          customParameters: ${{ (github.event_name == 'push' || inputs.release) && '-portRelease 1' || '' }}
 
       - name: Verify full APK output
         shell: bash

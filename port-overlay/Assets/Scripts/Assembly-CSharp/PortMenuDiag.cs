@@ -51,6 +51,13 @@ public class PortMenuDiag : MonoBehaviour
 
 	private void Update()
 	{
+		// В игре диагностика не нужна и стоит кадров (перебор всех объектов): выключается вместе с OnGUI.
+		var game = SceneManager.GetSceneByName("DelusionMain");
+		if (game.IsValid() && game.isLoaded)
+		{
+			enabled = false;
+			return;
+		}
 		if (Time.unscaledTime < next) return;
 		next = Time.unscaledTime + 1f;
 		var sb = new StringBuilder();

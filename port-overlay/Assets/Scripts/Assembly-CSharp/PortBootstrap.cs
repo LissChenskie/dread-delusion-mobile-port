@@ -268,6 +268,7 @@ public class PortBootstrap : MonoBehaviour
 	// Только FPS в углу (отладочный лог и кнопка запасного меню убраны).
 	private void OnGUI()
 	{
+		useGUILayout = false;
 		if (Event.current.type != EventType.Repaint)
 		{
 			return;
@@ -306,6 +307,12 @@ public class PortBootstrap : MonoBehaviour
 		if (paused)
 		{
 			PortTouchUI.ResetSticksIfIdle();
+			// Дальше только диагностика (строки, перепись камер, рейкаст): в релизе это пустая трата кадра.
+			if (!Debug.isDebugBuild)
+			{
+				lastAxesLog = Time.time;
+				return;
+			}
 			if (MainReady)
 			{
 				PortPositionStore.TrySave(PlayerMove.instance);
@@ -1980,6 +1987,16 @@ public static class PortTouchUI
 	}
 
 	// Показывает кнопки меню в карте UI и кнопки дирижабля в карте Airship (в Player обе группы скрыты).
+	// Object.name на каждый вызов создаёт новую строку, а это вызывается каждый кадр: имена кэшируются.
+	private static readonly System.Collections.Generic.Dictionary<UnityEngine.Object, string> nameCache =
+		new System.Collections.Generic.Dictionary<UnityEngine.Object, string>();
+
+	private static string CachedName(UnityEngine.Object o)
+	{
+		if (!nameCache.TryGetValue(o, out string n)) nameCache[o] = n = o.name;
+		return n;
+	}
+
 	public static void UpdateContextButtons()
 	{
 		if (uiMenuGroup == null || shipGroup == null)
@@ -2008,13 +2025,13 @@ public static class PortTouchUI
 				continue;
 			}
 			bool show = !blocked;
-			if (child.name == "Pause" || child.name == "Inventory")
+			if (CachedName(child) == "Pause" || CachedName(child) == "Inventory")
 			{
 				// Нужны, чтобы закрыть журнал/инвентарь и паузу.
-				show = !blocked || (child.name == "Pause" && pauseMenu)
+				show = !blocked || (CachedName(child) == "Pause" && pauseMenu)
 					|| (!paused && panel == DelusionGUI.GamePanelState.activePanel);
 			}
-			else if (child.name == "Interact")
+			else if (CachedName(child) == "Interact")
 			{
 				show = !blocked || panel == DelusionGUI.GamePanelState.activeSpeech;
 			}
@@ -2032,7 +2049,7 @@ public static class PortTouchUI
 		for (int i = 0; i < uiMenuGroup.childCount; i++)
 		{
 			var b = uiMenuGroup.GetChild(i).gameObject;
-			bool on = b.name == "Cancel" || (b.name == "Confirm" ? talk : journal);
+			bool on = CachedName(b) == "Cancel" || (CachedName(b) == "Confirm" ? talk : journal);
 			if (b.activeSelf != on) b.SetActive(on);
 		}
 		if (uiMenuGroup.gameObject.activeSelf != ui)
