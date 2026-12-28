@@ -85,7 +85,7 @@ public class FruitTree : UsableBase, ISaveable
 		SetFruitExists(false);
 		if (respawn != null)
 		{
-			respawn.ToggleActivate(true);
+			respawn.ToggleActivate(false);
 			respawn.OverrideDaysUntilSpawn(maxDaysUntilRespawn);
 		}
 		UnityEngine.Debug.Log($"[FruitTree] ate fruit hp={healHP} mp={healMP} sp={healSP}");
@@ -96,7 +96,7 @@ public class FruitTree : UsableBase, ISaveable
 		SetFruitExists(true);
 		if (respawn != null)
 		{
-			respawn.ToggleActivate(false);
+			respawn.ToggleActivate(true);
 			respawn.OverrideDaysUntilSpawn(0);
 		}
 	}
@@ -145,15 +145,11 @@ public class FruitTree : UsableBase, ISaveable
 
 	public void CheckRespawn(bool ignoreIfAlreadySpawned)
 	{
-		if (!canRespawn || (ignoreIfAlreadySpawned && canFruit))
+		if (!canRespawn || canFruit)
 		{
 			return;
 		}
-		if (canFruit)
-		{
-			return;
-		}
-		if (respawn == null || respawn.daysUntilRespawn <= 0 || maxDaysUntilRespawn <= 0)
+		if (respawn == null || respawn.CheckIfDaysPassed(maxDaysUntilRespawn))
 		{
 			SpawnFruit();
 		}
@@ -174,6 +170,7 @@ public class FruitTree : UsableBase, ISaveable
 	{
 		col.enabled = false;
 		fruitModel.SetActive(false);
+		canFruit = false;
 	}
 	}
 }

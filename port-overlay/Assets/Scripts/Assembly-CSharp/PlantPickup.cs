@@ -128,6 +128,8 @@ public class PlantPickup : UsableBase, ISaveable
 	private void OnEnable()
 	{
 		SubscribeDayNight();
+		// ISIL: пока объект был выключен, срок мог пройти.
+		CheckRespawn();
 	}
 
 	private void OnDisable()
@@ -261,7 +263,7 @@ public class PlantPickup : UsableBase, ISaveable
 		m_picked = true;
 		if (respawn != null)
 		{
-			respawn.ToggleActivate(true);
+			respawn.ToggleActivate(false);
 			respawn.OverrideDaysUntilSpawn(maxDaysUntilRespawn);
 		}
 		if (toggleGraphicsType == ToggleGraphicsType.ToggleOnUse)
@@ -299,11 +301,11 @@ public class PlantPickup : UsableBase, ISaveable
 
 	public void CheckRespawn()
 	{
-		if (!canRespawn || !m_picked)
+		if (!canRespawn || respawn == null || respawn.IsActive())
 		{
 			return;
 		}
-		if (respawn == null || respawn.daysUntilRespawn <= 0 || maxDaysUntilRespawn <= 0)
+		if (respawn.CheckIfDaysPassed(maxDaysUntilRespawn))
 		{
 			RespawnItem();
 		}
@@ -332,7 +334,7 @@ public class PlantPickup : UsableBase, ISaveable
 		}
 		if (respawn != null)
 		{
-			respawn.ToggleActivate(false);
+			respawn.ToggleActivate(true);
 			respawn.OverrideDaysUntilSpawn(0);
 		}
 		UnityEngine.Debug.Log($"[PlantPickup] respawned '{name}'");
@@ -346,6 +348,8 @@ public class PlantPickup : UsableBase, ISaveable
 
 	private void NullifyItem()
 	{
+		m_picked = true;
+		if (respawn != null) respawn.ToggleActivate(false);
 		if (itemModel != null)
 		{
 			itemModel.SetActive(false);

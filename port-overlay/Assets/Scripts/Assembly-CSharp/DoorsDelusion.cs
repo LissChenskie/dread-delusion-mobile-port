@@ -461,13 +461,40 @@ public class DoorsDelusion : UsableBase, ISaveable
 
 	public void OpenDoor(Transform user = null)
 	{
+		if (isOpen)
+		{
+			if (!staysOpen)
+			{
+				if (doorAnim != null)
+				{
+					doorAnim.enabled = true;
+					doorAnim.SetTrigger("open");
+					isOpen = false;
+					animDisablePending = false;
+					SetDoorColliders(true);
+				}
+				else StartClose();
+			}
+			return;
+		}
 		isOpen = true;
 		UnityEngine.Debug.Log($"[Doors] '{name}' OPEN");
 		if (silverLocks != null) silverLocks.SetActive(false);
 		if (goldLocks != null) goldLocks.SetActive(false);
 		if (bar != null) bar.SetActive(false);
 		SetDoorColliders(false);
-		FireAnim(new[] { "Open", "OpenDoor", "Opening", "IsOpen" }, true);
+		if (doorAnim == null)
+		{
+			FireAnim(new[] { "Open", "OpenDoor", "Opening", "IsOpen" }, true);
+		}
+		else if (user != null ? IsInFront(user) : IsPlayerInFront())
+		{
+			StartOpenFront();
+		}
+		else
+		{
+			StartOpenBack();
+		}
 		var qo = GetComponent<QuestObject>();
 		if (qo != null)
 		{

@@ -182,6 +182,7 @@ public class ItemPickup : MonoBehaviour, ISaveable
 
 	private void RespawnItem()
 	{
+		if (respawn != null) respawn.ToggleActivate(true);
 		if (itemModel != null)
 		{
 			itemModel.SetActive(true);
