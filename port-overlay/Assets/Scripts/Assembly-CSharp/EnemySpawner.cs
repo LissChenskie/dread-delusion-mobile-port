@@ -147,12 +147,43 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	private void Awake()
 	{
+		spawnerActive = true;
 		QuestObjectRef = GetComponent<QuestObject>();
+	}
+
+	private bool m_deathSubscribed;
+
+	private void SubscribePlayerDeath(bool on)
+	{
+		var actions = DelusionPlayerActions.Instance;
+		if (actions == null || on == m_deathSubscribed || (on && !respawnsOnPlayerDeath)) return;
+		if (on) actions.OnPlayerDeath += PlayerDied;
+		else actions.OnPlayerDeath -= PlayerDied;
+		m_deathSubscribed = on;
 	}
 
 	private void Start()
 	{
+		var dm = DelusionManager.Instance;
+		bool hard = dm != null && dm.CheckHardMode();
+		// ISIL: враги только для Hard Mode на обычной сложности выключаются.
+		if (difficultyMode == DifficultyMode.HardMode && dm != null && !hard)
+		{
+			if (respawn != null) respawn.ToggleActivate(false);
+			if (enemyObject != null) enemyObject.SetActive(false);
+			return;
+		}
+		if (hard) maxDaysUntilRespawn = Mathf.Min(maxDaysUntilRespawn, 1);
+		if (respawn == null) respawn = new RespawnTimer();
+		if (enemyLoot != null && enemyLoot.rareDropScalesWithLevel)
+		{
+			// ISIL: шанс редкого дропа по уровню врага. Множитель Hard Mode из дампа не читается.
+			enemyLoot.rareDropChance = myLevel == EnemyController.CombatantLevel.Level_3 ? 0.5f
+				: myLevel == EnemyController.CombatantLevel.Level_2 ? 0.25f : 0f;
+		}
+		hasBeenInitialized = true;
 		SubscribeDayNight();
+		SubscribePlayerDeath(true);
 		if (enemyObject != null && m_spawnedInstance == null && enemyObject.activeInHierarchy)
 		{
 			m_spawnedInstance = enemyObject;
@@ -163,11 +194,13 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 	private void OnEnable()
 	{
 		SubscribeDayNight();
+		if (hasBeenInitialized) SubscribePlayerDeath(true);
 	}
 
 	private void OnDisable()
 	{
 		UnsubscribeDayNight();
+		SubscribePlayerDeath(false);
 	}
 
 	public void ActivateSpawner(bool isActive)
@@ -215,13 +248,23 @@ public class EnemySpawner : MonoBehaviour, ISaveable
 
 	public void CheckRespawn()
 	{
-		if (!canRespawn)
+		// ISIL: живого не трогаем; убитый возрождается по сроку, невозрождающийся остаётся выключенным (и после загрузки).
+		if (!spawnerActive || respawn == null || respawn.IsActive())
 		{
 			return;
 		}
-		if (respawn == null || respawn.daysUntilRespawn <= 0 || maxDaysUntilRespawn <= 0)
+		if (!canRespawn)
+		{
+			respawn.ToggleActivate(false);
+			DisableEnemy();
+		}
+		else if (respawn.CheckIfDaysPassed(maxDaysUntilRespawn))
 		{
 			RespawnEnemy(false);
+		}
+		else
+		{
+			DisableEnemy();
 		}
 	}
 

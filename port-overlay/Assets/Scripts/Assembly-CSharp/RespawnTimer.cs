@@ -3,9 +3,9 @@ using System;
 [Serializable]
 public class RespawnTimer
 {
-	private bool isChangedFromDefault;
+	[UnityEngine.SerializeField] private bool isChangedFromDefault; // без SerializeField JsonUtility не сохранял состояние
 
-	private bool isActive;
+	[UnityEngine.SerializeField] private bool isActive = true; // ISIL .ctor
 
 	public float respawnTimer;
 
@@ -41,11 +41,12 @@ public class RespawnTimer
 
 	public void ToggleActivate(bool newActive)
 	{
-		isActive = newActive;
-		if (newActive)
+		// ISIL: день запоминается при любой смене состояния, в том числе при гибели.
+		if (newActive != isActive)
 		{
 			daysPassedOnToggle = CurrentDays();
 		}
+		isActive = newActive;
 		isChangedFromDefault = true;
 	}
 
