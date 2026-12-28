@@ -4,6 +4,7 @@ name: Android APK (full)
 # BuildSmokeApk, but the current method includes the complete scene list.
 # Manual release build; push builds include the latest game-state and menu fixes.
 # Workflow-file updates also provide a manual trigger when source commits use [skip ci].
+# Triggered again for the latest gameplay and build fixes.
 # This project contains game assets; keep distribution and artifact sharing rights-compliant.
 
 on:
