@@ -394,8 +394,13 @@ public class PlayerMove : MonoBehaviour
 
 	private void Jump()
 	{
-		float g = gravity > 0f ? gravity : 20f;
-		velocity.y = jumpHeight > 0f ? Mathf.Sqrt(2f * g * jumpHeight) : (maxJump > 0f ? maxJump : 5f);
+		float g = gravity != 0f ? Mathf.Abs(gravity) : 20f;
+		// ISIL: высота прыжка растёт с ловкостью ступенями по 50.
+		var ds = DelusionStats.Instance;
+		int agility = ds != null && ds.characterStats != null && ds.characterStats.agility != null ? (int)ds.characterStats.agility.GetValue() : 0;
+		float height = (jumpHeight > 0f ? jumpHeight : 1.2f) * (agility / 50 + 1);
+		velocity.y = Mathf.Sqrt(2f * g * height);
+		if (maxJump > 0f) velocity.y = Mathf.Min(velocity.y, maxJump);
 		isGrounded = false;
 		if (DelusionStats.Instance != null) DelusionStats.Instance.DelayStaminaRegen();
 	}
@@ -554,24 +559,25 @@ public class PlayerMove : MonoBehaviour
 	{
 		previouslyWasGrounded = isGrounded;
 		GroundedCheck();
-		float g = gravity > 0f ? gravity : 20f;
+		float g = gravity != 0f ? Mathf.Abs(gravity) : 20f;
 		if (isGrounded)
 		{
 			if (velocity.y < 0f)
 			{
 				velocity.y = -2f;
 			}
-			timeSpentFalling = 0f;
 			if (!previouslyWasGrounded)
 			{
 				JustLanded();
 			}
+			timeSpentFalling = 0f;
+			startFallPosition = transform.position;
 		}
 		else
 		{
 			timeSpentFalling += Time.deltaTime;
 			velocity.y -= g * Time.deltaTime;
-			float mg = maxGravity > 0f ? maxGravity : 30f;
+			float mg = maxGravity != 0f ? Mathf.Abs(maxGravity) : 30f;
 			if (velocity.y < -mg)
 			{
 				velocity.y = -mg;
