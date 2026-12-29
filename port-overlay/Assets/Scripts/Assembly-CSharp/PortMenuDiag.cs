@@ -9,6 +9,8 @@ public class PortMenuDiag : MonoBehaviour
 	private readonly List<string> errors = new List<string>();
 	private string report = "";
 	private float next;
+	private bool inGame;
+	private DelusionGUI cachedGui;
 	private GUIStyle style;
 	private readonly Dictionary<Camera, int> frames = new Dictionary<Camera, int>();
 
@@ -41,7 +43,8 @@ public class PortMenuDiag : MonoBehaviour
 	// Первые ошибки важнее последних: обычно они и есть причина.
 	private void OnLog(string msg, string stack, LogType type)
 	{
-		if (type == LogType.Log || type == LogType.Warning || errors.Count >= 8) return;
+		if (type == LogType.Log || errors.Count >= 8) return;
+		if (type == LogType.Warning && !msg.Contains("Dialogue")) return;
 		// известный шум, чтобы не вытеснял настоящие ошибки
 		if (msg.Contains("Glimmers") || (stack != null && stack.Contains("PostProcess"))) return;
 		string at = string.IsNullOrEmpty(stack) ? "" : " @ " + stack.Split('\n')[0];
@@ -53,12 +56,14 @@ public class PortMenuDiag : MonoBehaviour
 	{
 		// В игре диагностика не нужна и стоит кадров (перебор всех объектов): выключается вместе с OnGUI.
 		var game = SceneManager.GetSceneByName("DelusionMain");
-		if (game.IsValid() && game.isLoaded)
+		if (Time.unscaledTime < next) return;
+		inGame = game.IsValid() && game.isLoaded;
+		if (inGame)
 		{
-			enabled = false;
+			next = Time.unscaledTime + 0.5f;
+			report = DialogueReport();
 			return;
 		}
-		if (Time.unscaledTime < next) return;
 		next = Time.unscaledTime + 1f;
 		var sb = new StringBuilder();
 		sb.Append("DIAG faithful=").Append(PortFlags.FaithfulBoot).Append(" t=").Append((int)Time.unscaledTime)
@@ -119,6 +124,36 @@ public class PortMenuDiag : MonoBehaviour
 		report = sb.ToString();
 	}
 
+	// Временно: что реально показывает окно разговора.
+	private string DialogueReport()
+	{
+		if (cachedGui == null) cachedGui = FindObjectOfType<DelusionGUI>(true);
+		if (cachedGui == null) return "";
+		var state = cachedGui.gamePanelState;
+		if (state != DelusionGUI.GamePanelState.activeSpeech && state != DelusionGUI.GamePanelState.activeChoice) return "";
+		var sb = new StringBuilder("DIALOG ").Append(state);
+		var dn = DelusionDialogueNEW.Instance;
+		var ctrl = dn != null ? dn.GetComponent<DelusionDialogueController>() : null;
+		var panel = FindObjectOfType<DialoguePanelController>(true);
+		if (ctrl != null)
+		{
+			sb.Append("\ntext=").Append(Cut(ctrl.GetCurrentNodeText())).Append("\nchoices=").Append(ctrl.CurrentChoicesNum);
+			var list = ctrl.GetCurrentChoicesText();
+			if (list != null) foreach (var c in list) sb.Append("\n  [").Append(Cut(c)).Append(']');
+		}
+		else sb.Append("\nno controller");
+		if (panel != null)
+		{
+			sb.Append("\nDialogueText=").Append(panel.DialogueText == null ? "NULL" : On(panel.DialogueText.gameObject) + " '" + Cut(panel.DialogueText.text) + "'")
+				.Append("\nbtn1=").Append(panel.DialogueChoice1_Btn == null ? "NULL" : On(panel.DialogueChoice1_Btn.gameObject))
+				.Append(" txt1=").Append(panel.DialogueChoice1_Txt == null ? "NULL" : "'" + Cut(panel.DialogueChoice1_Txt.text) + "'");
+		}
+		foreach (var e in errors) sb.Append("\n! ").Append(e);
+		return sb.ToString();
+	}
+
+	private static string Cut(string s) { return s == null ? "null" : s.Length > 60 ? s.Substring(0, 60) : s; }
+
 	private static string On(GameObject go)
 	{
 		return go == null ? "NULL" : go.activeInHierarchy ? "on" : "off";
@@ -126,8 +161,8 @@ public class PortMenuDiag : MonoBehaviour
 
 	private void OnGUI()
 	{
-		var main = SceneManager.GetSceneByName("DelusionMain");
-		if (main.IsValid() && main.isLoaded) return;
+		// в меню жёлтый текст больше не нужен, в игре показывается только во время разговора
+		if (!inGame || string.IsNullOrEmpty(report)) return;
 		if (style == null)
 		{
 			style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, wordWrap = true };

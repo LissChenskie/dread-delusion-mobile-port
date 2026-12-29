@@ -584,6 +584,9 @@ public class PortBootstrap : MonoBehaviour
 		Debug.Log($"[PortBoot] scene loaded: {scene.name} ({mode})");
 		if (scene.name == "DelusionBoot")
 		{
+			// В сцене Options в MenuCanvas включены по умолчанию: гасим до первого кадра, иначе они мелькают на старте.
+			var bootMenu = FindObjectOfType<DelusionMenu>(true);
+			if (bootMenu != null && bootMenu.optionsScreen != null) bootMenu.optionsScreen.SetActive(false);
 			StartCoroutine(BootRoutine());
 			if (PortFlags.FaithfulBoot)
 			{

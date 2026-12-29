@@ -402,6 +402,8 @@ public class DelusionCharPanels : MonoSingleton<DelusionCharPanels>
 	public void ActivatePanel(ActiveCharacterPanel newPanel)
 	{
 	DisableAllPanels();
+	// вкладки журнала не должны торчать за окном разговора
+	if (mainTabs != null) mainTabs.SetActive(newPanel != ActiveCharacterPanel.speech && newPanel != ActiveCharacterPanel.choice);
 	switch (newPanel)
 	{
 		case ActiveCharacterPanel.character:

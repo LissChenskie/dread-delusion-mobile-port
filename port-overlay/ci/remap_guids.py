@@ -14,7 +14,7 @@ import re
 import sys
 
 PAT = re.compile(r"\{fileID: (-?\d+), guid: ([0-9a-f]{32})")
-EXTS = (".unity", ".prefab", ".asset")
+EXTS = (".unity", ".prefab", ".asset", ".playable", ".anim", ".controller")  # .playable: без него Timeline пустые (камера меню, катсцены)
 
 
 def build_repl(dll, pkg):
