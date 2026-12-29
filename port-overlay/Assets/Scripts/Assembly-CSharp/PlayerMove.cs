@@ -513,7 +513,7 @@ public class PlayerMove : MonoBehaviour
 
 	private void GroundedCheck()
 	{
-		isGrounded = controller != null && controller.isGrounded;
+		isGrounded = controller != null && controller.isGrounded && velocity.y <= 0f; // вверх = ещё не приземлились
 	}
 
 	public bool IsOnSolidGround()
